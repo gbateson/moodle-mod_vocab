@@ -1,0 +1,58 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_vocab/report_table
+
+    A table in a report (see mod_vocab/report). The rows can be sorted by the columns that have a URL.
+
+    Context variables required for this template:
+    * columns - heading, url, sorted, desc
+    * rows - cells: html, first (whether the cell is the row's heading)
+
+    Example context (json):
+    {
+        "columns": [
+            {"heading": "Word", "url": "#", "sorted": true, "desc": false},
+            {"heading": "Success rate", "url": "#", "sorted": false, "desc": false}
+        ],
+        "rows": [{"cells": [{"html": "apple", "first": true}, {"html": "75%", "first": false}]}]
+    }
+}}
+<div class="table-responsive">
+    <table class="generaltable table table-sm w-auto vocab-report-table">
+        <thead>
+            <tr>
+                {{#columns}}
+                <th scope="col"{{#sorted}} aria-sort="{{#desc}}descending{{/desc}}{{^desc}}ascending{{/desc}}"{{/sorted}}>
+                    {{#url}}<a href="{{url}}">{{heading}}</a>{{/url}}{{^url}}{{heading}}{{/url}}
+                    {{#sorted}}<span aria-hidden="true">{{#desc}}&#9660;{{/desc}}{{^desc}}&#9650;{{/desc}}</span>{{/sorted}}
+                </th>
+                {{/columns}}
+            </tr>
+        </thead>
+        <tbody>
+            {{#rows}}
+            <tr>
+                {{#cells}}
+                {{#first}}<th scope="row">{{{html}}}</th>{{/first}}
+                {{^first}}<td>{{{html}}}</td>{{/first}}
+                {{/cells}}
+            </tr>
+            {{/rows}}
+        </tbody>
+    </table>
+</div>

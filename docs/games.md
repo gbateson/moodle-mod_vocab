@@ -298,6 +298,28 @@ them. Other shared parts:
 - `templates/speak_button.mustache` and `amd/src/speaker.js`: the audio buttons.
 - The `vocab-level-` classes in `styles.css`: the colors of the levels.
 
+## Reports
+
+`report.php` shows what students have done (`\mod_vocab\report`), from the
+whole class down to one attempt:
+
+| Report | Shows | Leads to |
+|---|---|---|
+| Students | Each student's words completed, in progress and not started, attempts, grade and last activity | A student |
+| Words | For each word, how many students have completed or started it, and its success rate | A word |
+| Word | Each student's progress with one word | A student |
+| Student | The student's progress with each word at each stage, their marks, and their attempts, by game | An attempt, a word |
+| Attempt | The score of each word, and what else the game can show | |
+
+- Teachers (`mod/vocab:viewreports`) see the students in the groups that they
+  can see. Students (`mod/vocab:reviewmyattempts`) see only the last two
+  reports, about themselves.
+- The counts and grades of a class come from a few queries
+  (`progress::get_student_summaries()`), and are the same as those that each
+  student sees.
+- A game can add its own details to the report about a finished attempt with
+  `gamebase::render_attempt()`, e.g. the quiz shows its questions and answers.
+
 ## Database
 
 New and changed tables:
@@ -324,11 +346,10 @@ New and changed tables:
 4. Making missing materials in the background (done for the quiz).
 5. The glossary, with audio, the flashcards and the memory game, at the learn
    stage (done).
-6. **Reports** (to do). Teachers need to see what students have done: for each
-   student and word, the progress at each stage, and the attempts at each
-   game, with their scores. They should also be able to change a score, and
-   delete an attempt, after which the student's progress is worked out again
-   (`progress::recalculate()`). The capabilities `mod/vocab:viewreports` and
-   `mod/vocab:deleteattempts` exist already.
+6. **Reports.** The read-only reports are done (see "Reports"). Still to do:
+   teachers should be able to change a score, and delete an attempt, after
+   which the student's progress is worked out again
+   (`progress::recalculate()`). The capability `mod/vocab:deleteattempts`
+   exists already.
 7. Then more games, one at a time, e.g. Hangman (recall) and a chat with an AI
    (produce).

@@ -390,6 +390,11 @@ function vocab_extend_settings_navigation(settings_navigation $settings, navigat
     // In Moodle >= 4.x we can use $cm = $settings->get_page()->cm
     // but for compatability with Moodle 3.11, we use the line below.
     $cm = $PAGE->cm;
+    if (has_capability('mod/vocab:viewreports', $cm->context)) {
+        $url = new moodle_url('/mod/vocab/report.php', ['id' => $cm->id]);
+        $type = navigation_node::TYPE_SETTING;
+        $vocabnode->add(get_string('reports', 'vocab'), $url, $type, null, 'vocabreports', new pix_icon('i/report', ''));
+    }
     $capability = 'mod/vocab:manage';
     if (has_capability($capability, $cm->context)) {
         // Locate the "Edit settings" node by its key,

@@ -96,6 +96,34 @@ class mod_vocab_generator extends testing_module_generator {
     }
 
     /**
+     * Add an attempt at a game, which is finished unless it has no scores.
+     *
+     * @param array|stdClass $record with vocabid, userid, game (the title of a game in the activity, or
+     *     the name of its plugin), words (e.g. "apple, banana") and optionally scores, as percentages
+     *     (e.g. "100, 50").
+     * @return stdClass the attempt.
+     */
+    public function create_game_attempt($record): stdClass {
+        $record = (array) $record;
+        $progress = \mod_vocab\progress::create((int) $record['vocabid']);
+        $instances = array_filter($progress->get_game_instances(false), function ($instance) use ($record) {
+            return in_array($record['game'], [$instance->title, $instance->name]);
+        });
+        if (!$instances) {
+            throw new coding_exception("The activity has no game called '{$record['game']}'.");
+        }
+        $ids = array_flip(array_map(fn($word) => $word->word, $progress->get_words()));
+        $split = fn($list) => array_map('trim', explode(',', (string) $list));
+        $words = array_map(fn($word) => $ids[$word], $split($record['words']));
+        $attempt = $progress->start_attempt(reset($instances), (int) $record['userid'], $words);
+        if (($record['scores'] ?? '') !== '') {
+            $scores = array_map(fn($score) => $score / 100, $split($record['scores']));
+            $progress->finish_attempt($attempt, array_combine($words, $scores));
+        }
+        return $attempt;
+    }
+
+    /**
      * Add a word to an activity's word list.
      *
      * @param array|stdClass $record with vocabid and word.

@@ -15,7 +15,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * report.php
+ * Reports about what students have done, for teachers, and for students about themselves
+ * (see \mod_vocab\report).
  *
  * @package    mod_vocab
  * @copyright  2023 Gordon BATESON
@@ -23,3 +24,86 @@
  * @author     Gordon BATESON https://github.com/gbateson
  * @since      Moodle 3.11
  */
+
+require(__DIR__ . '/../../config.php');
+
+$cmid = required_param('id', PARAM_INT); // The course module id.
+$tab = optional_param('tab', '', PARAM_ALPHA); // The report about the class: students (the default) or words.
+$wordinstanceid = optional_param('wordinstanceid', 0, PARAM_INT); // The report about a word.
+$userid = optional_param('userid', 0, PARAM_INT); // The report about a student.
+$instanceid = optional_param('instanceid', 0, PARAM_INT); // Show only the student's attempts at this game.
+$attemptid = optional_param('attemptid', 0, PARAM_INT); // The report about an attempt.
+$sort = optional_param('sort', '', PARAM_ALPHA);
+$desc = optional_param('desc', 0, PARAM_BOOL);
+$page = optional_param('page', 0, PARAM_INT);
+
+$vocab = \mod_vocab\activity::create();
+$vocab->require_login();
+
+$renderer = $PAGE->get_renderer('mod_vocab');
+$renderer->attach_activity($vocab);
+$report = new \mod_vocab\report($vocab, $renderer, $sort, (bool) $desc, $page);
+
+// Which report is it, and may this user see it?
+$attempt = null;
+if ($attemptid) {
+    $name = 'attempt';
+    $params = ['attemptid' => $attemptid];
+    $attempt = $report->get_attempt($attemptid);
+    $userid = (int) $attempt->userid;
+} else if ($userid || !$report->can_view_class()) {
+    // Students come to their own report.
+    $name = 'student';
+    $userid = $userid ?: (int) $USER->id;
+    $params = ['userid' => $userid] + ($instanceid ? ['instanceid' => $instanceid] : []);
+} else if ($wordinstanceid) {
+    $name = 'word';
+    $params = ['wordinstanceid' => $wordinstanceid];
+} else {
+    $name = ($tab === 'words') ? 'words' : 'students';
+    $params = ($name === 'words') ? ['tab' => 'words'] : [];
+}
+$user = null;
+if ($userid) {
+    if (!$report->can_view_student($userid)) {
+        throw new required_capability_exception($vocab->context, 'mod/vocab:viewreports', 'nopermissions', '');
+    }
+    $user = core_user::get_user($userid, '*', MUST_EXIST);
+}
+
+$url = $report->get_url($params);
+if ($sort !== '') {
+    $url->params(['sort' => $sort, 'desc' => (int) $desc]);
+}
+$vocab->setup_page($url, $vocab->name . ': ' . get_string('reports', 'mod_vocab'), $vocab->course->fullname, [
+    'hidecompletion' => true,
+    'description' => '',
+]);
+
+switch ($name) {
+    case 'attempt':
+        $data = $report->export_attempt($attempt, $user);
+        break;
+    case 'student':
+        $data = $report->export_student($user, $instanceid);
+        break;
+    case 'word':
+        $data = $report->export_word($wordinstanceid);
+        break;
+    case 'words':
+        $data = $report->export_words();
+        break;
+    default:
+        $data = $report->export_students();
+}
+
+\mod_vocab\event\report_viewed::create([
+    'context' => $vocab->context,
+    'relateduserid' => $userid ?: null,
+    'other' => ['report' => $name, 'params' => $params],
+])->trigger();
+
+echo $renderer->header();
+echo $renderer->render_from_template('mod_vocab/report', $data);
+echo $renderer->single_button($vocab->view_url(), get_string('returntoactivity', 'mod_vocab'), 'get');
+echo $renderer->footer();

@@ -455,6 +455,18 @@ abstract class gamebase {
     }
 
     /**
+     * Show what the student did in a finished attempt, e.g. the questions and answers of a quiz, for the
+     * attempt's report, which shows the score of each word already. This must be called before the page's
+     * header is output, as it may need JavaScript and CSS.
+     *
+     * @param \stdClass $attempt
+     * @return string HTML, or '' if there is nothing more to show.
+     */
+    public function render_attempt(\stdClass $attempt): string {
+        return '';
+    }
+
+    /**
      * Get the progress object for the activity.
      *
      * @return progress

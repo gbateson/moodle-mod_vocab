@@ -67,23 +67,8 @@ if ($reviewid) {
         'userid' => $USER->id,
         'status' => progress::ATTEMPT_FINISHED,
     ], '*', MUST_EXIST);
-    $quba = question_engine::load_questions_usage_by_activity($attempt->uniqueid);
-    $options = new question_display_options();
-    $options->readonly = true;
-    $options->marks = question_display_options::MARK_AND_MAX;
-    $options->correctness = question_display_options::VISIBLE;
-    $options->feedback = question_display_options::VISIBLE;
-    $options->numpartscorrect = question_display_options::VISIBLE;
-    $options->generalfeedback = question_display_options::VISIBLE;
-    $options->rightanswer = question_display_options::VISIBLE;
-
-    question_engine::initialise_js();
-    $head = '';
-    foreach ($quba->get_slots() as $slot) {
-        $head .= $quba->render_question_head_html($slot);
-    }
+    $questions = $game->render_attempt($attempt);
     echo $OUTPUT->header();
-    echo $head;
     echo $OUTPUT->heading(get_string('results', $plugin), 3);
 
     // The score for each word.
@@ -100,10 +85,7 @@ if ($reviewid) {
     }
     echo html_writer::table($table);
 
-    $number = 1;
-    foreach ($quba->get_slots() as $slot) {
-        echo $quba->render_question($slot, $options, $number++);
-    }
+    echo $questions;
     echo $OUTPUT->single_button($viewurl, get_string('returntoactivity', $plugin), 'get');
     echo $OUTPUT->footer();
     exit;

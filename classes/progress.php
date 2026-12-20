@@ -410,7 +410,7 @@ class progress {
      *
      * @return float from 0 to 100
      */
-    protected function get_success_score(): float {
+    public function get_success_score(): float {
         return isset($this->vocab->attemptscore) && $this->vocab->attemptscore !== ''
             ? (float) $this->vocab->attemptscore : self::DEFAULT_SUCCESS_SCORE;
     }
@@ -444,11 +444,132 @@ class progress {
                 $total += $completed / count($stages);
             }
         }
-        $count = count($words);
+        return $this->calculate_grade($total, count($words));
+    }
+
+    /**
+     * Calculate a grade from the number of words mastered.
+     *
+     * @param float $total the words mastered, with fractions for words in progress if they are included.
+     * @param int $count the words in the word list.
+     * @return float from 0 to 100
+     */
+    protected function calculate_grade(float $total, int $count): float {
         if (!empty($this->vocab->gradecount) && $this->vocab->gradecount < $count) {
             $count = (int) $this->vocab->gradecount;
         }
         return min(100, round(100 * $total / $count, 2));
+    }
+
+    /**
+     * Get SQL for how many of the activity's stages each student has completed for each word that they have
+     * started, in the word list.
+     *
+     * @param string $usersql a query for the ids of the students.
+     * @param array $params its parameters.
+     * @return array [SQL with the fields userid, wordinstanceid and done, parameters]
+     */
+    protected function get_started_words_sql(string $usersql, array $params): array {
+        global $DB;
+        $done = '0';
+        if ($stages = array_keys($this->get_stages())) {
+            [$stagesql, $stageparams] = $DB->get_in_or_equal($stages, SQL_PARAMS_NAMED, 'stage');
+            $done = "SUM(CASE WHEN vws.timecompleted > 0 AND vws.stage $stagesql THEN 1 ELSE 0 END)";
+            $params += $stageparams;
+        }
+        $sql = "SELECT vws.userid, vws.wordinstanceid, $done AS done
+                  FROM {vocab_word_stages} vws
+                  JOIN {vocab_word_instances} vwi ON vwi.id = vws.wordinstanceid
+                 WHERE vwi.vocabid = :startedvocabid AND vwi.enabled = 1 AND vws.userid IN ($usersql)
+              GROUP BY vws.userid, vws.wordinstanceid";
+        return [$sql, $params + ['startedvocabid' => $this->vocab->id]];
+    }
+
+    /**
+     * Get the counts and grades of many students at once (see get_counts() and get_grade()).
+     *
+     * @param string $usersql a query for the ids of the students.
+     * @param array $params its parameters.
+     * @return \stdClass[] user id => object with completed, inprogress, notstarted and grade,
+     *      only for students who have started at least one word.
+     */
+    public function get_student_summaries(string $usersql, array $params): array {
+        global $DB;
+        $wordcount = count($this->get_words());
+        $stagecount = count($this->get_stages());
+        [$startedsql, $params] = $this->get_started_words_sql($usersql, $params);
+        $sql = "SELECT started.userid, COUNT(started.wordinstanceid) AS started, SUM(started.done) AS stagesdone,
+                       SUM(CASE WHEN started.done = :stagecount THEN 1 ELSE 0 END) AS completed
+                  FROM ($startedsql) started
+              GROUP BY started.userid";
+        $summaries = [];
+        foreach ($DB->get_records_sql($sql, $params + ['stagecount' => max(1, $stagecount)]) as $userid => $record) {
+            $grade = null;
+            if ($stagecount) {
+                $total = empty($this->vocab->gradepartial) ? $record->completed : $record->stagesdone / $stagecount;
+                $grade = $this->calculate_grade((float) $total, $wordcount);
+            }
+            $summaries[$userid] = (object) [
+                'completed' => (int) $record->completed,
+                'inprogress' => $record->started - $record->completed,
+                'notstarted' => $wordcount - $record->started,
+                'grade' => $grade,
+            ];
+        }
+        return $summaries;
+    }
+
+    /**
+     * Count the students who have completed, or only started, each word.
+     *
+     * @param string $usersql a query for the ids of the students.
+     * @param array $params its parameters.
+     * @return \stdClass[] word instance id => object with completed and inprogress, only for words that were started.
+     */
+    public function get_word_summaries(string $usersql, array $params): array {
+        global $DB;
+        [$startedsql, $params] = $this->get_started_words_sql($usersql, $params);
+        $sql = "SELECT started.wordinstanceid, COUNT(started.userid) AS started,
+                       SUM(CASE WHEN started.done = :stagecount THEN 1 ELSE 0 END) AS completed
+                  FROM ($startedsql) started
+              GROUP BY started.wordinstanceid";
+        return array_map(fn($record) => (object) [
+            'completed' => (int) $record->completed,
+            'inprogress' => $record->started - $record->completed,
+        ], $DB->get_records_sql($sql, $params + ['stagecount' => max(1, count($this->get_stages()))]));
+    }
+
+    /**
+     * Get statistics about the scores of students' words in this activity's games.
+     *
+     * @param string $key "wordinstanceid" or "userid": what the statistics are for.
+     * @param string $usersql a query for the ids of the students.
+     * @param array $params its parameters.
+     * @param int $wordinstanceid only this word, or 0 for all words.
+     * @return \stdClass[] key => object with scores (count), successrate (a percentage) and timelast.
+     */
+    public function get_score_statistics(string $key, string $usersql, array $params, int $wordinstanceid = 0): array {
+        global $DB;
+        $field = ($key === 'userid') ? 'vga.userid' : 'vwu.wordinstanceid';
+        $wordsql = '';
+        if ($wordinstanceid) {
+            $wordsql = 'AND vwu.wordinstanceid = :scoredword';
+            $params['scoredword'] = $wordinstanceid;
+        }
+        $sql = "SELECT $field AS scorekey, COUNT(vwa.id) AS scores, MAX(vwa.timecreated) AS timelast,
+                       SUM(CASE WHEN vwa.score >= :minscore THEN 1 ELSE 0 END) AS successes
+                  FROM {vocab_word_attempts} vwa
+                  JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                  JOIN {vocab_game_attempts} vga ON vga.id = vwu.gameattemptid
+                  JOIN {vocab_word_instances} vwi ON vwi.id = vwu.wordinstanceid
+                 WHERE vwi.vocabid = :scoredvocabid $wordsql AND vga.userid IN ($usersql)
+              GROUP BY $field";
+        $params += ['minscore' => $this->get_success_score(), 'scoredvocabid' => $this->vocab->id];
+        return array_map(fn($record) => (object) [
+            'scores' => (int) $record->scores,
+            'successrate' => (int) round(100 * $record->successes / $record->scores),
+            'timelast' => (int) $record->timelast,
+        ], $DB->get_records_sql($sql, $params));
     }
 
     /*////////////////////////////////////////

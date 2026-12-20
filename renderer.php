@@ -125,6 +125,7 @@ class mod_vocab_renderer extends plugin_renderer_base {
         $output = '';
         $output .= $this->view_information();
         $output .= $this->view_results_and_wordlist();
+        $output .= $this->view_report_link();
         $output .= $this->view_games();
         $output .= $this->view_materials();
         return $output;
@@ -656,26 +657,58 @@ class mod_vocab_renderer extends plugin_renderer_base {
     protected function stage_marks(array $stages, array $records): string {
         $marks = '';
         foreach ($stages as $stage) {
-            $record = $records[$stage] ?? null;
-            if ($record && $record->timecompleted) {
-                $state = 'stagecompleted';
-            } else if ($record && $record->timepassed) {
-                $state = 'stagepassed';
-            } else {
-                $state = 'stagenotstarted';
-            }
-            $title = $this->vocab->get_string('stageprogress', (object) [
-                'stage' => \mod_vocab\progress::get_stage_name($stage),
-                'state' => $this->vocab->get_string($state),
-            ]);
-            // An empty ring (not started), half filled (passed) or filled (completed): see styles.css.
-            $marks .= html_writer::span('', "vocab-stage-mark $state", [
-                'title' => $title,
-                'aria-label' => $title,
-                'role' => 'img',
-            ]);
+            $marks .= $this->stage_mark($stage, $records[$stage] ?? null);
         }
         return $marks ? html_writer::span($marks, 'ml-auto ms-auto text-nowrap pl-2 ps-2 vocab-stage-marks') : '';
+    }
+
+    /**
+     * Format the mark that shows a word's progress at one stage.
+     *
+     * @param string $stage
+     * @param \stdClass|null $record from vocab_word_stages, if there is one.
+     * @return string HTML
+     */
+    public function stage_mark(string $stage, ?\stdClass $record): string {
+        if ($record && $record->timecompleted) {
+            $state = 'stagecompleted';
+        } else if ($record && $record->timepassed) {
+            $state = 'stagepassed';
+        } else {
+            $state = 'stagenotstarted';
+        }
+        $title = $this->vocab->get_string('stageprogress', (object) [
+            'stage' => \mod_vocab\progress::get_stage_name($stage),
+            'state' => $this->vocab->get_string($state),
+        ]);
+        // An empty ring (not started), half filled (passed) or filled (completed): see styles.css.
+        return html_writer::span('', "vocab-stage-mark $state", [
+            'title' => $title,
+            'aria-label' => $title,
+            'role' => 'img',
+        ]);
+    }
+
+    /**
+     * Get a link to the reports, for teachers, or to the student's own report.
+     *
+     * @return string HTML
+     */
+    public function view_report_link(): string {
+        if ($this->vocab->is_demo()) {
+            return '';
+        }
+        if ($this->vocab->can_viewreports()) {
+            $label = 'reports';
+        } else if ($this->vocab->can_reviewmyattempts()) {
+            $label = 'reportmine';
+        } else {
+            return '';
+        }
+        $link = html_writer::link($this->vocab->report_url(), $this->vocab->get_string($label), [
+            'class' => 'btn btn-secondary',
+        ]);
+        return html_writer::div($link, 'clearfix my-2 vocab-report-link');
     }
 
     /**

@@ -89,6 +89,13 @@ final class game_test extends \advanced_testcase {
         $this->assertSame([3, 1, 1, 1], $progress->get_counts((int) $student->id));
         $this->assertNull(progress::get_unfinished_attempt($instance->id, (int) $student->id));
 
+        // The report about the attempt shows the questions, with the student's marks.
+        $cm = get_coursemodule_from_instance('vocab', $vocab->id);
+        $GLOBALS['PAGE']->set_url('/mod/vocab/report.php', ['id' => $cm->id]);
+        $html = $game->render_attempt($DB->get_record('vocab_game_attempts', ['id' => $attempt->id]));
+        $this->assertSame(2, substr_count($html, 'class="que truefalse deferredfeedback'));
+        $this->assertStringContainsString('Mark 1.00 out of 1.00', $html);
+
         // Only banana is left, and it has a question, so the game can be played again.
         $this->assertSame([true, ''], $progress->get_game_state($game, (int) $student->id));
     }

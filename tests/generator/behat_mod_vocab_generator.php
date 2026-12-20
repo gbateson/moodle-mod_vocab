@@ -39,6 +39,12 @@ class behat_mod_vocab_generator extends behat_generator_base {
                 'required' => ['vocab', 'stage'],
                 'switchids' => ['vocab' => 'vocabid'],
             ],
+            'game attempts' => [
+                'singular' => 'game attempt',
+                'datagenerator' => 'game_attempt',
+                'required' => ['vocab', 'user', 'game', 'words'],
+                'switchids' => ['vocab' => 'vocabid', 'user' => 'userid'],
+            ],
             'words' => [
                 'singular' => 'word',
                 'datagenerator' => 'word',

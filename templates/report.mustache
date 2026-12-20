@@ -1,0 +1,89 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_vocab/report
+
+    A report about what students have done in a Vocabulary activity (see \mod_vocab\report).
+
+    Context variables required for this template:
+    * title
+    * breadcrumbs - the reports above this one, and this one: name, url ("" for this one)
+    * tabs - the reports about the class: name, url, current
+    * picture - the student's picture (HTML)
+    * groupmenu - the menu of groups (HTML)
+    * summary - label, value
+    * sections - heading, filter (HTML), html, note, and a table (see mod_vocab/report_table)
+
+    Example context (json):
+    {
+        "title": "Student 1", "picture": "", "groupmenu": "", "tabs": [],
+        "breadcrumbs": [{"name": "Students", "url": "#"}, {"name": "Student 1", "url": ""}],
+        "summary": [{"label": "Completed", "value": "3 / 10"}],
+        "sections": [{
+            "heading": "Words", "filter": "", "html": "", "note": "A score of 80% or more is a success.",
+            "empty": "", "paging": "",
+            "table": {
+                "columns": [{"heading": "Word", "url": "#", "sorted": true, "desc": false}],
+                "rows": [{"cells": [{"html": "apple", "first": true}]}]
+            }
+        }]
+    }
+}}
+<div class="vocab-report mb-3">
+    {{#breadcrumbs.0}}
+    <nav aria-label="{{#str}} reports, mod_vocab {{/str}}">
+        <ol class="breadcrumb mb-2 vocab-report-breadcrumbs">
+            {{#breadcrumbs}}
+            {{#url}}<li class="breadcrumb-item"><a href="{{url}}">{{name}}</a></li>{{/url}}
+            {{^url}}<li class="breadcrumb-item active" aria-current="page">{{name}}</li>{{/url}}
+            {{/breadcrumbs}}
+        </ol>
+    </nav>
+    {{/breadcrumbs.0}}
+    <h3 class="d-flex align-items-center">{{{picture}}}<span>{{title}}</span></h3>
+    {{#tabs.0}}
+    <ul class="nav nav-tabs mb-3">
+        {{#tabs}}
+        <li class="nav-item">
+            <a class="nav-link{{#current}} active{{/current}}" href="{{url}}" {{#current}}aria-current="page"{{/current}}>{{name}}</a>
+        </li>
+        {{/tabs}}
+    </ul>
+    {{/tabs.0}}
+    {{{groupmenu}}}
+    {{#summary.0}}
+    <dl class="d-flex flex-wrap vocab-report-summary">
+        {{#summary}}
+        <div class="border rounded bg-light px-3 py-2 me-2 mr-2 mb-2">
+            <dt class="small text-muted">{{label}}</dt>
+            <dd class="mb-0">{{value}}</dd>
+        </div>
+        {{/summary}}
+    </dl>
+    {{/summary.0}}
+    {{#sections}}
+    <section class="clearfix mb-4">
+        {{#heading}}<h4>{{heading}}</h4>{{/heading}}
+        {{{filter}}}
+        {{#table}}{{> mod_vocab/report_table }}{{/table}}
+        {{#empty}}<p class="alert alert-info">{{empty}}</p>{{/empty}}
+        {{{paging}}}
+        {{{html}}}
+        {{#table}}{{#note}}<p class="small text-muted">{{note}}</p>{{/note}}{{/table}}
+    </section>
+    {{/sections}}
+</div>

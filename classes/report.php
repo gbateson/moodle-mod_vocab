@@ -1,0 +1,855 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace mod_vocab;
+
+use html_writer;
+use moodle_url;
+
+/**
+ * Reports about what students have done in a Vocabulary activity, from the whole class down to one attempt:
+ *
+ * - students: one row for each student;
+ * - words: one row for each word, for the whole class;
+ * - word: how each student is doing with one word;
+ * - student: one student's progress with each word, and their attempts at the games;
+ * - attempt: the score of each word in one attempt, and what else the game can show.
+ *
+ * Each report is exported for templates/report.mustache. Teachers see all of them, for the students in
+ * the groups that they can see. Students see only the last two, about themselves.
+ *
+ * @package    mod_vocab
+ * @copyright  2026 Gordon Bateson
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class report {
+    /** How many rows are on a page. */
+    const PAGE_SIZE = 50;
+
+    /** @var activity */
+    protected $activity;
+
+    /** @var progress */
+    protected $progress;
+
+    /** @var \mod_vocab_renderer */
+    protected $renderer;
+
+    /** @var string the column by which rows are sorted, or '' for the usual order. */
+    protected $sort;
+
+    /** @var bool whether the rows are sorted in descending order. */
+    protected $desc;
+
+    /** @var int the page of rows, from 0. */
+    protected $page;
+
+    /**
+     * Constructor.
+     *
+     * @param activity $activity
+     * @param \mod_vocab_renderer $renderer with the activity attached.
+     * @param string $sort
+     * @param bool $desc
+     * @param int $page
+     */
+    public function __construct(
+        activity $activity,
+        \mod_vocab_renderer $renderer,
+        string $sort = '',
+        bool $desc = false,
+        int $page = 0
+    ) {
+        $this->activity = $activity;
+        $this->progress = progress::create((int) $activity->id);
+        $this->renderer = $renderer;
+        $this->sort = $sort;
+        $this->desc = $desc;
+        $this->page = max(0, $page);
+    }
+
+    /*////////////////////////////////////////
+    // Who can see what.
+    ////////////////////////////////////////*/
+
+    /**
+     * Can the current user see the reports about the whole class?
+     *
+     * @return bool
+     */
+    public function can_view_class(): bool {
+        return $this->activity->can_viewreports();
+    }
+
+    /**
+     * Can the current user see the reports about a student: themselves, or a student of this activity
+     * who is in a group that the teacher can see?
+     *
+     * @param int $userid
+     * @return bool
+     */
+    public function can_view_student(int $userid): bool {
+        global $DB, $USER;
+        if ($userid == $USER->id && !isguestuser() && $this->activity->can_reviewmyattempts()) {
+            return true;
+        }
+        if (!$this->can_view_class() || !groups_user_groups_visible($this->activity->course, $userid, $this->activity->cm)) {
+            return false;
+        }
+        if (is_enrolled($this->activity->context, $userid, 'mod/vocab:attempt')) {
+            return true;
+        }
+        // Someone who has left the course may still have attempts.
+        $sql = 'SELECT 1
+                  FROM {vocab_game_attempts} vga
+                  JOIN {vocab_game_instances} vgi ON vgi.id = vga.gameinstanceid
+                 WHERE vgi.vocabid = ? AND vga.userid = ?';
+        return $DB->record_exists_sql($sql, [$this->activity->id, $userid]);
+    }
+
+    /**
+     * Get a query for the students in the chosen group, or in all groups.
+     *
+     * @return array|null [SQL, parameters], or null if the teacher cannot see any students.
+     */
+    protected function get_students_sql(): ?array {
+        $cm = $this->activity->cm;
+        $groupid = (int) groups_get_activity_group($cm, true);
+        if (
+            !$groupid && groups_get_activity_groupmode($cm) == SEPARATEGROUPS
+            && !has_capability('moodle/site:accessallgroups', $this->activity->context)
+        ) {
+            return null; // The teacher is in no group.
+        }
+        return get_enrolled_sql($this->activity->context, 'mod/vocab:attempt', $groupid, true);
+    }
+
+    /**
+     * Get the students in the chosen group, in order of their names.
+     *
+     * @param string $usersql
+     * @param array $params
+     * @return \stdClass[] user id => user, with the fields for their name and picture.
+     */
+    protected function get_students(string $usersql, array $params): array {
+        global $DB;
+        $fields = \core_user\fields::for_userpic()->get_sql('u', false, '', '', false)->selects;
+        [$order, $orderparams] = users_order_by_sql('u');
+        $sql = "SELECT $fields FROM {user} u WHERE u.id IN ($usersql) ORDER BY $order";
+        return $DB->get_records_sql($sql, $params + $orderparams);
+    }
+
+    /*////////////////////////////////////////
+    // The reports.
+    ////////////////////////////////////////*/
+
+    /**
+     * Get the report about all the students.
+     *
+     * @return array for templates/report.mustache.
+     */
+    public function export_students(): array {
+        $rows = [];
+        if ($students = $this->get_students_sql()) {
+            $summaries = $this->progress->get_student_summaries(...$students);
+            $attempts = $this->get_attempt_counts(...$students);
+            $active = $this->get_last_activity(...$students);
+            $wordcount = count($this->progress->get_words());
+            $hasgrade = (bool) ($wordcount && $this->progress->get_stages());
+            foreach ($this->get_students(...$students) as $id => $user) {
+                $summary = $summaries[$id] ?? null;
+                $rows[] = [
+                    'student' => $user,
+                    'completed' => $summary->completed ?? 0,
+                    'inprogress' => $summary->inprogress ?? 0,
+                    'notstarted' => $summary->notstarted ?? $wordcount,
+                    'attempts' => (int) ($attempts[$id] ?? 0),
+                    'grade' => $summary->grade ?? ($hasgrade ? 0.0 : null),
+                    'last' => ($active[$id] ?? 0) ?: null,
+                ];
+            }
+        }
+        $url = $this->get_url();
+        $columns = [
+            'student' => $this->str('reportstudent'),
+            'completed' => $this->str('completed'),
+            'inprogress' => $this->str('inprogress'),
+            'notstarted' => $this->str('notstarted'),
+            'attempts' => $this->str('reportattempts'),
+            'grade' => $this->str('reportgrade'),
+            'last' => $this->str('reportlastactivity'),
+        ];
+        $section = $this->export_table($columns, $rows, $url, function ($row) {
+            $row['student'] = $this->student_cell($row['student']);
+            $row['grade'] = $this->percent($row['grade']);
+            $row['last'] = $this->time($row['last']);
+            return $row;
+        }, $this->str('reportnostudents'));
+        return $this->export_class_report('students', $url) + ['sections' => [$section]];
+    }
+
+    /**
+     * Get the report about all the words.
+     *
+     * @return array for templates/report.mustache.
+     */
+    public function export_words(): array {
+        $students = $this->get_students_sql();
+        $summaries = $students ? $this->progress->get_word_summaries(...$students) : [];
+        $scores = $students ? $this->progress->get_score_statistics('wordinstanceid', ...$students) : [];
+        $studentcount = $students ? count($this->get_students(...$students)) : 0;
+        $rows = [];
+        foreach ($this->progress->get_words() as $id => $word) {
+            $completed = $summaries[$id]->completed ?? 0;
+            $inprogress = $summaries[$id]->inprogress ?? 0;
+            $rows[] = [
+                'word' => $word,
+                'completed' => $completed,
+                'inprogress' => $inprogress,
+                'notstarted' => $studentcount - $completed - $inprogress,
+                'scores' => $scores[$id]->scores ?? 0,
+                'successrate' => $scores[$id]->successrate ?? null,
+            ];
+        }
+        $url = $this->get_url(['tab' => 'words']);
+        $columns = [
+            'word' => $this->str('word'),
+            'completed' => $this->str('completed'),
+            'inprogress' => $this->str('inprogress'),
+            'notstarted' => $this->str('notstarted'),
+            'scores' => $this->str('reportscores'),
+            'successrate' => $this->str('reportsuccessrate'),
+        ];
+        $section = $this->export_table($columns, $rows, $url, function ($row) {
+            $row['word'] = html_writer::link($this->get_url(['wordinstanceid' => $row['word']->id]), s($row['word']->word));
+            $row['successrate'] = $this->percent($row['successrate']);
+            return $row;
+        }, $this->str('nowordsfound'));
+        $section['note'] = $this->success_note();
+        return $this->export_class_report('words', $url) + ['sections' => [$section]];
+    }
+
+    /**
+     * Get the report about one word.
+     *
+     * @param int $wordinstanceid
+     * @return array for templates/report.mustache.
+     */
+    public function export_word(int $wordinstanceid): array {
+        global $DB;
+        $words = $this->progress->get_words(true);
+        if (!isset($words[$wordinstanceid])) {
+            throw new \moodle_exception('invalidrecord', 'error', '', 'vocab_word_instances');
+        }
+        $stages = $this->progress->get_stages();
+        $rows = [];
+        if ($students = $this->get_students_sql()) {
+            [$usersql, $params] = $students;
+            $scores = $this->progress->get_score_statistics('userid', $usersql, $params, $wordinstanceid);
+            $records = [];
+            $select = "wordinstanceid = :thisword AND userid IN ($usersql)";
+            foreach ($DB->get_records_select('vocab_word_stages', $select, $params + ['thisword' => $wordinstanceid]) as $record) {
+                $records[$record->userid][$record->stage] = $record;
+            }
+            foreach ($this->get_students($usersql, $params) as $id => $user) {
+                $rows[] = ['student' => $user, 'records' => $records[$id] ?? []] + $this->score_cells($scores[$id] ?? null);
+            }
+        }
+        $url = $this->get_url(['wordinstanceid' => $wordinstanceid]);
+        $columns = ['student' => $this->str('reportstudent')] + $this->stage_columns() + $this->score_columns();
+        $section = $this->export_table($columns, $rows, $url, function ($row) use ($stages) {
+            $row['student'] = $this->student_cell($row['student']);
+            return $this->format_progress_row($row, $stages);
+        }, $this->str('reportnostudents'), array_keys($this->stage_columns()));
+        $section['note'] = $this->str('reportlegend') . ' ' . $this->success_note();
+        $word = $words[$wordinstanceid]->word;
+        return [
+            'title' => $word,
+            'breadcrumbs' => $this->breadcrumbs([$this->str('reportwords') => $this->get_url(['tab' => 'words'])], $word),
+            'groupmenu' => groups_print_activity_menu($this->activity->cm, $url, true),
+            'sections' => [$section],
+        ];
+    }
+
+    /**
+     * Get the report about one student.
+     *
+     * @param \stdClass $user
+     * @param int $instanceid show only the attempts at this game, or 0 for all games.
+     * @return array for templates/report.mustache.
+     */
+    public function export_student(\stdClass $user, int $instanceid = 0): array {
+        global $OUTPUT;
+        $userid = (int) $user->id;
+        $url = $this->get_url(['userid' => $userid]);
+
+        // The student's words.
+        $stages = $this->progress->get_stages();
+        $progress = $this->progress->get_progress($userid);
+        $scores = $this->progress->get_score_statistics('wordinstanceid', ':thisuser', ['thisuser' => $userid]);
+        $marks = [];
+        foreach (word_marks::get_marks((int) $this->activity->id, $userid) as $id => $records) {
+            foreach (word_marks::MARKS as $mark) {
+                if (!empty($records[$mark]->marked)) {
+                    $marks[$id][] = $this->str('reportmark_' . $mark);
+                }
+            }
+        }
+        $rows = [];
+        foreach ($this->progress->get_words() as $id => $word) {
+            $rows[] = [
+                'word' => $word,
+                'records' => $progress[$id] ?? [],
+                'marks' => implode(', ', $marks[$id] ?? []),
+            ] + $this->score_cells($scores[$id] ?? null);
+        }
+        $columns = ['word' => $this->str('word')] + $this->stage_columns() + $this->score_columns();
+        if ($marks) {
+            $columns['marks'] = $this->str('reportmarks');
+        }
+        $isteacher = $this->can_view_class();
+        $words = $this->export_table($columns, $rows, $url, function ($row) use ($stages, $isteacher) {
+            $word = s($row['word']->word);
+            $row['word'] = $isteacher
+                ? html_writer::link($this->get_url(['wordinstanceid' => $row['word']->id]), $word) : $word;
+            $row['marks'] = s($row['marks']);
+            return $this->format_progress_row($row, $stages);
+        }, $this->str('nowordsforyou'), array_keys($this->stage_columns()), count($rows));
+        $words['heading'] = $this->str('reportwords');
+        $words['note'] = $this->str('reportlegend') . ' ' . $this->success_note();
+
+        // The student's attempts, with a menu of the games that they have played.
+        $attempts = $this->get_attempts($userid);
+        $games = [];
+        foreach ($attempts as $attempt) {
+            $games[$attempt->gameinstanceid] = $this->get_game_label($attempt);
+        }
+        if (isset($games[$instanceid])) {
+            $attempts = array_filter($attempts, fn($attempt) => $attempt->gameinstanceid == $instanceid);
+        } else {
+            $instanceid = 0;
+        }
+        $attemptsurl = $instanceid ? new moodle_url($url, ['instanceid' => $instanceid]) : $url;
+        $section = $this->export_attempts($attempts, $attemptsurl);
+        $section['heading'] = $this->str('reportattempts');
+        if (count($games) > 1) {
+            $section['filter'] = $OUTPUT->single_select(
+                $url,
+                'instanceid',
+                [0 => $this->str('reportallgames')] + $games,
+                $instanceid,
+                null,
+                null,
+                ['label' => $this->str('reportgame')]
+            );
+        }
+
+        [$total, $completed, $inprogress, $notstarted] = $this->progress->get_counts($userid);
+        $grade = $this->progress->get_grade($userid);
+        return [
+            'title' => fullname($user),
+            'picture' => $OUTPUT->user_picture($user, ['courseid' => $this->activity->course->id, 'link' => false]),
+            'breadcrumbs' => $isteacher
+                ? $this->breadcrumbs([$this->str('reportstudents') => $this->get_url()], fullname($user)) : [],
+            'summary' => [
+                ['label' => $this->str('completed'), 'value' => "$completed / $total"],
+                ['label' => $this->str('inprogress'), 'value' => "$inprogress / $total"],
+                ['label' => $this->str('notstarted'), 'value' => "$notstarted / $total"],
+                ['label' => $this->str('reportgrade'), 'value' => $this->percent($grade)],
+            ],
+            'sections' => [$words, $section],
+        ];
+    }
+
+    /**
+     * Get an attempt at a game in this activity.
+     *
+     * @param int $attemptid
+     * @return \stdClass the attempt, with the title and name of its game.
+     */
+    public function get_attempt(int $attemptid): \stdClass {
+        $attempts = $this->get_attempts(0, $attemptid);
+        if (!$attempts) {
+            throw new \moodle_exception('invalidrecord', 'error', '', 'vocab_game_attempts');
+        }
+        return reset($attempts);
+    }
+
+    /**
+     * Get the report about one attempt. This must be called before the page's header is output,
+     * because the game may need JavaScript and CSS.
+     *
+     * @param \stdClass $attempt from get_attempt().
+     * @param \stdClass $user the student.
+     * @return array for templates/report.mustache.
+     */
+    public function export_attempt(\stdClass $attempt, \stdClass $user): array {
+        global $DB;
+        $finished = ($attempt->status == progress::ATTEMPT_FINISHED);
+        $minscore = $this->progress->get_success_score();
+        $sql = 'SELECT vwu.id, vw.word, vwu.wordinstanceid, MAX(vwa.score) AS score
+                  FROM {vocab_word_usages} vwu
+                  JOIN {vocab_word_instances} vwi ON vwi.id = vwu.wordinstanceid
+                  JOIN {vocab_words} vw ON vw.id = vwi.wordid
+             LEFT JOIN {vocab_word_attempts} vwa ON vwa.wordusageid = vwu.id
+                 WHERE vwu.gameattemptid = ?
+              GROUP BY vwu.id, vw.word, vwu.wordinstanceid
+              ORDER BY vwu.id';
+        $rows = [];
+        foreach ($DB->get_records_sql($sql, [$attempt->id]) as $record) {
+            $score = ($record->score === null) ? null : (float) $record->score;
+            $rows[] = [
+                'word' => $record->word,
+                'score' => $score,
+                'success' => ($score === null) ? null : (int) ($score >= $minscore),
+            ];
+        }
+        $url = $this->get_url(['attemptid' => $attempt->id]);
+        $columns = [
+            'word' => $this->str('word'),
+            'score' => $this->str('reportscore'),
+            'success' => $this->str('reportsuccess'),
+        ];
+        $section = $this->export_table($columns, $rows, $url, function ($row) {
+            $row['word'] = s($row['word']);
+            $row['score'] = $this->percent($row['score']);
+            $row['success'] = ($row['success'] === null) ? '-' : get_string($row['success'] ? 'yes' : 'no');
+            return $row;
+        }, $this->str('nowordsfound'), [], count($rows));
+        $section['heading'] = $this->str('reportwords');
+        $section['note'] = $this->success_note();
+        $sections = [$section];
+
+        // Show right answers only after the attempt is finished.
+        if ($finished && ($html = $this->render_game_details($attempt))) {
+            $sections[] = ['heading' => $this->str('reportquestions'), 'html' => $html];
+        }
+
+        $time = $this->time((int) $attempt->timestarted);
+        $title = $this->str('reportattempt', (object) ['game' => $this->get_game_label($attempt), 'time' => $time]);
+        $parents = $this->can_view_class() ? [$this->str('reportstudents') => $this->get_url()] : [];
+        $name = $this->can_view_class() ? fullname($user) : $this->str('reportmine');
+        $parents[$name] = $this->get_url(['userid' => $user->id]);
+        $finishedtext = $finished ? $this->time((int) $attempt->timecompleted) : $this->str('reportnotfinished');
+        $summary = [
+            ['label' => $this->str('reportstudent'), 'value' => fullname($user)],
+            ['label' => $this->str('gamestage'), 'value' => progress::get_stage_name($attempt->stage)],
+            ['label' => $this->str('reportstarted'), 'value' => $time],
+            ['label' => $this->str('reportfinished'), 'value' => $finishedtext],
+        ];
+        if ($finished) {
+            $summary[] = ['label' => $this->str('reportduration'), 'value' => $this->duration($attempt)];
+            $summary[] = ['label' => $this->str('reportscore'), 'value' => $this->percent((float) $attempt->score)];
+        }
+        return [
+            'title' => $title,
+            'breadcrumbs' => $this->breadcrumbs($parents, $title),
+            'summary' => $summary,
+            'sections' => $sections,
+        ];
+    }
+
+    /*////////////////////////////////////////
+    // Attempts.
+    ////////////////////////////////////////*/
+
+    /**
+     * Get attempts at the games in this activity, newest first.
+     *
+     * @param int $userid only this student's, or 0.
+     * @param int $attemptid only this attempt, or 0.
+     * @return \stdClass[] attempt id => attempt, with the title and name of its game.
+     */
+    protected function get_attempts(int $userid, int $attemptid = 0): array {
+        global $DB;
+        $where = 'vgi.vocabid = :vocabid';
+        $params = ['vocabid' => $this->activity->id];
+        if ($userid) {
+            $where .= ' AND vga.userid = :userid';
+            $params['userid'] = $userid;
+        }
+        if ($attemptid) {
+            $where .= ' AND vga.id = :attemptid';
+            $params['attemptid'] = $attemptid;
+        }
+        $sql = "SELECT vga.*, vgi.title, vg.name
+                  FROM {vocab_game_attempts} vga
+                  JOIN {vocab_game_instances} vgi ON vgi.id = vga.gameinstanceid
+                  JOIN {vocab_games} vg ON vg.id = vgi.gameid
+                 WHERE $where
+              ORDER BY vga.timestarted DESC, vga.id DESC";
+        return $DB->get_records_sql($sql, $params);
+    }
+
+    /**
+     * Get a table of attempts.
+     *
+     * @param \stdClass[] $attempts
+     * @param moodle_url $url
+     * @return array a section for templates/report.mustache.
+     */
+    protected function export_attempts(array $attempts, moodle_url $url): array {
+        $columns = [
+            'game' => $this->str('reportgame'),
+            'stage' => $this->str('gamestage'),
+            'started' => $this->str('reportstarted'),
+            'duration' => $this->str('reportduration'),
+            'score' => $this->str('reportscore'),
+        ];
+        // The words are sorted by their columns, so the attempts are always newest first.
+        return $this->export_table($columns, array_values($attempts), $url, function ($attempt) {
+            $finished = ($attempt->status == progress::ATTEMPT_FINISHED);
+            $attempturl = $this->get_url(['attemptid' => $attempt->id]);
+            return [
+                'game' => html_writer::link($attempturl, s($this->get_game_label($attempt))),
+                'stage' => progress::get_stage_name($attempt->stage),
+                'started' => $this->time((int) $attempt->timestarted),
+                'duration' => $finished ? $this->duration($attempt) : $this->str('reportnotfinished'),
+                'score' => $finished ? $this->percent((float) $attempt->score) : '-',
+            ];
+        }, $this->str('reportnoattempts'), array_keys($columns));
+    }
+
+    /**
+     * Get the title of an attempt's game.
+     *
+     * @param \stdClass $attempt from get_attempts().
+     * @return string
+     */
+    protected function get_game_label(\stdClass $attempt): string {
+        $title = trim((string) $attempt->title);
+        if ($title !== '') {
+            return $title;
+        }
+        $class = gamebase::get_class($attempt->name);
+        return $class ? $class::get_default_title($attempt->stage) : $attempt->name;
+    }
+
+    /**
+     * Get what the game can show about a finished attempt.
+     *
+     * @param \stdClass $attempt
+     * @return string HTML
+     */
+    protected function render_game_details(\stdClass $attempt): string {
+        global $DB;
+        $instance = $DB->get_record('vocab_game_instances', ['id' => $attempt->gameinstanceid], '*', MUST_EXIST);
+        $game = gamebase::create($this->progress->get_vocab(), $this->activity->cm, $instance);
+        return $game ? $game->render_attempt($attempt) : '';
+    }
+
+    /**
+     * Count each student's attempts.
+     *
+     * @param string $usersql
+     * @param array $params
+     * @return int[] user id => count
+     */
+    protected function get_attempt_counts(string $usersql, array $params): array {
+        global $DB;
+        $sql = "SELECT vga.userid, COUNT(vga.id)
+                  FROM {vocab_game_attempts} vga
+                  JOIN {vocab_game_instances} vgi ON vgi.id = vga.gameinstanceid
+                 WHERE vgi.vocabid = :countvocabid AND vga.userid IN ($usersql)
+              GROUP BY vga.userid";
+        return $DB->get_records_sql_menu($sql, $params + ['countvocabid' => $this->activity->id]);
+    }
+
+    /**
+     * Get when each student last played a game, or marked a word.
+     *
+     * @param string $usersql
+     * @param array $params
+     * @return int[] user id => time
+     */
+    protected function get_last_activity(string $usersql, array $params): array {
+        global $DB;
+        $params['lastvocabid'] = $this->activity->id;
+        $sql = "SELECT vga.userid, MAX(vga.timemodified)
+                  FROM {vocab_game_attempts} vga
+                  JOIN {vocab_game_instances} vgi ON vgi.id = vga.gameinstanceid
+                 WHERE vgi.vocabid = :lastvocabid AND vga.userid IN ($usersql)
+              GROUP BY vga.userid";
+        $times = $DB->get_records_sql_menu($sql, $params);
+        $sql = "SELECT vwm.userid, MAX(vwm.timemodified)
+                  FROM {vocab_word_marks} vwm
+                  JOIN {vocab_word_instances} vwi ON vwi.id = vwm.wordinstanceid
+                 WHERE vwi.vocabid = :lastvocabid AND vwm.userid IN ($usersql)
+              GROUP BY vwm.userid";
+        foreach ($DB->get_records_sql_menu($sql, $params) as $userid => $time) {
+            $times[$userid] = max($times[$userid] ?? 0, $time);
+        }
+        return array_map('intval', $times);
+    }
+
+    /*////////////////////////////////////////
+    // Tables.
+    ////////////////////////////////////////*/
+
+    /**
+     * Sort rows, choose a page of them, and format them.
+     *
+     * @param string[] $columns name => heading. The first column is the row's heading.
+     * @param array $rows with the value of each column, to sort by. Null values are always last.
+     * @param moodle_url $url
+     * @param callable $format gets a row, and returns the HTML of each column.
+     * @param string $empty what to show if there are no rows.
+     * @param string[] $unsortable the names of columns that rows cannot be sorted by.
+     * @param int $pagesize
+     * @return array a section for templates/report.mustache.
+     */
+    protected function export_table(
+        array $columns,
+        array $rows,
+        moodle_url $url,
+        callable $format,
+        string $empty,
+        array $unsortable = [],
+        int $pagesize = self::PAGE_SIZE
+    ): array {
+        global $OUTPUT;
+        $names = array_keys($columns);
+        $sort = in_array($this->sort, array_diff($names, $unsortable), true) ? $this->sort : '';
+        $sortable = (bool) array_diff($names, $unsortable);
+        if ($sort !== '') {
+            $rows = $this->sort_rows($rows, $sort);
+            $url = new moodle_url($url, ['sort' => $sort, 'desc' => (int) $this->desc]);
+        }
+        $total = count($rows);
+        $pagesize = max(1, $pagesize);
+        $page = min($this->page, (int) floor(max(0, $total - 1) / $pagesize));
+        $headings = [];
+        foreach ($columns as $name => $heading) {
+            $sorted = ($name === $sort);
+            $canbesorted = $sortable && $total > 1 && !in_array($name, $unsortable, true);
+            $headings[] = [
+                'heading' => $heading,
+                'url' => $canbesorted
+                    ? (new moodle_url($url, ['sort' => $name, 'desc' => (int) ($sorted && !$this->desc)]))->out(false) : '',
+                'sorted' => $sorted,
+                'desc' => $sorted && $this->desc,
+            ];
+        }
+        $exported = [];
+        foreach (array_slice($rows, $page * $pagesize, $pagesize) as $row) {
+            $cells = $format($row);
+            $exported[] = [
+                'cells' => array_map(fn($name) => ['html' => (string) $cells[$name], 'first' => ($name === $names[0])], $names),
+            ];
+        }
+        return [
+            'table' => $total ? ['columns' => $headings, 'rows' => $exported] : null,
+            'empty' => $total ? '' : $empty,
+            'paging' => ($total > $pagesize) ? $OUTPUT->paging_bar($total, $page, $pagesize, $url) : '',
+        ];
+    }
+
+    /**
+     * Sort rows by a column. Students and words are sorted by name.
+     *
+     * @param array $rows
+     * @param string $sort the column.
+     * @return array
+     */
+    protected function sort_rows(array $rows, string $sort): array {
+        $known = array_values(array_filter($rows, fn($row) => $row[$sort] !== null));
+        $unknown = array_filter($rows, fn($row) => $row[$sort] === null);
+        if ($sort === 'student') {
+            // They are in order already (see get_students()).
+            return $this->desc ? array_reverse($known) : $known;
+        }
+        $values = array_map(fn($row) => ($row[$sort] instanceof \stdClass) ? $row[$sort]->word : $row[$sort], $known);
+        \core_collator::asort($values, is_string(reset($values)) ? \core_collator::SORT_STRING : \core_collator::SORT_NUMERIC);
+        $keys = array_keys($values);
+        $sorted = array_map(fn($key) => $known[$key], $this->desc ? array_reverse($keys) : $keys);
+        return array_merge($sorted, array_values($unknown));
+    }
+
+    /**
+     * Get a column for each stage.
+     *
+     * @return string[] name => heading.
+     */
+    protected function stage_columns(): array {
+        $columns = [];
+        foreach (array_keys($this->progress->get_stages()) as $stage) {
+            $columns['stage' . $stage] = progress::get_stage_name($stage);
+        }
+        return $columns;
+    }
+
+    /**
+     * Get the columns for the statistics about scores.
+     *
+     * @return string[] name => heading.
+     */
+    protected function score_columns(): array {
+        return [
+            'scores' => $this->str('reportscores'),
+            'successrate' => $this->str('reportsuccessrate'),
+            'last' => $this->str('reportlastactivity'),
+        ];
+    }
+
+    /**
+     * Get the values of the columns for the statistics about scores.
+     *
+     * @param \stdClass|null $statistics from progress::get_score_statistics(), if there are any scores.
+     * @return array
+     */
+    protected function score_cells(?\stdClass $statistics): array {
+        return [
+            'scores' => $statistics->scores ?? 0,
+            'successrate' => $statistics->successrate ?? null,
+            'last' => $statistics->timelast ?? null,
+        ];
+    }
+
+    /**
+     * Format the columns for stages and scores.
+     *
+     * @param array $row with "records": stage => record from vocab_word_stages.
+     * @param \stdClass[] $stages from progress::get_stages().
+     * @return array
+     */
+    protected function format_progress_row(array $row, array $stages): array {
+        foreach ($stages as $stage => $settings) {
+            $record = $row['records'][$stage] ?? null;
+            $needed = max((int) $settings->passcount, (int) $settings->completecount);
+            $row['stage' . $stage] = $this->renderer->stage_mark($stage, $record) .
+                html_writer::span(min($needed, (int) ($record->successes ?? 0)) . " / $needed", 'ms-2 ml-2 text-nowrap');
+        }
+        $row['successrate'] = $this->percent($row['successrate']);
+        $row['last'] = $this->time($row['last']);
+        return $row;
+    }
+
+    /*////////////////////////////////////////
+    // Formatting.
+    ////////////////////////////////////////*/
+
+    /**
+     * Get what the reports about the class share: the tabs and the menu of groups.
+     *
+     * @param string $current "students" or "words".
+     * @param moodle_url $url
+     * @return array
+     */
+    protected function export_class_report(string $current, moodle_url $url): array {
+        $tabs = [];
+        foreach (['students' => [], 'words' => ['tab' => 'words']] as $name => $params) {
+            $tabs[] = [
+                'name' => $this->str('report' . $name),
+                'url' => $this->get_url($params)->out(false),
+                'current' => ($name === $current),
+            ];
+        }
+        return [
+            'title' => $this->str('reports'),
+            'tabs' => $tabs,
+            'groupmenu' => groups_print_activity_menu($this->activity->cm, $url, true),
+        ];
+    }
+
+    /**
+     * Get the URL of a report.
+     *
+     * @param array $params
+     * @return moodle_url
+     */
+    public function get_url(array $params = []): moodle_url {
+        return new moodle_url('/mod/vocab/report.php', ['id' => $this->activity->cm->id] + $params);
+    }
+
+    /**
+     * Get the links to the reports above this one.
+     *
+     * @param moodle_url[] $parents name => URL.
+     * @param string $current the name of this report.
+     * @return array
+     */
+    protected function breadcrumbs(array $parents, string $current): array {
+        $breadcrumbs = [];
+        foreach ($parents as $name => $url) {
+            $breadcrumbs[] = ['name' => $name, 'url' => $url->out(false)];
+        }
+        $breadcrumbs[] = ['name' => $current, 'url' => ''];
+        return $breadcrumbs;
+    }
+
+    /**
+     * Get a student's picture and name, with a link to their report.
+     *
+     * @param \stdClass $user
+     * @return string HTML
+     */
+    protected function student_cell(\stdClass $user): string {
+        global $OUTPUT;
+        $options = ['courseid' => $this->activity->course->id, 'link' => false, 'alttext' => false];
+        return $OUTPUT->user_picture($user, $options) .
+            html_writer::link($this->get_url(['userid' => $user->id]), s(fullname($user)));
+    }
+
+    /**
+     * Format a percentage.
+     *
+     * @param float|null $value
+     * @return string
+     */
+    protected function percent(?float $value): string {
+        return ($value === null) ? '-' : format_float($value, 0) . '%';
+    }
+
+    /**
+     * Format a time.
+     *
+     * @param int|null $time
+     * @return string
+     */
+    protected function time(?int $time): string {
+        return $time ? userdate($time, get_string('strftimedatetimeshort', 'langconfig')) : $this->str('reportnever');
+    }
+
+    /**
+     * Format how long a finished attempt took.
+     *
+     * @param \stdClass $attempt
+     * @return string
+     */
+    protected function duration(\stdClass $attempt): string {
+        return format_time(max(1, $attempt->timecompleted - $attempt->timestarted));
+    }
+
+    /**
+     * Say which scores are successes.
+     *
+     * @return string
+     */
+    protected function success_note(): string {
+        return $this->str('reportsuccessnote', format_float($this->progress->get_success_score(), 0));
+    }
+
+    /**
+     * Get one of the activity's strings.
+     *
+     * @param string $name
+     * @param mixed $a
+     * @return string
+     */
+    protected function str(string $name, $a = null): string {
+        return get_string($name, 'mod_vocab', $a);
+    }
+}

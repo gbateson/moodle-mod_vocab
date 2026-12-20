@@ -551,6 +551,39 @@ class game extends \mod_vocab\gamebase {
     }
 
     /**
+     * Show the questions of a finished attempt, with the student's answers, marks and feedback.
+     *
+     * @param \stdClass $attempt
+     * @return string HTML
+     */
+    public function render_attempt(\stdClass $attempt): string {
+        global $CFG;
+        require_once($CFG->libdir . '/questionlib.php');
+        if (empty($attempt->uniqueid)) {
+            return '';
+        }
+        $quba = \question_engine::load_questions_usage_by_activity($attempt->uniqueid);
+        $options = new \question_display_options();
+        $options->readonly = true;
+        $options->marks = \question_display_options::MARK_AND_MAX;
+        $options->correctness = \question_display_options::VISIBLE;
+        $options->feedback = \question_display_options::VISIBLE;
+        $options->numpartscorrect = \question_display_options::VISIBLE;
+        $options->generalfeedback = \question_display_options::VISIBLE;
+        $options->rightanswer = \question_display_options::VISIBLE;
+
+        \question_engine::initialise_js();
+        $head = '';
+        $questions = '';
+        $number = 1;
+        foreach ($quba->get_slots() as $slot) {
+            $head .= $quba->render_question_head_html($slot);
+            $questions .= $quba->render_question($slot, $options, $number++);
+        }
+        return $head . $questions;
+    }
+
+    /**
      * Save the student's answers, and optionally finish the attempt: mark the
      * questions, and give each word the score of its question.
      *
