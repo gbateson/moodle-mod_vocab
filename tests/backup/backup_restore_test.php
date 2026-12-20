@@ -287,6 +287,59 @@ final class backup_restore_test extends \advanced_testcase {
     }
 
     /**
+     * Every field of every table is restored as it was, except for ids that are different in the copy.
+     * If this fails for a new field, the field needs to be mapped on restore, or listed here.
+     */
+    public function test_restore_all_fields(): void {
+        global $DB;
+        $wordid = $DB->get_field('vocab_words', 'id', ['word' => 'apple']);
+        $lemmaid = $DB->get_field('vocab_words', 'lemmaid', ['id' => $wordid]);
+        $senseid = \mod_vocab\dictionary::get_sense_id((int) $lemmaid, 'NOUN', 1);
+        $DB->set_field('vocab_word_instances', 'senseid', $senseid, ['wordid' => $wordid]);
+        $DB->set_field('vocab_word_instances', 'enabled', 0, ['vocabid' => $this->vocab->id, 'senseid' => 0]);
+        $instances = $DB->get_records('vocab_word_instances', ['vocabid' => $this->vocab->id], 'id', 'id');
+        $state = ['userid' => $this->student->id, 'wordinstanceid' => key($instances), 'state' => 2];
+        $DB->insert_record('vocab_word_states', (object) $state);
+
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->enrol_user($this->student->id, $course->id, 'student');
+        $vocab = $this->backup_and_restore($course, true);
+
+        $games = '{vocab_game_instances} g ON g.id = ';
+        $words = '{vocab_word_instances} p ON p.id = t.wordinstanceid WHERE p.vocabid = ?';
+        $attempts = '{vocab_game_attempts} a ON a.id = ';
+        $tables = [
+            'vocab' => 'WHERE t.id = ?',
+            'vocab_stages' => 'WHERE t.vocabid = ?',
+            'vocab_word_instances' => 'WHERE t.vocabid = ?',
+            'vocab_game_instances' => 'WHERE t.vocabid = ?',
+            'vocab_game_attempts' => "JOIN $games t.gameinstanceid WHERE g.vocabid = ?",
+            'vocab_word_usages' => "JOIN $attempts t.gameattemptid JOIN $games a.gameinstanceid WHERE g.vocabid = ?",
+            'vocab_word_attempts' => "JOIN {vocab_word_usages} u ON u.id = t.wordusageid
+                JOIN $attempts u.gameattemptid JOIN $games a.gameinstanceid WHERE g.vocabid = ?",
+            'vocab_word_stages' => "JOIN $words",
+            'vocab_word_states' => "JOIN $words",
+            'vocab_word_marks' => "JOIN $words",
+        ];
+        // These are ids of things that are copied too, or JSON that has such ids in it.
+        $mapped = array_flip([
+            'id', 'course', 'vocabid', 'gameinstanceid', 'gameattemptid', 'wordinstanceid', 'wordusageid',
+            'uniqueid', 'data', 'configdata',
+        ]);
+        foreach ($tables as $table => $sql) {
+            $records = [];
+            foreach ([$this->vocab->id, $vocab->id] as $vocabid) {
+                $records[] = array_map(
+                    fn($record) => array_diff_key((array) $record, $mapped),
+                    array_values($DB->get_records_sql("SELECT t.* FROM {{$table}} t $sql ORDER BY t.id", [$vocabid]))
+                );
+            }
+            $this->assertNotEmpty($records[0], $table);
+            $this->assertSame($records[0], $records[1], $table);
+        }
+    }
+
+    /**
      * Duplicated in the same course: the copy uses the same question category.
      */
     public function test_duplicate(): void {

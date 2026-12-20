@@ -118,12 +118,13 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
         $data = (object) $data;
         $oldid = $data->id;
         $wordid = $this->get_wordid((string) $data->word, (string) ($data->lemma ?? ''), (string) ($data->langcode ?? ''));
-        $newitemid = $DB->insert_record('vocab_word_instances', (object) [
-            'vocabid' => $this->get_new_parentid('vocab'),
-            'wordid' => $wordid,
-            'enabled' => $data->enabled,
-            'sortorder' => $data->sortorder,
-        ]);
+        $data->vocabid = $this->get_new_parentid('vocab');
+        $data->wordid = $wordid;
+        // The dictionary is not in the backup, so a sense can be kept only on the same site.
+        if (!$this->task->is_samesite() || !$DB->record_exists('vocab_senses', ['id' => $data->senseid ?? 0])) {
+            $data->senseid = 0;
+        }
+        $newitemid = $DB->insert_record('vocab_word_instances', $data);
         $this->wordids[$newitemid] = $wordid;
         $this->set_mapping('vocab_word_instance', $oldid, $newitemid);
     }
@@ -192,16 +193,9 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
             $this->log('Game "' . $data->game . '" is not installed, so it was not restored.', backup::LOG_WARNING);
             return;
         }
-        $newitemid = $DB->insert_record('vocab_game_instances', (object) [
-            'vocabid' => $this->get_new_parentid('vocab'),
-            'gameid' => $gameid,
-            'title' => $data->title,
-            'sortorder' => $data->sortorder,
-            'attemptlimit' => $data->attemptlimit,
-            'configdata' => $data->configdata, // Mapped in after_restore().
-            'stage' => $data->stage,
-            'enabled' => $data->enabled,
-        ]);
+        $data->vocabid = $this->get_new_parentid('vocab');
+        $data->gameid = $gameid;
+        $newitemid = $DB->insert_record('vocab_game_instances', $data); // The "configdata" is mapped in after_restore().
         $this->set_mapping('vocab_game_instance', $oldid, $newitemid);
         $this->gameinstanceids[$newitemid] = $newitemid;
     }
