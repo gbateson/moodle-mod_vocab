@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vocabwordlist version="1">
+ <word lang="en">
+  <text>go on summer vacation</text>
+  <lemma>go on summer vacation</lemma>
+  <sense pos="PHRASE" lang="en" framework="CEFR" level="A2" status="approved">
+   <meaning>travel in summer</meaning>
+   <definition lang="en" framework="CEFR" level="A2" status="approved">
+    <text>To travel for pleasure in the summer.</text>
+   </definition>
+   <gloss lang="ja" status="approved">
+    <text>夏休みに出かける</text>
+   </gloss>
+   <sample lang="en" framework="CEFR" level="A2" status="approved">
+    <text>We go on summer vacation in August.</text>
+    <form>go on summer vacation</form>
+    <translation lang="ja" status="approved">
+     <text>私たちは8月に夏休みに出かけます。</text>
+    </translation>
+   </sample>
+  </sense>
+ </word>
+ <word lang="en">
+  <text>dream</text>
+  <lemma>dream</lemma>
+ </word>
+</vocabwordlist>

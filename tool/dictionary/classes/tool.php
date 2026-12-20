@@ -114,6 +114,22 @@ class tool extends \mod_vocab\toolbase {
     }
 
     /**
+     * Check that a user can change the status of a dictionary item, or edit it (see can_change_item()).
+     *
+     * @param \context $context the activity's context.
+     * @param int $oldstatus the item's status now.
+     * @param int $newstatus the new status.
+     * @throws \required_capability_exception if the user cannot.
+     */
+    public static function require_change_item(\context $context, int $oldstatus, int $newstatus): void {
+        if (!self::can_change_item($context, $oldstatus, $newstatus)) {
+            $approve = ($oldstatus === dictionary::STATUS_APPROVED || $newstatus === dictionary::STATUS_APPROVED);
+            $capability = 'vocabtool/dictionary:' . ($approve ? 'approve' : 'edit');
+            throw new \required_capability_exception($context, $capability, 'nopermissions', '');
+        }
+    }
+
+    /**
      * Get a dictionary item, if it belongs to a word in an activity's word list, i.e. if its
      * sense is a sense of the lemma of one of the activity's words.
      *
@@ -164,11 +180,7 @@ class tool extends \mod_vocab\toolbase {
             throw new \invalid_parameter_exception("Unknown status: $status");
         }
         $item = self::get_activity_item($vocabid, $itemtype, $itemid);
-        if (!self::can_change_item($context, (int) $item->status, $status)) {
-            $approve = ((int) $item->status === dictionary::STATUS_APPROVED || $status === dictionary::STATUS_APPROVED);
-            $capability = 'vocabtool/dictionary:' . ($approve ? 'approve' : 'edit');
-            throw new \required_capability_exception($context, $capability, 'nopermissions', '');
-        }
+        self::require_change_item($context, (int) $item->status, $status);
         if ((int) $item->status !== $status) {
             $DB->update_record(self::ITEM_TABLES[$itemtype], (object) [
                 'id' => $itemid,
@@ -177,6 +189,137 @@ class tool extends \mod_vocab\toolbase {
             ]);
         }
         return $item;
+    }
+
+    /**
+     * Approve every draft item in the dictionary entries of an activity's words.
+     *
+     * @param int $vocabid
+     * @param \context $context the activity's context.
+     * @return int the number of items that were approved.
+     */
+    public static function approve_drafts(int $vocabid, \context $context): int {
+        global $DB;
+        require_capability('vocabtool/dictionary:approve', $context);
+        $lemmas = 'SELECT w.lemmaid
+                     FROM {vocab_words} w
+                     JOIN {vocab_word_instances} vwi ON vwi.wordid = w.id
+                    WHERE vwi.vocabid = :vocabid AND vwi.enabled = 1 AND w.lemmaid > 0';
+        $params = ['vocabid' => $vocabid, 'draft' => dictionary::STATUS_DRAFT];
+        $time = time();
+        $count = 0;
+        $transaction = $DB->start_delegated_transaction();
+        foreach (self::ITEM_TABLES as $itemtype => $table) {
+            $sql = ($itemtype === 'sense')
+                ? "SELECT i.id FROM {vocab_senses} i WHERE i.lemmaid IN ($lemmas) AND i.status = :draft"
+                : "SELECT i.id FROM {{$table}} i JOIN {vocab_senses} s ON s.id = i.senseid
+                    WHERE s.lemmaid IN ($lemmas) AND i.status = :draft";
+            $ids = $DB->get_fieldset_sql($sql, $params);
+            foreach (array_chunk($ids, 1000) as $chunk) {
+                [$where, $inparams] = $DB->get_in_or_equal($chunk);
+                $DB->execute(
+                    "UPDATE {{$table}} SET status = ?, timemodified = ? WHERE id $where",
+                    array_merge([dictionary::STATUS_APPROVED, $time], $inparams)
+                );
+            }
+            $count += count($ids);
+        }
+        $transaction->allow_commit();
+        return $count;
+    }
+
+    /**
+     * Get the statuses that a user can give an item in the form that edits it or adds it.
+     *
+     * @param \context $context the activity's context.
+     * @param int $oldstatus the item's status now (draft for a new item).
+     * @return string[] status => name, including the item's status now.
+     */
+    public static function get_status_menu(\context $context, int $oldstatus): array {
+        $menu = [];
+        foreach (self::ITEM_STATUS_NAMES as $status => $name) {
+            if ($status === $oldstatus || self::can_change_item($context, $oldstatus, $status)) {
+                $menu[$status] = get_string('dictionarystatus_' . $name, 'mod_vocab');
+            }
+        }
+        return $menu;
+    }
+
+    /**
+     * Get the item that is to be edited, or check the parent of an item that is to be added: the
+     * word (for a sense), the sense (for a definition, gloss or sample), or the sample (for a
+     * translation). The item, or its parent, must belong to a word in the activity's word list.
+     *
+     * @param int $vocabid
+     * @param string $kind sense, definition, gloss, sample or translation.
+     * @param int $itemid the item to edit, or 0 to add one.
+     * @param int $parentid when adding an item, its word, sense or sample.
+     * @return \stdClass|null the item (see dictionary::get_item()), or null when adding one.
+     * @throws \moodle_exception if there is no such item or parent in the activity.
+     */
+    public static function get_form_item(int $vocabid, string $kind, int $itemid, int $parentid): ?\stdClass {
+        global $DB;
+        $notfound = new \moodle_exception('error_itemnotfound', 'vocabtool_dictionary', '', "$kind " . ($itemid ?: $parentid));
+        if (!isset(dictionary::ITEM_KINDS[$kind])) {
+            throw $notfound;
+        }
+        if ($itemid) {
+            $item = dictionary::get_item($kind, $itemid);
+            if (!$item) {
+                throw $notfound;
+            }
+            self::get_activity_item($vocabid, self::get_item_type($kind), $itemid);
+            return $item;
+        }
+        if ($kind === 'sense') {
+            if (!$DB->record_exists('vocab_word_instances', ['vocabid' => $vocabid, 'wordid' => $parentid])) {
+                throw $notfound;
+            }
+        } else if ($kind === 'translation') {
+            if (!dictionary::get_item('sample', $parentid)) {
+                throw $notfound;
+            }
+            self::get_activity_item($vocabid, 'sample', $parentid);
+        } else {
+            self::get_activity_item($vocabid, 'sense', $parentid);
+        }
+        return null;
+    }
+
+    /**
+     * Get the type of a kind of item, for get_activity_item() and set_item_status():
+     * glosses are definitions, and translations are samples.
+     *
+     * @param string $kind sense, definition, gloss, sample or translation.
+     * @return string sense, definition or sample.
+     */
+    public static function get_item_type(string $kind): string {
+        $table = dictionary::ITEM_KINDS[$kind] ?? '';
+        return (string) array_search($table, self::ITEM_TABLES);
+    }
+
+    /**
+     * Add an item to the entry of a word in an activity's word list, or edit one of its items.
+     * What a teacher writes, or changes, gets the teacher source.
+     *
+     * @param \stdClass $vocab the activity's record (for the language of a word that has no lemma yet).
+     * @param \context $context the activity's context.
+     * @param string $kind sense, definition, gloss, sample or translation.
+     * @param int $itemid the item to edit, or 0 to add one.
+     * @param int $parentid when adding an item, its word (for a sense), its sense, or its sample (for a translation).
+     * @param array $data status, and the fields of the kind of item (see dictionary::ITEM_FIELDS).
+     * @return \stdClass the item, as dictionary::get_item() gets it.
+     * @throws \moodle_exception if there is no such item in the activity, or the user cannot change it.
+     */
+    public static function save_item($vocab, \context $context, string $kind, int $itemid, int $parentid, array $data): \stdClass {
+        $item = self::get_form_item($vocab->id, $kind, $itemid, $parentid);
+        $oldstatus = ($item ? $item->status : dictionary::STATUS_DRAFT);
+        $status = (int) ($data['status'] ?? $oldstatus);
+        self::require_change_item($context, $oldstatus, $status);
+        if (!$item && $kind === 'sense') {
+            $parentid = dictionary::get_word_lemmaid($parentid, $vocab->wordlang ?: 'en');
+        }
+        return dictionary::save_item($kind, $itemid, $parentid, ['status' => $status] + $data, dictionary::get_teacher_source_id());
     }
 
     /**
@@ -237,7 +380,9 @@ class tool extends \mod_vocab\toolbase {
 
         $languages = get_string_manager()->get_list_of_languages();
         $strman = get_string_manager();
-        $export = function (array $item, string $itemtype) use ($context, $sources, $languages, $strman): array {
+        $canadd = has_capability('vocabtool/dictionary:edit', $context);
+        $export = function (array $item, string $kind) use ($context, $sources, $languages, $strman): array {
+            $itemtype = self::get_item_type($kind);
             $status = $item['status'];
             $statusname = self::ITEM_STATUS_NAMES[$status] ?? 'draft';
             $source = $sources[$item['sourceid']] ?? null;
@@ -269,6 +414,8 @@ class tool extends \mod_vocab\toolbase {
             }
             return [
                 'itemtype' => $itemtype,
+                'kind' => $kind,
+                'canedit' => self::can_change_item($context, $status),
                 'langname' => $languages[$item['lang']] ?? $item['lang'],
                 'statusname' => get_string('dictionarystatus_' . $statusname, 'mod_vocab'),
                 'isdraft' => ($status === dictionary::STATUS_DRAFT),
@@ -287,12 +434,12 @@ class tool extends \mod_vocab\toolbase {
                 $sense = $export($sense, 'sense');
                 $sense['posname'] = ($pos !== '' && $strman->string_exists("pos_$pos", 'mod_vocab'))
                     ? get_string("pos_$pos", 'mod_vocab') : $sense['pos'];
-                foreach (['definitions' => 'definition', 'glosses' => 'definition', 'samples' => 'sample'] as $list => $type) {
+                foreach (['definitions' => 'definition', 'glosses' => 'gloss', 'samples' => 'sample'] as $list => $kind) {
                     foreach ($sense[$list] as $i => $item) {
-                        $item = $export($item, $type);
+                        $item = $export($item, $kind);
                         if ($list === 'samples') {
                             foreach ($item['translations'] as $t => $translation) {
-                                $item['translations'][$t] = $export($translation, 'sample');
+                                $item['translations'][$t] = $export($translation, 'translation');
                             }
                             $item['hastranslations'] = !empty($item['translations']);
                         }
@@ -304,6 +451,8 @@ class tool extends \mod_vocab\toolbase {
             }
             $entry['showlemma'] = ($entry['lemma'] !== '' && $entry['lemma'] !== $entry['word']);
             $entry['hassenses'] = !empty($entry['senses']);
+            $entry['cmid'] = (int) $context->instanceid;
+            $entry['canadd'] = $canadd;
             $entries[$wordid] = $entry;
         }
         return $entries;
@@ -313,7 +462,8 @@ class tool extends \mod_vocab\toolbase {
      * Add a record to the log table, and queue the background task that fills in the dictionary for its word.
      *
      * @param array $params the log's fields: userid, vocabid, wordid, providerid, promptid,
-     *                      wordlang, glosslang, level, sensecount, samplecount and skipexisting.
+     *                      wordlang, glosslang, level, sensecount, samplecount and skipexisting, and for
+     *                      glossary prompts, samplelevels (e.g. "A1,A2"), instead of skipexisting.
      * @return int the id of the log record.
      */
     public static function queue_task(array $params): int {
@@ -324,6 +474,7 @@ class tool extends \mod_vocab\toolbase {
             'maxtries' => 3,
             'tries' => 0,
             'skipexisting' => 1,
+            'samplelevels' => '',
             'error' => '',
             'counts' => '',
             'prompt' => '',

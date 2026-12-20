@@ -555,6 +555,38 @@ function mod_vocab_questions_in_use($questionids) {
 }
 
 /**
+ * Send the audio of a word, or of a sample sentence, to people who can see the word in an activity.
+ * The files belong to the whole site's dictionary (see \mod_vocab\pronunciation).
+ *
+ * @param stdClass $course
+ * @param stdClass $cm
+ * @param context $context the activity's context.
+ * @param string $filearea wordaudio or sampleaudio.
+ * @param array $args the item id and file name.
+ * @param bool $forcedownload
+ * @param array $options
+ * @return bool false if there is no such file.
+ */
+function vocab_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
+    if ($context->contextlevel != CONTEXT_MODULE || count($args) != 2) {
+        return false;
+    }
+    require_login($course, false, $cm);
+    require_capability('mod/vocab:view', $context);
+    $file = \mod_vocab\pronunciation::get_activity_file(
+        (int) $cm->instance,
+        $filearea,
+        (int) $args[0],
+        $args[1],
+        has_capability('mod/vocab:manage', $context)
+    );
+    if (!$file) {
+        return false;
+    }
+    send_stored_file($file, WEEKSECS, 0, $forcedownload, $options);
+}
+
+/**
  * Serve the files of questions in the activity's games, e.g. the images and
  * audio in the questions of the quiz game. Students can see the files of their
  * own attempts, and teachers can see the files of every attempt.

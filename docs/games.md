@@ -211,6 +211,60 @@ A game says what it can do about materials with these methods of
 question bank tool, as its settings say: the prompt, question type, level and
 number of questions for each word. They are put in the quiz's category.
 
+### The glossary
+
+The glossary (`vocabgame_glossary`) is a game for the learn stage. Students
+browse the words, each with its definition, gloss, and sample sentences at
+several levels, with translations. They can hide either language (a hint is
+left), choose the levels of the samples, and filter the words by level or mark.
+
+- **Marks.** A student can mark each word as known, studied, or written in a
+  notebook (`vocab_word_marks`). Teachers choose which marks count. The first
+  time that a mark that counts is given, it is recorded as a success. One such
+  mark passes the word at the learn stage, and all of them complete it.
+  Removing a mark does not undo progress.
+- **Always open.** `gamebase::is_always_open()` is true, so students can still
+  browse the glossary when all its words are completed.
+- **Text.** The entries are in the site-wide dictionary. For missing items,
+  the AI is asked to fill the gaps in the word's main sense, with the prompt
+  "Dictionary: glossary entry". New items are drafts. Students see only
+  approved items, which need the capability `vocabtool/dictionary:approve`.
+- **Audio.** Either the student's browser speaks the text, or audio files are
+  made by an AI speech provider, with a task for each word
+  (`\mod_vocab\task\make_audio`). Files are made only for approved text. Until
+  a file is ready, the browser speaks the text. A file's name depends on its
+  text, so the old audio of an edited sentence is not used.
+
+### The flashcards
+
+The flashcards (`vocabgame_flashcards`) are a game for the learn stage. In each
+round, a student gets some cards, turns each one over, and says whether they
+knew it.
+
+- **Front.** The word, its audio, its gloss or its definition. Teachers choose
+  the first one, and students can change it. The back has everything, with one
+  sample sentence at each chosen level.
+- **Cards that come back.** A card that was not known goes to the end of the
+  pile, until it is known. Only the first answer for each word is scored: 1 if
+  it was known, or 0.
+- **A round is an attempt.** The first answers are saved straight away, in the
+  attempt's data (`answers`), so a round can be continued. When every card has
+  an answer, the attempt is finished and scored.
+- **Revision.** The words are chosen as for other games. If there are not
+  enough, completed words are added, least recently played first, so students
+  can always revise (`is_always_open()`).
+
+### Games that use the dictionary
+
+The glossary and flashcards extend `\mod_vocab\dictionarygame`, which has their
+shared settings (levels, audio and AI), and makes their materials. Because the
+text and audio belong to the dictionary, games share them. Other shared parts:
+
+- `\mod_vocab\glossary`, `\mod_vocab\pronunciation` and
+  `\mod_vocab\word_marks`: the entries, the audio files and the marks.
+- `templates/speak_button.mustache` and `amd/src/speaker.js`: the audio buttons.
+- The `vocab-level-` classes in `styles.css`: the colors of the levels.
+
 ## Database
 
 New and changed tables:
@@ -223,6 +277,7 @@ New and changed tables:
 | `vocab_word_attempts` | add `timecreated` | When the word was scored |
 | `vocab_word_stages` | new | Each student's progress with each word at each stage |
 | `vocab_word_questions` | new | Which questions are about which words |
+| `vocab_word_marks` | new | The marks that students give to words: known, studied, in notebook |
 
 ## Plan
 
@@ -234,5 +289,6 @@ New and changed tables:
    bank (e.g. questions made by the question bank tool), at the recognize or
    recall stage.
 4. Making missing materials in the background (done for the quiz).
-5. Then more games, one at a time, e.g. flashcards (learn), Hangman (recall)
-   and a chat with an AI (produce).
+5. The glossary, with audio, and the flashcards, at the learn stage (done).
+6. Then more games, one at a time, e.g. a memory game (learn),
+   Hangman (recall) and a chat with an AI (produce).

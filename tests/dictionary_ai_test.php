@@ -47,6 +47,7 @@ final class dictionary_ai_test extends \advanced_testcase {
         ];
         $prompts = [
             dictionary_ai::PROMPT_ENTRY,
+            dictionary_ai::PROMPT_GLOSSARY,
             dictionary_ai::PROMPT_DEFINITION,
             dictionary_ai::PROMPT_SAMPLES,
             dictionary_ai::PROMPT_RELATED,

@@ -22,9 +22,12 @@
     Context variables required for this template:
     * statusname, isdraft, isapproved, isrejected, isai, sourcename
     * hasactions, actions - itemtype, itemid, status, action, label, isapprove, isreject
+    * id, kind, canedit - for the Edit link
+    * cmid, wordid - from the entry
 
     Example context (json):
     {
+        "id": 7, "kind": "sense", "canedit": true, "cmid": 2, "wordid": 3,
         "statusname": "Draft", "isdraft": true, "isai": true, "sourcename": "ChatGPT: Dictionary entry",
         "hasactions": true,
         "actions": [{"itemtype": "sense", "itemid": 7, "status": 1, "action": "approve", "label": "Approve",
@@ -32,12 +35,16 @@
     }
 }}
 <span class="vocabtool_dictionary_status small">
-    <span class="badge {{#isdraft}}badge-warning bg-warning text-dark{{/isdraft}}{{#isapproved}}badge-success bg-success{{/isapproved}}{{#isrejected}}badge-danger bg-danger{{/isrejected}}">{{statusname}}</span>
-    {{#isai}}<span class="badge badge-info bg-info text-dark" title="{{sourcename}}">{{#str}} ai_generated, mod_vocab {{/str}}</span>{{/isai}}
+    <span class="badge {{#isdraft}}badge-warning bg-warning text-dark{{/isdraft}}{{#isapproved}}badge-success{{/isapproved}}{{#isrejected}}badge-danger bg-danger{{/isrejected}}">{{statusname}}</span>
+    {{#isai}}<span class="badge badge-info" title="{{sourcename}}">{{#str}} ai_generated, mod_vocab {{/str}}</span>{{/isai}}
     {{#hasactions}}
     {{#actions}}
     <button type="button" class="btn btn-sm py-0 {{#isapprove}}btn-outline-success{{/isapprove}}{{#isreject}}btn-outline-danger{{/isreject}}{{^isapprove}}{{^isreject}}btn-outline-secondary{{/isreject}}{{/isapprove}}"
             data-action="setstatus" data-itemtype="{{itemtype}}" data-itemid="{{itemid}}" data-status="{{status}}">{{label}}</button>
     {{/actions}}
     {{/hasactions}}
+    {{#canedit}}
+    <a href="edit.php?id={{cmid}}&amp;kind={{kind}}&amp;itemid={{id}}&amp;wordid={{wordid}}" class="btn btn-sm py-0 btn-outline-secondary"
+       data-action="edititem" data-kind="{{kind}}" data-itemid="{{id}}">{{#str}} edit {{/str}}</a>
+    {{/canedit}}
 </span>

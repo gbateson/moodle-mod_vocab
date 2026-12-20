@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="mod/vocab/tool/dictionary/db" VERSION="20261127" COMMENT="XMLDB file for Moodle mod/vocab/tool/dictionary"
+<XMLDB PATH="mod/vocab/tool/dictionary/db" VERSION="20261219" COMMENT="XMLDB file for Moodle mod/vocab/tool/dictionary"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../../../lib/xmldb/xmldb.xsd"
 >
@@ -18,6 +18,7 @@
         <FIELD NAME="level" TYPE="char" LENGTH="16" NOTNULL="true" SEQUENCE="false" COMMENT="The level of definitions and samples, e.g. A2"/>
         <FIELD NAME="sensecount" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The most senses to ask for"/>
         <FIELD NAME="samplecount" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The samples to ask for, for each sense"/>
+        <FIELD NAME="samplelevels" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="For glossary entries, the levels of the samples, e.g. A1,A2"/>
         <FIELD NAME="skipexisting" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Whether to skip a word that already has senses"/>
         <FIELD NAME="maxtries" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="3" SEQUENCE="false"/>
         <FIELD NAME="tries" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>

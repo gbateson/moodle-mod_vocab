@@ -16,9 +16,11 @@
 /**
  * Show the dictionary entries of the words in a Vocabulary activity (see templates/entries.mustache):
  * a word's entry is fetched when it is first shown, and shown again after one of its items has
- * been approved, rejected or restored.
+ * been approved, rejected, restored, edited or added. Items are edited and added in a popup form
+ * (vocabtool_dictionary\itemform).
  *
- * Without JavaScript, the link of each word opens the page with that word's entry shown.
+ * Without JavaScript, the link of each word opens the page with that word's entry shown,
+ * and the Edit and Add links open the form on edit.php.
  *
  * @module     vocabtool_dictionary/entries
  * @copyright  2026 Gordon Bateson
@@ -26,7 +28,9 @@
  */
 
 import {call as fetchMany} from 'core/ajax';
+import ModalForm from 'core_form/modalform';
 import Notification from 'core/notification';
+import {getString} from 'core/str';
 import Templates from 'core/templates';
 
 const SELECTORS = {
@@ -86,6 +90,22 @@ const setExpanded = async(region, word, show) => {
 };
 
 /**
+ * Get the shown words whose entries are entries of a lemma, i.e. the entries that change when
+ * one of the lemma's items changes.
+ *
+ * @param {HTMLElement} region
+ * @param {String|Number} lemmaid
+ * @param {Number[]} wordids words to include anyway, e.g. a word that had no lemma before.
+ * @returns {Number[]}
+ */
+const getLemmaWords = (region, lemmaid, wordids = []) => {
+    const words = [...region.querySelectorAll(SELECTORS.WORD)]
+        .filter((word) => word.querySelector(`${SELECTORS.ENTRY} [data-lemmaid="${lemmaid}"]`))
+        .map((word) => Number(word.dataset.wordid));
+    return [...new Set([...words, ...wordids])];
+};
+
+/**
  * Change the status of an item, then show again the entries of every shown word with the same lemma.
  * Both requests are sent together.
  *
@@ -95,10 +115,7 @@ const setExpanded = async(region, word, show) => {
  */
 const setStatus = async(region, button) => {
     const body = button.closest(SELECTORS.LEMMA);
-    const lemmaid = body ? body.dataset.lemmaid : '';
-    const wordids = [...region.querySelectorAll(SELECTORS.WORD)]
-        .filter((word) => word.querySelector(`${SELECTORS.ENTRY} [data-lemmaid="${lemmaid}"]`))
-        .map((word) => Number(word.dataset.wordid));
+    const wordids = getLemmaWords(region, body ? body.dataset.lemmaid : '');
     const vocabid = region.dataset.vocabid;
     button.disabled = true;
     const requests = fetchMany([
@@ -119,6 +136,36 @@ const setStatus = async(region, button) => {
     } finally {
         button.disabled = false; // In case the entry was not shown again.
     }
+};
+
+/**
+ * Edit an item, or add one, in a popup form. When the form is saved, show again the entries
+ * of every shown word with the same lemma.
+ *
+ * @param {HTMLElement} region
+ * @param {HTMLElement} link an Edit link (with data-itemid) or an Add link (with data-parentid).
+ */
+const openForm = (region, link) => {
+    const word = link.closest(SELECTORS.WORD);
+    const wordid = word ? Number(word.dataset.wordid) : 0;
+    const kind = link.dataset.kind;
+    const args = {id: region.dataset.cmid, kind: kind, wordid: wordid};
+    if (link.dataset.itemid) {
+        args.itemid = link.dataset.itemid;
+    } else {
+        args.parentid = link.dataset.parentid;
+    }
+    const form = new ModalForm({
+        formClass: 'vocabtool_dictionary\\itemform',
+        args: args,
+        modalConfig: {title: getString((args.itemid ? 'edit' : 'add') + kind, 'vocabtool_dictionary')},
+        returnFocus: link,
+    });
+    form.addEventListener(form.events.FORM_SUBMITTED, (e) => {
+        const wordids = getLemmaWords(region, e.detail.lemmaid, wordid ? [wordid] : []);
+        loadEntries(region, wordids).catch(Notification.exception);
+    });
+    form.show();
 };
 
 /**
@@ -157,6 +204,11 @@ export const init = (regionid) => {
                 break;
             case 'setstatus':
                 promise = setStatus(region, target);
+                break;
+            case 'edititem':
+            case 'additem':
+                e.preventDefault();
+                openForm(region, target);
                 break;
         }
         if (promise) {

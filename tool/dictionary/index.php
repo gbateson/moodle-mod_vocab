@@ -39,6 +39,13 @@ require_capability('mod/vocab:manage', $tool->vocab->context);
 // collapse navigation and set page layout.
 $tool->setup_page();
 
+// Approve all the drafts, after the user has confirmed it.
+if (optional_param('approveall', 0, PARAM_BOOL) && data_submitted() && confirm_sesskey()) {
+    $count = \vocabtool_dictionary\tool::approve_drafts((int) $tool->vocab->id, $tool->vocab->context);
+    $message = get_string('approvedcount', 'vocabtool_dictionary', $count);
+    redirect($PAGE->url, $message, null, \core\output\notification::NOTIFY_SUCCESS);
+}
+
 $mform = $tool->get_mform();
 
 if ($mform->is_cancelled()) {
@@ -62,6 +69,16 @@ if ($entries['haswords']) {
     $entries['regionid'] = html_writer::random_id('vocab-entries-');
     echo $OUTPUT->heading(get_string('entries', 'vocabtool_dictionary'), 3);
     echo $OUTPUT->render_from_template('vocabtool_dictionary/entries', $entries);
+    $hasdrafts = (array_sum(array_column($entries['words'], 'draftcount')) > 0);
+    if ($hasdrafts && has_capability('vocabtool/dictionary:approve', $tool->vocab->context)) {
+        $button = new single_button(
+            new moodle_url($PAGE->url, ['approveall' => 1]),
+            get_string('approveall', 'vocabtool_dictionary'),
+            'post'
+        );
+        $button->add_confirm_action(get_string('approveallconfirm', 'vocabtool_dictionary'));
+        echo html_writer::div($OUTPUT->render($button), 'my-3');
+    }
     $PAGE->requires->js_call_amd('vocabtool_dictionary/entries', 'init', [$entries['regionid']]);
 }
 

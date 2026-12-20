@@ -33,16 +33,38 @@
     background-color: #dddddd;
 }
 
+/** Align each checkbox with the first line of its row */
+#vocabtool_wordlist_form #fgroup_id_wordlist label.form-check {
+    display: flex;
+    align-items: flex-start;
+}
+#vocabtool_wordlist_form #fgroup_id_wordlist label.form-check .form-check-input {
+    flex-shrink: 0;
+    margin-top: 14px;
+    position: relative;
+}
+
+/** Let the list use the space of the hidden label */
+#vocabtool_wordlist_form #fgroup_id_wordlist .felement {
+    flex: 1 1 0;
+    max-width: 100%;
+}
+
 /** set the widths on the wordlist columns */
 #vocabtool_wordlist_form .wordindex {
-    width: 24px;
+    width: 40px;
+    padding: 5px 8px 0 0;
+    text-align: right;
 }
 #vocabtool_wordlist_form .wordtext {
-    width: 120px;
+    width: 150px;
+    padding-top: 5px;
 }
 #vocabtool_wordlist_form .wordactionsheadings,
 #vocabtool_wordlist_form .wordactions {
-    width: 124px;
+    width: 156px;
+    text-align: center;
+    white-space: nowrap;
 }
 /** The "Rate" columns need more width for the "%" sign */
 #vocabtool_wordlist_form .wordstat {

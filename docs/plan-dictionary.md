@@ -427,12 +427,34 @@ Decided (2026-11-28):
   restores; a manager approves, after which a teacher cannot change the item).
   Versions: vocabtool_dictionary 2026112800.
 
-### Step 4b: editing and adding (next)
+### Step 4b: editing and adding (done)
 
-- Edit and Add buttons that open modal forms (`core_form\dynamic_form`) for
-  a sense (part of speech, meaning, level), a definition or gloss, and a
-  sample with its translation. Items that teachers write get a "teacher"
-  source.
+- Each item has an Edit link, if the user may change it, and the entry has
+  "Add a sense"; each sense has "Add a definition", "Add a gloss" and "Add a
+  sample sentence"; each sample has "Add a translation". The links open a
+  popup form (`vocabtool_dictionary\itemform`, a `core_form\dynamic_form`),
+  or, without JavaScript, the same form on `edit.php`. When the form is saved,
+  the entries of the shown words with the same lemma are fetched again.
+- The form has the fields of the kind of item: part of speech, meaning and
+  level (sense); text and level (definition, sample); language and text
+  (gloss, translation); and the word form used (sample). Its status menu has
+  only the statuses that the user may give the item.
+- What a teacher writes, or changes, gets the shared "teacher" source
+  (`dictionary::get_teacher_source_id()`). A change of status alone keeps
+  the item's source, so an approved AI item still shows "AI".
+- A sense added to a word with no entry makes the word its own lemma. A sense
+  cannot have the same part of speech and meaning as another sense of its
+  lemma. A sense moved to another part of speech gets the next number for it,
+  and the senses of its old part of speech are numbered again.
+- `dictionary::get_item()`, `save_item()` and `sense_exists()` in mod_vocab,
+  for imports later too.
+- Tests: PHPUnit (adding each kind, a new lemma, duplicate senses, editing,
+  renumbering, sources, permissions, links), and Behat (popup: add a
+  definition, edit a gloss, duplicate sense; no JavaScript: add a sense).
+  Versions: vocabtool_dictionary 2026112801.
+
+### Step 4c: "Ask AI" for one sense (next)
+
 - "Ask AI" for one sense, with the definition, samples and related-words
   prompts, as a background task.
 - When the students' language is the same as the word language, the AI's

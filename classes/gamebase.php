@@ -250,6 +250,16 @@ abstract class gamebase {
     }
 
     /**
+     * Can students still open the game when they have completed all its words, e.g. to
+     * browse a glossary? If so, it is open whenever any of the words are ready.
+     *
+     * @return bool
+     */
+    public static function is_always_open(): bool {
+        return false;
+    }
+
+    /**
      * Add the game's own settings to the game's settings form (see gameform).
      * Each field's name must start with the prefix.
      *

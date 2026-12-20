@@ -24,11 +24,13 @@
 
     Context variables required for this template:
     * wordid, word, lemmaid, lemma, showlemma, hassenses
+    * cmid, canadd - for the Edit and Add links, which open edit.php, or a popup with JavaScript
     * senses - see tool::export_entries()
 
     Example context (json):
     {
         "wordid": 3, "word": "apples", "lemmaid": 5, "lemma": "apple", "showlemma": true, "hassenses": true,
+        "cmid": 2, "canadd": true,
         "senses": [{
             "id": 7, "itemtype": "sense", "text": "a round fruit", "pos": "NOUN", "posname": "noun", "sensenum": 1,
             "level": "A1", "statusname": "Draft", "isdraft": true, "isai": true, "sourcename": "ChatGPT",
@@ -116,11 +118,34 @@
                         {{/translations}}
                     </ul>
                     {{/hastranslations}}
+                    {{#canadd}}
+                    <div class="vocabtool_dictionary_add ml-3 ms-3 small">
+                        <a href="edit.php?id={{cmid}}&amp;kind=translation&amp;parentid={{id}}&amp;wordid={{wordid}}" class="btn btn-sm py-0 btn-link"
+                           data-action="additem" data-kind="translation" data-parentid="{{id}}">{{#str}} addtranslation, vocabtool_dictionary {{/str}}</a>
+                    </div>
+                    {{/canadd}}
                 </li>
                 {{/samples}}
             </ul>
             {{/hassamples}}
+
+            {{#canadd}}
+            <div class="vocabtool_dictionary_add mt-1">
+                <a href="edit.php?id={{cmid}}&amp;kind=definition&amp;parentid={{id}}&amp;wordid={{wordid}}" class="btn btn-sm py-0 btn-link"
+                   data-action="additem" data-kind="definition" data-parentid="{{id}}">{{#str}} adddefinition, vocabtool_dictionary {{/str}}</a>
+                <a href="edit.php?id={{cmid}}&amp;kind=gloss&amp;parentid={{id}}&amp;wordid={{wordid}}" class="btn btn-sm py-0 btn-link"
+                   data-action="additem" data-kind="gloss" data-parentid="{{id}}">{{#str}} addgloss, vocabtool_dictionary {{/str}}</a>
+                <a href="edit.php?id={{cmid}}&amp;kind=sample&amp;parentid={{id}}&amp;wordid={{wordid}}" class="btn btn-sm py-0 btn-link"
+                   data-action="additem" data-kind="sample" data-parentid="{{id}}">{{#str}} addsample, vocabtool_dictionary {{/str}}</a>
+            </div>
+            {{/canadd}}
         </div>
     </div>
     {{/senses}}
+    {{#canadd}}
+    <div class="vocabtool_dictionary_add">
+        <a href="edit.php?id={{cmid}}&amp;kind=sense&amp;parentid={{wordid}}&amp;wordid={{wordid}}" class="btn btn-sm py-0 btn-link"
+           data-action="additem" data-kind="sense" data-parentid="{{wordid}}">{{#str}} addsense, vocabtool_dictionary {{/str}}</a>
+    </div>
+    {{/canadd}}
 </div>

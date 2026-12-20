@@ -76,6 +76,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
             $quba = \question_engine::load_questions_usage_by_activity($attempt->uniqueid);
             $responses = array_fill_keys($quba->get_slots(), ['answer' => $answer]);
             $game->process_attempt($attempt, true, $quba->prepare_simulated_post_data($responses));
+            $wordinstanceid = (int) key($progress->get_words());
+            \mod_vocab\word_marks::set_mark((int) $student->id, $wordinstanceid, \mod_vocab\word_marks::KNOWN, true);
             $this->students[] = $student;
         }
         $this->setUser();
@@ -85,14 +87,15 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
      * Count a student's records.
      *
      * @param \stdClass $student
-     * @return int[] game attempts, word progress, question usages.
+     * @return int[] game attempts, word progress and marks, question usages.
      */
     protected function count_data(\stdClass $student): array {
         global $DB;
         $uniqueids = $DB->get_fieldset_select('vocab_game_attempts', 'uniqueid', 'userid = ?', [$student->id]);
         return [
             $DB->count_records('vocab_game_attempts', ['userid' => $student->id]),
-            $DB->count_records('vocab_word_stages', ['userid' => $student->id]),
+            $DB->count_records('vocab_word_stages', ['userid' => $student->id])
+                + $DB->count_records('vocab_word_marks', ['userid' => $student->id]),
             $uniqueids ? $DB->count_records_select(
                 'question_usages',
                 'id ' . $DB->get_in_or_equal($uniqueids)[0],
@@ -109,7 +112,10 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $names = array_map(function ($item) {
             return $item->get_name();
         }, $items);
-        $expected = ['vocab_game_attempts', 'vocab_word_attempts', 'vocab_word_stages', 'vocab_word_states', 'core_question'];
+        $expected = [
+            'vocab_game_attempts', 'vocab_word_attempts', 'vocab_word_stages', 'vocab_word_states', 'vocab_word_marks',
+            'core_question',
+        ];
         foreach ($expected as $name) {
             $this->assertContains($name, $names);
         }
@@ -149,6 +155,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->assertEqualsCanonicalizing(['cat', 'dog'], array_column($attempt->words, 'word'));
         $this->assertEqualsCanonicalizing(['cat', 'dog'], array_column($data->wordprogress, 'word'));
         $this->assertNotEmpty($data->wordprogress[0]->timecompleted);
+        $this->assertSame(['I know it'], array_column($data->wordmarks, 'mark'));
     }
 
     /**
@@ -158,11 +165,11 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->resetAfterTest();
         $this->make_data();
         [$first, $second] = $this->students;
-        $this->assertSame([1, 2, 1], $this->count_data($first));
+        $this->assertSame([1, 3, 1], $this->count_data($first));
 
         provider::delete_data_for_user(new approved_contextlist($first, 'mod_vocab', [$this->context->id]));
         $this->assertSame([0, 0, 0], $this->count_data($first));
-        $this->assertSame([1, 2, 1], $this->count_data($second));
+        $this->assertSame([1, 3, 1], $this->count_data($second));
 
         provider::delete_data_for_users(new approved_userlist($this->context, 'mod_vocab', [$second->id]));
         $this->assertSame([0, 0, 0], $this->count_data($second));

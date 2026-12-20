@@ -138,6 +138,11 @@ class backup_vocab_activity_structure_step extends backup_questions_activity_str
             $wordstates = new backup_nested_element('wordstates');
             $wordstate = new backup_nested_element('wordstate', ['id'], ['userid', 'wordinstanceid', 'state']);
 
+            $wordmarks = new backup_nested_element('wordmarks');
+            $wordmark = new backup_nested_element('wordmark', ['id'], [
+                'userid', 'wordinstanceid', 'mark', 'marked', 'timecounted', 'timemodified',
+            ]);
+
             $gameinstance->add_child($gameattempts);
             $gameattempts->add_child($gameattempt);
             // The questions of a quiz attempt, as for mod_quiz.
@@ -151,6 +156,8 @@ class backup_vocab_activity_structure_step extends backup_questions_activity_str
             $wordstages->add_child($wordstage);
             $vocab->add_child($wordstates);
             $wordstates->add_child($wordstate);
+            $vocab->add_child($wordmarks);
+            $wordmarks->add_child($wordmark);
 
             $gameattempt->set_source_table('vocab_game_attempts', ['gameinstanceid' => backup::VAR_PARENTID], 'id ASC');
             $wordusage->set_source_table('vocab_word_usages', ['gameattemptid' => backup::VAR_PARENTID], 'id ASC');
@@ -172,7 +179,17 @@ class backup_vocab_activity_structure_step extends backup_questions_activity_str
                 [backup::VAR_PARENTID]
             );
 
+            $wordmark->set_source_sql(
+                'SELECT vwm.*
+                   FROM {vocab_word_marks} vwm
+                   JOIN {vocab_word_instances} vwi ON vwi.id = vwm.wordinstanceid
+                  WHERE vwi.vocabid = ?
+               ORDER BY vwm.id',
+                [backup::VAR_PARENTID]
+            );
+
             $gameattempt->annotate_ids('user', 'userid');
+            $wordmark->annotate_ids('user', 'userid');
             $wordstage->annotate_ids('user', 'userid');
             $wordstate->annotate_ids('user', 'userid');
         }

@@ -73,6 +73,7 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
             $paths[] = new restore_path_element('vocab_word_attempt', "$usagepath/wordattempts/wordattempt");
             $paths[] = new restore_path_element('vocab_word_stage', "$root/wordstages/wordstage");
             $paths[] = new restore_path_element('vocab_word_state', "$root/wordstates/wordstate");
+            $paths[] = new restore_path_element('vocab_word_mark', "$root/wordmarks/wordmark");
         }
         return $this->prepare_activity_structure($paths);
     }
@@ -321,13 +322,22 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
     }
 
     /**
-     * Map the ids in an attempt's data: the word of each question (slot) of a quiz attempt.
+     * Map the ids in an attempt's data: the word of each question (slot) of a quiz attempt, or
+     * of each answer in a round of flashcards.
      *
      * @param string $json
      * @return string JSON
      */
     protected function map_attempt_data(string $json): string {
         $data = json_decode($json, true);
+        if (is_array($data) && !empty($data['answers']) && is_array($data['answers'])) {
+            $answers = [];
+            foreach ($data['answers'] as $wordinstanceid => $answer) {
+                $answers[(int) $this->get_mappingid('vocab_word_instance', $wordinstanceid)] = $answer;
+            }
+            $data['answers'] = $answers;
+            return json_encode($data);
+        }
         if (!is_array($data) || empty($data['slots']) || !is_array($data['slots'])) {
             return $json;
         }
@@ -400,6 +410,15 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
      */
     protected function process_vocab_word_state($data) {
         $this->restore_user_word_record('vocab_word_states', $data);
+    }
+
+    /**
+     * Restore a mark that a student gave to a word.
+     *
+     * @param array $data
+     */
+    protected function process_vocab_word_mark($data) {
+        $this->restore_user_word_record('vocab_word_marks', $data);
     }
 
     /**

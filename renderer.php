@@ -790,16 +790,15 @@ class mod_vocab_renderer extends plugin_renderer_base {
         }
 
         $regionid = html_writer::random_id('vocab-games-');
-        $this->page->requires->js_call_amd('mod_vocab/managegames', 'init', [
-            $regionid,
-            $this->game_choices($cm->id),
-        ]);
+        $this->page->requires->js_call_amd('mod_vocab/managegames', 'init', [$regionid]);
         return $this->render_from_template('mod_vocab/game_manager', [
             'regionid' => $regionid,
             'vocabid' => $vocab->id,
             'cmid' => $cm->id,
             'tiles' => $tiles,
             'hastiles' => !empty($tiles),
+            // These are too long to be arguments of js_call_amd().
+            'choices' => json_encode($this->game_choices($cm->id)),
             'addurl' => (new moodle_url('/mod/vocab/game/add.php', ['cmid' => $cm->id]))->out(false),
             'addicon' => $this->pix_icon('t/add', ''),
             'trashicon' => $this->pix_icon('t/delete', ''),

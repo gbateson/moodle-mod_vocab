@@ -173,14 +173,17 @@ class progress {
     /**
      * Get the words in the activity's word list.
      *
+     * @param bool $removed whether to include words that were removed from the list after being used in games.
+     *      They are disabled, not deleted, in order to keep their scores.
      * @return \stdClass[] word instance id => record with id, wordid, word and sortorder.
      */
-    public function get_words(): array {
+    public function get_words(bool $removed = false): array {
         global $DB;
+        $enabledsql = ($removed ? '' : 'AND vwi.enabled = 1');
         $sql = "SELECT vwi.id, vwi.wordid, vw.word, vwi.sortorder
                   FROM {vocab_word_instances} vwi
                   JOIN {vocab_words} vw ON vw.id = vwi.wordid
-                 WHERE vwi.vocabid = :vocabid
+                 WHERE vwi.vocabid = :vocabid $enabledsql
               ORDER BY vwi.sortorder, vw.word, vwi.id";
         return $DB->get_records_sql($sql, ['vocabid' => $this->vocab->id]);
     }
@@ -345,6 +348,71 @@ class progress {
             $counts[self::STATE_INPROGRESS] ?? 0,
             $counts[self::STATE_NOTSTARTED] ?? 0,
         ];
+    }
+
+    /**
+     * Get statistics about each word in the word list, from everyone's games in this activity.
+     *
+     * @param \context $context the activity's context, in which students are enrolled.
+     * @return \stdClass[] word id => object with:
+     *      usagecount: how many times the word has been used in a game;
+     *      successrate: the percentage of its scores that were successes, or null if it has no scores;
+     *      masteryrate: the percentage of enrolled students who have completed it at every stage,
+     *          or null if there are no students or no stages.
+     */
+    public function get_word_statistics(\context $context): array {
+        global $DB;
+
+        $sql = "SELECT vwi.id, COUNT(DISTINCT vwu.id) AS usagecount, COUNT(vwa.id) AS scorecount,
+                       SUM(CASE WHEN vwa.score >= :minscore THEN 1 ELSE 0 END) AS successcount
+                  FROM {vocab_word_instances} vwi
+                  JOIN {vocab_word_usages} vwu ON vwu.wordinstanceid = vwi.id
+             LEFT JOIN {vocab_word_attempts} vwa ON vwa.wordusageid = vwu.id
+                 WHERE vwi.vocabid = :vocabid
+              GROUP BY vwi.id";
+        $usages = $DB->get_records_sql($sql, ['minscore' => $this->get_success_score(), 'vocabid' => $this->vocab->id]);
+
+        $mastered = [];
+        $studentcount = 0;
+        if ($stages = array_keys($this->get_stages())) {
+            $studentcount = count_enrolled_users($context, 'mod/vocab:attempt', 0, true);
+        }
+        if ($studentcount) {
+            [$enrolledsql, $params] = get_enrolled_sql($context, 'mod/vocab:attempt', 0, true);
+            [$stagesql, $stageparams] = $DB->get_in_or_equal($stages, SQL_PARAMS_NAMED, 'stage');
+            $sql = "SELECT done.wordinstanceid, COUNT(done.userid) AS studentcount
+                      FROM (SELECT vws.wordinstanceid, vws.userid
+                              FROM {vocab_word_stages} vws
+                              JOIN {vocab_word_instances} vwi ON vwi.id = vws.wordinstanceid
+                             WHERE vwi.vocabid = :vocabid AND vws.timecompleted > 0 AND vws.stage $stagesql
+                                   AND vws.userid IN ($enrolledsql)
+                          GROUP BY vws.wordinstanceid, vws.userid
+                            HAVING COUNT(vws.id) = :stagecount) done
+                  GROUP BY done.wordinstanceid";
+            $params += $stageparams + ['vocabid' => $this->vocab->id, 'stagecount' => count($stages)];
+            $mastered = $DB->get_records_sql_menu($sql, $params);
+        }
+
+        $statistics = [];
+        foreach ($this->get_words() as $id => $word) {
+            $scorecount = (int) ($usages[$id]->scorecount ?? 0);
+            $statistics[$word->wordid] = (object) [
+                'usagecount' => (int) ($usages[$id]->usagecount ?? 0),
+                'successrate' => $scorecount ? (int) round(100 * $usages[$id]->successcount / $scorecount) : null,
+                'masteryrate' => $studentcount ? (int) round(100 * ($mastered[$id] ?? 0) / $studentcount) : null,
+            ];
+        }
+        return $statistics;
+    }
+
+    /**
+     * Get the lowest score that counts as a success in this activity.
+     *
+     * @return float from 0 to 100
+     */
+    protected function get_success_score(): float {
+        return isset($this->vocab->attemptscore) && $this->vocab->attemptscore !== ''
+            ? (float) $this->vocab->attemptscore : self::DEFAULT_SUCCESS_SCORE;
     }
 
     /**
@@ -647,6 +715,29 @@ class progress {
     }
 
     /**
+     * Let a word pass a stage, and maybe complete it, however many successes it has had,
+     * e.g. when a student marks it as known in a glossary. Then update the student's grade.
+     *
+     * @param int $userid
+     * @param int $wordinstanceid
+     * @param string $stage
+     * @param bool $complete whether the word also completes the stage.
+     */
+    public function pass_word(int $userid, int $wordinstanceid, string $stage, bool $complete): void {
+        global $DB;
+        if (!$record = $this->recalculate($userid, $wordinstanceid, $stage)) {
+            return; // The activity does not use this stage.
+        }
+        $time = time();
+        $record->timepassed = $record->timepassed ?: $time;
+        if ($complete) {
+            $record->timecompleted = $record->timecompleted ?: $time;
+        }
+        $DB->update_record('vocab_word_stages', $record);
+        $this->update_grade($userid);
+    }
+
+    /**
      * Update a student's grade in the gradebook.
      *
      * @param int $userid
@@ -715,8 +806,7 @@ class progress {
      * @return array interactions, successes, timelastplayed, timelastsuccess, timedue, timepassed, timecompleted.
      */
     public function count_successes(array $history, \stdClass $stage): array {
-        $minscore = isset($this->vocab->attemptscore) && $this->vocab->attemptscore !== ''
-            ? (float) $this->vocab->attemptscore : self::DEFAULT_SUCCESS_SCORE;
+        $minscore = $this->get_success_score();
         $type = (int) ($this->vocab->attempttype ?? activity::ATTEMPTTYPE_ANY);
         $passcount = (int) $stage->passcount;
         $completecount = max($passcount, (int) $stage->completecount);
@@ -858,6 +948,7 @@ class progress {
         }
         $DB->delete_records_select('vocab_word_stages', $wordsql, $params);
         $DB->delete_records_select('vocab_word_states', $wordsql, $params);
+        $DB->delete_records_select('vocab_word_marks', $wordsql, $params);
     }
 
     /**
@@ -1056,6 +1147,10 @@ class progress {
         $stage = $game->get_instance()->stage;
         if (self::get_unfinished_attempt($game->get_instance()->id, $userid)) {
             return [true, ''];
+        }
+        if ($game::is_always_open()) {
+            $ready = $game->get_ready_words(array_keys($this->get_words()));
+            return $ready ? [true, ''] : [false, 'notready'];
         }
         $words = $this->get_available_words($userid, $stage);
         if (empty($words)) {

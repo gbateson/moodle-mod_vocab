@@ -28,6 +28,7 @@ use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use mod_vocab\progress;
+use mod_vocab\word_marks;
 
 /**
  * The personal data that the Vocabulary activity stores: students' attempts at
@@ -72,6 +73,12 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
             'userid' => 'privacy:metadata:vocab_word_states:userid',
             'state' => 'privacy:metadata:vocab_word_states:state',
         ], 'privacy:metadata:vocab_word_states');
+        $collection->add_database_table('vocab_word_marks', [
+            'userid' => 'privacy:metadata:vocab_word_marks:userid',
+            'mark' => 'privacy:metadata:vocab_word_marks:mark',
+            'marked' => 'privacy:metadata:vocab_word_marks:marked',
+            'timemodified' => 'privacy:metadata:vocab_word_marks:timemodified',
+        ], 'privacy:metadata:vocab_word_marks');
         $collection->add_subsystem_link('core_question', [], 'privacy:metadata:core_question');
         return $collection;
     }
@@ -102,6 +109,11 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
                       FROM {vocab_word_instances} vwi
                       JOIN {vocab_word_states} vwst ON vwst.wordinstanceid = vwi.id
                      WHERE vwst.userid = :userid3
+                     UNION
+                    SELECT vwi.vocabid
+                      FROM {vocab_word_instances} vwi
+                      JOIN {vocab_word_marks} vwm ON vwm.wordinstanceid = vwi.id
+                     WHERE vwm.userid = :userid4
                  )";
         $contextlist = new contextlist();
         $contextlist->add_from_sql($sql, [
@@ -110,6 +122,7 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
             'userid1' => $userid,
             'userid2' => $userid,
             'userid3' => $userid,
+            'userid4' => $userid,
         ]);
         return $contextlist;
     }
@@ -128,7 +141,7 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
                   FROM {vocab_game_attempts} vga
                   JOIN {vocab_game_instances} vgi ON vgi.id = vga.gameinstanceid
                  WHERE vgi.vocabid = :vocabid", $params);
-        foreach (['vocab_word_stages', 'vocab_word_states'] as $table) {
+        foreach (['vocab_word_stages', 'vocab_word_states', 'vocab_word_marks'] as $table) {
             $userlist->add_from_sql('userid', "SELECT t.userid
                       FROM {{$table}} t
                       JOIN {vocab_word_instances} vwi ON vwi.id = t.wordinstanceid
@@ -165,7 +178,7 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
                 continue;
             }
             $progress = progress::create($vocabid);
-            $words = $progress->get_words();
+            $words = $progress->get_words(true);
             $word = function ($wordinstanceid) use ($words) {
                 return isset($words[$wordinstanceid]) ? $words[$wordinstanceid]->word : '';
             };
@@ -181,6 +194,19 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
                         'successes' => $record->successes,
                         'timepassed' => $record->timepassed ? transform::datetime($record->timepassed) : '',
                         'timecompleted' => $record->timecompleted ? transform::datetime($record->timecompleted) : '',
+                    ];
+                }
+            }
+
+            // The marks that the student gave to words, e.g. "I know it".
+            $wordmarks = [];
+            foreach (word_marks::get_marks($vocabid, $userid) as $wordinstanceid => $marks) {
+                foreach ($marks as $mark => $record) {
+                    $wordmarks[] = (object) [
+                        'word' => $word($wordinstanceid),
+                        'mark' => word_marks::get_name($mark),
+                        'marked' => transform::yesno($record->marked),
+                        'timemodified' => transform::datetime($record->timemodified),
                     ];
                 }
             }
@@ -232,6 +258,7 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
 
             $data = helper::get_context_data($context, $user);
             $data->wordprogress = $wordprogress;
+            $data->wordmarks = $wordmarks;
             $data->attempts = $attempts;
             writer::with_context($context)->export_data([], $data);
             helper::export_context_files($context, $user);

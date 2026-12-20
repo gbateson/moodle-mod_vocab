@@ -18,6 +18,7 @@ namespace vocabtool_dictionary\task;
 
 use mod_vocab\dictionary;
 use mod_vocab\dictionary_ai;
+use mod_vocab\glossary;
 use vocabtool_dictionary\tool;
 
 /**
@@ -61,8 +62,23 @@ class fill extends \core\task\adhoc_task {
         }
         mtrace(get_string('fillingin', 'vocabtool_dictionary', $word->word), ' ');
 
-        // Each word is sent to the AI only once for the whole site, unless the teacher asked for more.
-        if ($log->skipexisting) {
+        $prompt = \mod_vocab\aibridge::get_template((int) $log->promptid);
+        $kind = ($prompt ? \mod_vocab\aibridge::get_dictionary_prompt_kind($prompt) : '');
+
+        // A glossary entry only fills the gaps in the word's main sense.
+        $glossary = null;
+        $missing = [];
+        if ($kind === 'glossary') {
+            $levels = array_filter(explode(',', $log->samplelevels)) ?: glossary::DEFAULT_LEVELS;
+            $glossary = new glossary($log->wordlang, $log->glosslang, $levels);
+            $missing = $glossary->get_missing($wordid);
+            if (!glossary::is_incomplete($missing)) {
+                tool::update_log($logid, ['status' => tool::TASKSTATUS_SKIPPED]);
+                mtrace('[' . get_string('statusskipped', 'vocabtool_dictionary') . ']');
+                return;
+            }
+        } else if ($log->skipexisting) {
+            // Each word is sent to the AI only once for the whole site, unless the teacher asked for more.
             $counts = dictionary::count_senses([$wordid]);
             if (!empty($counts[$wordid])) {
                 tool::update_log($logid, ['status' => tool::TASKSTATUS_SKIPPED]);
@@ -80,8 +96,7 @@ class fill extends \core\task\adhoc_task {
         $context = \context_module::instance($cm->id);
         $userid = (int) $log->userid;
 
-        $prompt = \mod_vocab\aibridge::get_template((int) $log->promptid);
-        if (!$prompt || \mod_vocab\aibridge::get_dictionary_prompt_kind($prompt) !== 'entry') {
+        if (!in_array($kind, ['entry', 'glossary'])) {
             return $this->fail($logid, get_string('error_promptnotfound', 'vocabtool_dictionary', $log->promptid));
         }
 
@@ -94,6 +109,14 @@ class fill extends \core\task\adhoc_task {
             'number-of-senses' => max(1, (int) $log->sensecount),
             'number-of-samples' => max(1, (int) $log->samplecount),
         ];
+        if ($glossary) {
+            // If only a few things are missing, ask only for the levels that need samples.
+            $values['sample-levels'] = implode(', ', array_keys($missing['samples']) ?: [reset($levels)]);
+            if ($sense = $missing['sense']) {
+                $values['which-sense'] = 'the sense "' . ($sense['meaning'] ?: $sense['definition']) . '"'
+                    . ($sense['pos'] ? ' (' . $sense['pos'] . ')' : '');
+            }
+        }
         try {
             $rendering = \tool_aibridge\library::render($prompt, $context, $userid, $values);
         } catch (\moodle_exception $e) {
@@ -128,6 +151,10 @@ class fill extends \core\task\adhoc_task {
         $result = dictionary_ai::parse_entry($reply);
         if ($result['errors']) {
             return $this->fail($logid, implode(' ', $result['errors']));
+        }
+
+        if ($glossary) {
+            $result['data'] = $glossary->filter_entry($result['data'], $missing);
         }
 
         $name = $response->get_providername() . ': ' . format_string($prompt->get_name());

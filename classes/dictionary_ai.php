@@ -36,6 +36,9 @@ class dictionary_ai {
     /** A dictionary entry: senses, with a definition, gloss and samples for each. The other prompts extend it. */
     const PROMPT_ENTRY = 'mod_vocab:dictionary-entry';
 
+    /** A glossary entry: one sense, with a translated definition, and samples at several levels. */
+    const PROMPT_GLOSSARY = 'mod_vocab:dictionary-glossary';
+
     /** A definition and gloss, for one sense. */
     const PROMPT_DEFINITION = 'mod_vocab:dictionary-definition';
 
@@ -52,7 +55,8 @@ class dictionary_ai {
     const MAX_LENGTH = 255;
 
     /**
-     * Read the reply to the "entry" prompt.
+     * Read the reply to the "entry" prompt, or the "glossary" prompt, whose senses also have a
+     * definitiontranslation, and whose samples also have a level.
      *
      * @param string $reply
      * @param string $framework the framework of the levels, e.g. "CEFR".
@@ -82,8 +86,11 @@ class dictionary_ai {
                 'level' => self::level($item, $levels, $result),
                 'definition' => self::text($item, 'definition', $result),
                 'gloss' => self::text($item, 'gloss', $result),
-                'samples' => self::samples($item['samples'] ?? [], $result),
+                'samples' => self::samples($item['samples'] ?? [], $result, $levels),
             ];
+            if (isset($item['definitiontranslation'])) {
+                $sense['definitiontranslation'] = self::text($item, 'definitiontranslation', $result);
+            }
             if ($sense['meaning'] === '' && $sense['definition'] === '' && $sense['gloss'] === '') {
                 $result['warnings'][] = get_string('dictionaryreplyemptysense', 'mod_vocab', $i + 1);
                 continue;
@@ -231,9 +238,10 @@ class dictionary_ai {
      *
      * @param mixed $list
      * @param array $result the result, for warnings (passed by reference).
-     * @return array of ['sentence' => string, 'form' => string, 'translation' => string].
+     * @param string[] $levels the level codes of the framework, for samples that have their own level.
+     * @return array of ['sentence' => string, 'form' => string, 'translation' => string], and maybe 'level'.
      */
-    protected static function samples($list, array &$result): array {
+    protected static function samples($list, array &$result, array $levels = []): array {
         $samples = [];
         foreach (self::items($list) as $item) {
             $sample = [
@@ -249,6 +257,9 @@ class dictionary_ai {
             if ($form !== '' && core_text::strpos($sentence, $form) === false) {
                 $result['warnings'][] = get_string('dictionaryreplyformnotfound', 'mod_vocab', (object) $sample);
                 $sample['form'] = '';
+            }
+            if (isset($item['level'])) {
+                $sample['level'] = self::level($item, $levels, $result);
             }
             $samples[] = $sample;
         }

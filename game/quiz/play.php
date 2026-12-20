@@ -87,7 +87,7 @@ if ($reviewid) {
     echo $OUTPUT->heading(get_string('results', $plugin), 3);
 
     // The score for each word.
-    $words = (new progress($vocab))->get_words();
+    $words = (new progress($vocab))->get_words(true);
     $table = new html_table();
     $table->head = [get_string('resultsword', $plugin), get_string('resultsscore', $plugin)];
     $table->attributes['class'] = 'generaltable w-auto';

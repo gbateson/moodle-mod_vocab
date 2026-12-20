@@ -1,0 +1,23 @@
+.vocabgame-flashcards {
+    max-width: 640px;
+}
+/* Elements with Bootstrap's display classes must still be hidden by the "hidden" attribute. */
+.vocabgame-flashcards [hidden] {
+    display: none !important; /* stylelint-disable-line declaration-no-important */
+}
+.vocabgame-flashcards-card {
+    min-height: 300px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+.vocabgame-flashcards-word {
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+.vocabgame-flashcards-audio .icon {
+    width: auto;
+    height: auto;
+    margin: 0;
+    font-size: 3rem;
+}

@@ -50,5 +50,17 @@ function xmldb_vocabtool_dictionary_upgrade($oldversion) {
         upgrade_plugin_savepoint($result, $newversion, 'vocabtool', 'dictionary');
     }
 
+    $newversion = 2026121900;
+    if ($oldversion < $newversion) {
+        // Glossary entries have sample sentences at several levels.
+        $dbman = $DB->get_manager();
+        $table = new xmldb_table('vocabtool_dictionary_log');
+        $field = new xmldb_field('samplelevels', XMLDB_TYPE_CHAR, '100', null, XMLDB_NOTNULL, null, null, 'samplecount');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint($result, $newversion, 'vocabtool', 'dictionary');
+    }
+
     return $result;
 }

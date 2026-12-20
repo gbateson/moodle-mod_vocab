@@ -153,11 +153,12 @@ class aibridge {
      * it is, or extends. E.g. a teacher's copy of "mod_vocab:dictionary-samples" is "samples".
      *
      * @param template $prompt
-     * @return string entry, definition, samples or related, or "" for a prompt that is not for the dictionary.
+     * @return string entry, glossary, definition, samples or related, or "" for a prompt that is not for the dictionary.
      */
     public static function get_dictionary_prompt_kind(template $prompt): string {
         $kinds = [
             dictionary_ai::PROMPT_ENTRY => 'entry',
+            dictionary_ai::PROMPT_GLOSSARY => 'glossary',
             dictionary_ai::PROMPT_DEFINITION => 'definition',
             dictionary_ai::PROMPT_SAMPLES => 'samples',
             dictionary_ai::PROMPT_RELATED => 'related',
@@ -177,7 +178,7 @@ class aibridge {
      *
      * @param \context $context
      * @param int $userid
-     * @param string $kind entry, definition, samples or related.
+     * @param string $kind entry, glossary, definition, samples or related.
      * @return string[] template id => name.
      */
     public static function get_dictionary_prompt_menu(\context $context, int $userid, string $kind): array {

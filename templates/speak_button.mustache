@@ -1,0 +1,29 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_vocab/speak_button
+
+    A button for games that plays an audio file or, if there is no file, makes the browser speak the text. It is
+    hidden until the JavaScript (amd/src/speaker.js) finds that it can be used.
+
+    Context variables required for this template:
+    * text, lang, url
+
+    Example context (json):
+    {"text": "doctor", "lang": "en", "url": ""}
+}}
+<button type="button" class="btn btn-link btn-sm p-0 ml-2 ms-2 align-baseline" data-action="speak" data-url="{{url}}" data-text="{{text}}" data-lang="{{lang}}" hidden>{{#pix}} t/play, core, {{#str}} listen, mod_vocab {{/str}} {{/pix}}</button>

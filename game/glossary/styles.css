@@ -1,0 +1,16 @@
+.vocabgame-glossary {
+    max-width: 820px;
+}
+.vocabgame-glossary [data-action="language"][aria-pressed="true"] {
+    color: #fff;
+    background-color: #343a40;
+}
+/* Elements with Bootstrap's display classes must still be hidden by the "hidden" attribute. */
+.vocabgame-glossary [hidden] {
+    display: none !important; /* stylelint-disable-line declaration-no-important */
+}
+.vocabgame-glossary-sense + .vocabgame-glossary-sense {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #dee2e6;
+}

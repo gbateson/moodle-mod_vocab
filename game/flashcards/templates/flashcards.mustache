@@ -1,0 +1,68 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_flashcards/flashcards
+
+    A round of flashcards. All the cards are hidden; amd/src/flashcards.js shows them one at a time.
+
+    Context variables required for this template:
+    * regionid - the id of the region, for the JavaScript
+    * attemptid - the round
+    * playurl - the page that starts another round
+    * fronts - what can be on the front of the cards: front, name, selected
+    * cards - see vocabgame_flashcards/card
+    * wordlang, glosslang
+
+    Example context (json):
+    {
+        "regionid": "vocabgame-flashcards-1", "attemptid": 1, "playurl": "#", "cards": [],
+        "fronts": [{"front": "word", "name": "Word", "selected": true}],
+        "wordlang": "en", "glosslang": "ja"
+    }
+}}
+<div id="{{regionid}}" class="vocabgame-flashcards mb-3" data-attemptid="{{attemptid}}">
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-2" data-region="toolbar">
+        <label class="mb-1">
+            {{#str}} front, vocabgame_flashcards {{/str}}
+            <select class="custom-select custom-select-sm form-select form-select-sm d-inline-block w-auto" data-action="front" autocomplete="off">
+                {{#fronts}}
+                <option value="{{front}}" {{#selected}}selected{{/selected}}>{{name}}</option>
+                {{/fronts}}
+            </select>
+        </label>
+        <span class="text-muted mb-1" role="status" data-region="count"></span>
+    </div>
+    {{#cards}}
+    {{> vocabgame_flashcards/card }}
+    {{/cards}}
+    <div class="d-flex justify-content-center mt-3" data-region="controls">
+        <button type="button" class="btn btn-primary btn-lg" data-action="turnover">{{#str}} turnover, vocabgame_flashcards {{/str}}</button>
+        <button type="button" class="btn btn-outline-secondary btn-lg mx-2" data-action="answer" data-known="0" hidden><span aria-hidden="true">&larr;</span> {{#str}} again, vocabgame_flashcards {{/str}}</button>
+        <button type="button" class="btn btn-success btn-lg mx-2" data-action="answer" data-known="1" hidden>{{#str}} known, vocabgame_flashcards {{/str}} <span aria-hidden="true">&rarr;</span></button>
+    </div>
+    <div class="card" data-region="summary" tabindex="-1" hidden>
+        <div class="card-body text-center">
+            <h4>{{#str}} roundfinished, vocabgame_flashcards {{/str}}</h4>
+            <p data-region="score"></p>
+            <div data-region="missed" hidden>
+                <h5>{{#str}} wordstorevise, vocabgame_flashcards {{/str}}</h5>
+                <ul class="list-unstyled" lang="{{wordlang}}"></ul>
+            </div>
+            <a class="btn btn-primary" href="{{playurl}}" data-action="newround">{{#str}} newround, vocabgame_flashcards {{/str}}</a>
+        </div>
+    </div>
+</div>

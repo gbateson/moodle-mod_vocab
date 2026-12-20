@@ -45,7 +45,7 @@ class form extends \mod_vocab\toolform {
      * were submitted are carried out first, and their messages are added to the form.
      */
     public function definition() {
-        global $PAGE;
+        global $OUTPUT, $PAGE;
 
         $mform = $this->_form;
         $this->set_form_id($mform);
@@ -86,7 +86,12 @@ class form extends \mod_vocab\toolform {
                     continue; // Button was not pressed.
                 }
 
-                if ($actionname) {
+                if ($actionname && $this->get_vocab()->is_demo()) {
+                    // The words shown in demonstration mode are made up, but their ids
+                    // may match those of real words, which must not be changed.
+                    $msg = $OUTPUT->notification($this->get_string('noactionsindemo'), 'warning');
+                    $mform->addElement('html', $msg);
+                } else if ($actionname) {
                     // Process the "Go" button with an action and selected words.
                     $action = $data->{$groupname}[$actionname];
                     unset($data->{$groupname}[$actionname]);
@@ -189,9 +194,9 @@ class form extends \mod_vocab\toolform {
         ];
 
         $cssclass = (object)[
-            'item' => 'd-inline-block pb-1 worditem',
+            'item' => 'd-inline-flex flex-wrap align-items-start py-1 worditem',
 
-            'index' => 'd-inline-block text-center wordindex',
+            'index' => 'd-inline-block wordindex',
             'text' => 'd-inline-block wordtext',
 
             'actionsheadings' => 'd-inline-block rounded mx-1 my-0 p-1 text-center wordactionsheadings',
@@ -218,6 +223,8 @@ class form extends \mod_vocab\toolform {
             return;
         }
 
+        $statistics = $this->get_statistics(array_keys($words));
+
         $words = [0 => 'selectall'] + $words;
         foreach ($words as $wordid => $word) {
             $isheading = ($wordid == 0);
@@ -238,7 +245,7 @@ class form extends \mod_vocab\toolform {
                 $text = '';
                 $params = ['class' => $cssclass->text . ' font-weight-bold'];
             } else {
-                $text = $word;
+                $text = s($word);
                 $params = ['class' => $cssclass->text];
             }
             $worditem .= \html_writer::tag('div', $text, $params);
@@ -290,7 +297,12 @@ class form extends \mod_vocab\toolform {
                 if ($isheading) {
                     $worditem .= \html_writer::tag('small', $this->get_string($stat));
                 } else {
-                    $worditem .= rand(0, 100) . ($israte ? '%' : '');
+                    $value = ($statistics[$wordid]->$stat ?? null);
+                    if ($value === null) {
+                        $worditem .= '-'; // There is nothing to measure yet.
+                    } else {
+                        $worditem .= $value . ($israte ? '%' : '');
+                    }
                 }
                 // End "wordstat".
                 $worditem .= \html_writer::end_tag('div');
@@ -331,9 +343,32 @@ class form extends \mod_vocab\toolform {
     }
 
     /**
+     * Get the usage count, success rate and mastery rate of each word.
+     * In demonstration mode, they are random.
+     *
+     * @param int[] $wordids
+     * @return \stdClass[] word id => object with usagecount, successrate and masteryrate
+     */
+    protected function get_statistics(array $wordids): array {
+        $vocab = $this->get_vocab();
+        if (!$vocab->is_demo()) {
+            return \mod_vocab\progress::create($vocab->id)->get_word_statistics($vocab->context);
+        }
+        $statistics = [];
+        foreach ($wordids as $wordid) {
+            $statistics[$wordid] = (object) [
+                'usagecount' => rand(0, 100),
+                'successrate' => rand(0, 100),
+                'masteryrate' => rand(0, 100),
+            ];
+        }
+        return $statistics;
+    }
+
+    /**
      * Take an action on the selected words. "remove" removes words from the list (words that
-     * have been used in games are disabled instead, to keep their scores); the other actions
-     * are not done yet.
+     * have been used in games are disabled instead, to keep their scores); "export" sends them
+     * to the browser as a file; the other actions are not done yet.
      *
      * @param MoodleQuickForm $mform the form, to which messages are added
      * @param string $action remove, export, getquestions or getsamplesentences
@@ -396,6 +431,8 @@ class form extends \mod_vocab\toolform {
                 break;
 
             case 'export':
+                $elements = optional_param_array('exportfileelements', [], PARAM_FILE);
+                $this->exportfile($mform, ($elements['exportfile'] ?? '') ?: 'wordlist.xml', $wordids);
                 break;
 
             case 'getquestions':
@@ -413,7 +450,6 @@ class form extends \mod_vocab\toolform {
      * @param string $newwords the words, separated by new lines or the language's list separator
      */
     public function addwords($mform, $newwords) {
-        global $OUTPUT;
 
         // Get list seperator for the current language,
         // e.g. "," (comma) for the "en" language pack.
@@ -421,7 +457,18 @@ class form extends \mod_vocab\toolform {
         $newline = "\n";
 
         $newwords = str_replace($listsep, $newline, $newwords);
-        $newwords = explode($newline, $newwords);
+        $this->add_new_words($mform, explode($newline, $newwords));
+    }
+
+    /**
+     * Add an array of words to the word list, adding them to the dictionary first if necessary.
+     *
+     * @param MoodleQuickForm $mform the form, to which messages are added
+     * @param string[] $newwords
+     */
+    protected function add_new_words($mform, array $newwords): void {
+        global $DB, $OUTPUT;
+
         $newwords = array_map('trim', $newwords);
         $newwords = array_filter($newwords);
 
@@ -430,6 +477,13 @@ class form extends \mod_vocab\toolform {
 
         // Cache the vocabid.
         $vocabid = $this->get_vocab()->id;
+
+        // Get the words that were removed from the list, but kept for their scores.
+        $sql = 'SELECT vwi.id, vw.word
+                  FROM {vocab_word_instances} vwi
+                  JOIN {vocab_words} vw ON vw.id = vwi.wordid
+                 WHERE vwi.vocabid = ? AND vwi.enabled = 0';
+        $removed = $DB->get_records_sql_menu($sql, [$vocabid]);
 
         // New words are in the activity's word language.
         $langcode = ($this->get_vocab()->wordlang ?: 'en');
@@ -444,6 +498,12 @@ class form extends \mod_vocab\toolform {
         foreach ($newwords as $newword) {
             if (in_array($newword, $words)) {
                 $msg->found[] = $newword;
+            } else if ($id = array_search($newword, $removed)) {
+                // The word was removed earlier, but kept for its scores, so put it back in the list.
+                $DB->set_field('vocab_word_instances', 'enabled', 1, ['id' => $id]);
+                unset($removed[$id]);
+                $words[] = $newword;
+                $msg->added[] = $newword;
             } else {
                 $lemma = $this->get_lemma($newword, $langcode);
                 $langid = $this->get_record_id('vocab_langs', ['langcode' => $langcode]);
@@ -597,24 +657,98 @@ class form extends \mod_vocab\toolform {
     }
 
     /**
-     * Import a word list from a file. (Not finished: it only shows the file's id.)
+     * Add the option to include audio to the export settings.
      *
      * @param MoodleQuickForm $mform the form
-     * @param int $fileid the draft item id of the uploaded file
      */
-    public function importfile($mform, $fileid) {
-        $msg = \html_writer::tag('h4', 'importfile: ' . $fileid);
-        $mform->addElement('html', $msg);
+    public function add_exportfile_settings($mform) {
+        $name = 'exportaudio';
+        $element = $mform->createElement('checkbox', $name, $this->get_string($name), $this->get_string('exportaudiodesc'));
+        $mform->insertElementBefore($element, 'exportfileelements');
+        $mform->addHelpButton($name, $name, $this->subpluginname);
+        $mform->setDefault($name, 1);
     }
 
     /**
-     * Export the word list to a file. (Not finished: it only shows the file name.)
+     * Import a word list from a file: an XML file that was exported from a word list,
+     * or a text file with one word or phrase on each line. Only what is missing is added.
+     *
+     * @param MoodleQuickForm $mform the form, to which messages are added
+     * @param int $fileid the draft item id of the uploaded file
+     */
+    public function importfile($mform, $fileid) {
+        global $OUTPUT, $USER;
+        $context = \context_user::instance($USER->id);
+        $files = get_file_storage()->get_area_files($context->id, 'user', 'draft', $fileid, 'id DESC', false);
+        if (!$file = reset($files)) {
+            $mform->addElement('html', $OUTPUT->notification($this->get_string('error_nofile'), 'warning'));
+            return;
+        }
+        $content = $file->get_content();
+        if (strtolower(pathinfo($file->get_filename(), PATHINFO_EXTENSION)) === 'txt') {
+            $content = preg_replace('/^\xEF\xBB\xBF/', '', $content); // Remove any byte order mark.
+            if (!mb_check_encoding($content, 'UTF-8')) {
+                $mform->addElement('html', $OUTPUT->notification($this->get_string('error_notutf8'), 'error'));
+                return;
+            }
+            $this->add_new_words($mform, preg_split('/\R/u', clean_param($content, PARAM_TEXT)));
+            return;
+        }
+
+        \core_php_time_limit::raise(300);
+        raise_memory_limit(MEMORY_EXTRA);
+        $vocab = $this->get_vocab();
+        $importer = new importer((int) $vocab->id, $vocab->context, $file->get_filename());
+        try {
+            $result = $importer->import($content);
+        } catch (\moodle_exception $e) {
+            if ($e->module !== $this->subpluginname) {
+                throw $e;
+            }
+            $mform->addElement('html', $OUTPUT->notification($e->getMessage(), 'error'));
+            return;
+        }
+
+        if ($result->words) {
+            $msg = $this->get_string('wordsaddedtolist', \html_writer::alist(array_map('s', $result->words)));
+            $mform->addElement('html', $OUTPUT->notification($msg, 'success'));
+        }
+        $items = [];
+        if ($result->found) {
+            $items[] = $this->get_string('importfound', $result->found);
+        }
+        foreach (array_filter($result->counts) as $name => $count) {
+            $items[] = $this->get_string('import' . $name, $count);
+        }
+        if (!array_filter($result->counts)) {
+            $items[] = $this->get_string($result->canedit ? 'importnoitems' : 'importnotallowed');
+        }
+        if ($result->drafts) {
+            $items[] = $this->get_string('importdrafts', $result->drafts);
+        }
+        $msg = $this->get_string('importresult', \html_writer::alist($items));
+        $mform->addElement('html', $OUTPUT->notification($msg, 'info'));
+    }
+
+    /**
+     * Export the word list, or some of its words, with their dictionary entries. The file is
+     * sent to the browser, and the page ends, so this has to be done before any output.
      *
      * @param MoodleQuickForm $mform the form
      * @param string $filename
+     * @param int[]|null $wordids the words to export, or null for the whole word list.
      */
-    public function exportfile($mform, $filename) {
-        $msg = \html_writer::tag('h4', 'exportfile: ' . $filename);
-        $mform->addElement('html', $msg);
+    public function exportfile($mform, $filename, $wordids = null) {
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+        \core_php_time_limit::raise(300);
+        raise_memory_limit(MEMORY_EXTRA);
+        if (strtolower(pathinfo($filename, PATHINFO_EXTENSION)) !== 'xml') {
+            $filename .= '.xml';
+        }
+        $exporter = new exporter((int) $this->get_vocab()->id, optional_param('exportaudio', 0, PARAM_BOOL));
+        $path = make_request_directory() . '/wordlist.xml';
+        $exporter->export($path, $wordids);
+        send_temp_file($path, $filename);
     }
 }

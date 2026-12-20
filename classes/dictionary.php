@@ -73,6 +73,24 @@ class dictionary {
     /** The languages in which the names of the CEFR levels are added. */
     const CEFR_NAME_LANGS = ['en', 'ja'];
 
+    /** The kinds of item that can be added or edited one at a time, and their tables. */
+    const ITEM_KINDS = [
+        'sense' => 'vocab_senses',
+        'definition' => 'vocab_definitions',
+        'gloss' => 'vocab_definitions',
+        'sample' => 'vocab_samples',
+        'translation' => 'vocab_samples',
+    ];
+
+    /** The fields of each kind of item that can be edited, besides its status. */
+    const ITEM_FIELDS = [
+        'sense' => ['pos', 'text', 'level'],
+        'definition' => ['text', 'level'],
+        'gloss' => ['lang', 'text'],
+        'sample' => ['text', 'form', 'level'],
+        'translation' => ['lang', 'text'],
+    ];
+
     /**
      * The tables whose items have a source and a review status.
      *
@@ -495,6 +513,259 @@ class dictionary {
     }
 
     /**
+     * Get the source of items that teachers write, adding it if necessary. Its name is empty,
+     * so the name shown is the "dictionarysource_teacher" string, in the user's language.
+     *
+     * @return int the id of the source in vocab_sources.
+     */
+    public static function get_teacher_source_id(): int {
+        global $DB;
+        $params = ['sourcetype' => self::SOURCE_TEACHER, 'providerid' => 0, 'templateid' => 0];
+        if ($id = $DB->get_field('vocab_sources', 'MIN(id)', $params)) {
+            return (int) $id;
+        }
+        return (int) $DB->insert_record('vocab_sources', (object) ($params + ['name' => '', 'timecreated' => time()]));
+    }
+
+    /**
+     * Get the source of items imported from a file, adding it if necessary.
+     *
+     * @param string $filename
+     * @return int the id of the source in vocab_sources.
+     */
+    public static function get_import_source_id(string $filename): int {
+        global $DB;
+        $params = [
+            'sourcetype' => self::SOURCE_IMPORT,
+            'providerid' => 0,
+            'templateid' => 0,
+            'name' => \core_text::substr($filename, 0, 255),
+        ];
+        if ($id = $DB->get_field('vocab_sources', 'MIN(id)', $params)) {
+            return (int) $id;
+        }
+        return (int) $DB->insert_record('vocab_sources', (object) ($params + ['timecreated' => time()]));
+    }
+
+    /**
+     * Get the lemma of a word. A word that has no lemma yet becomes its own lemma.
+     *
+     * @param int $wordid
+     * @param string $langcode the language of the word, if it has no lemma yet.
+     * @return int the id of the lemma.
+     */
+    public static function get_word_lemmaid(int $wordid, string $langcode): int {
+        global $DB;
+        $word = $DB->get_record('vocab_words', ['id' => $wordid], '*', MUST_EXIST);
+        return self::get_entry_lemmaid($word, '', self::get_langid($langcode));
+    }
+
+    /**
+     * Get one dictionary item, with the fields that can be edited.
+     *
+     * @param string $kind sense, definition, gloss, sample or translation (see ITEM_KINDS).
+     * @param int $id
+     * @return \stdClass|null id, kind, text, pos, level, lang, form, status, sourceid, senseid, lemmaid
+     *     and originalid, or null if there is no such item of that kind.
+     */
+    public static function get_item(string $kind, int $id): ?\stdClass {
+        global $DB;
+        $table = self::ITEM_KINDS[$kind] ?? '';
+        if ($table === '') {
+            return null;
+        }
+        if ($table === 'vocab_senses') {
+            $sql = 'SELECT i.*, i.id AS senseid, i.meaning AS text FROM {vocab_senses} i WHERE i.id = ?';
+        } else {
+            $text = ($table === 'vocab_samples' ? 'i.sample' : 'i.definition');
+            $sql = "SELECT i.*, s.lemmaid, $text AS text
+                      FROM {{$table}} i
+                      JOIN {vocab_senses} s ON s.id = i.senseid
+                     WHERE i.id = ?";
+        }
+        if (!$record = $DB->get_record_sql($sql, [$id])) {
+            return null;
+        }
+        if ($table === 'vocab_definitions') {
+            $actual = ($record->deftype == self::DEFTYPE_GLOSS ? 'gloss' : 'definition');
+        } else if ($table === 'vocab_samples') {
+            $actual = ($record->originalid ? 'translation' : 'sample');
+        } else {
+            $actual = 'sense';
+        }
+        if ($actual !== $kind) {
+            return null;
+        }
+        $form = '';
+        if ($kind === 'sample') {
+            $sql = 'SELECT MIN(w.word) FROM {vocab_sample_words} sw JOIN {vocab_words} w ON w.id = sw.wordid WHERE sw.sampleid = ?';
+            $form = (string) $DB->get_field_sql($sql, [$id]);
+        }
+        return (object) [
+            'id' => (int) $record->id,
+            'kind' => $kind,
+            'text' => (string) $record->text,
+            'pos' => (string) ($record->pos ?? ''),
+            'level' => (string) $DB->get_field('vocab_levels', 'levelcode', ['id' => $record->levelid]),
+            'lang' => (string) $DB->get_field('vocab_langs', 'langcode', ['id' => $record->langid]),
+            'form' => $form,
+            'status' => (int) $record->status,
+            'sourceid' => (int) $record->sourceid,
+            'senseid' => (int) $record->senseid,
+            'lemmaid' => (int) $record->lemmaid,
+            'originalid' => (int) ($record->originalid ?? 0),
+        ];
+    }
+
+    /**
+     * Is there another sense of a lemma with the same part of speech and meaning (ignoring case)?
+     *
+     * @param int $lemmaid
+     * @param string $pos
+     * @param string $meaning
+     * @param int $exceptid a sense to leave out, i.e. the sense that is being edited, or 0.
+     * @return bool
+     */
+    public static function sense_exists(int $lemmaid, string $pos, string $meaning, int $exceptid = 0): bool {
+        global $DB;
+        $meaning = \core_text::strtolower(trim($meaning));
+        foreach ($DB->get_records('vocab_senses', ['lemmaid' => $lemmaid, 'pos' => $pos], '', 'id, meaning') as $sense) {
+            if ((int) $sense->id !== $exceptid && \core_text::strtolower($sense->meaning) === $meaning) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Add one item to the dictionary, or change one.
+     *
+     * - A sense is added to a lemma, a definition, gloss or sample to a sense, and a translation to a sample.
+     * - Senses, definitions and samples are in the lemma's language; glosses and translations are in the
+     *   given language, and have no level.
+     * - A sense whose part of speech is changed gets the next number for its new part of speech, and the
+     *   other senses of its old part of speech are numbered again.
+     * - The form of the word in a sample is added to the lemma's words if it is new.
+     * - The source of an item is changed only when the item is new or its text or other fields change,
+     *   not when only its status changes.
+     *
+     * @param string $kind sense, definition, gloss, sample or translation (see ITEM_KINDS).
+     * @param int $id the item to change, or 0 to add one.
+     * @param int $parentid for a new item, its lemma (for a sense), its sample (for a translation), or its sense.
+     * @param array $data status, and the fields of the kind of item (see ITEM_FIELDS).
+     * @param int $sourceid the source of the new item, or of the changes.
+     * @return \stdClass the item, as get_item() gets it.
+     */
+    public static function save_item(string $kind, int $id, int $parentid, array $data, int $sourceid): \stdClass {
+        global $DB;
+        if (!isset(self::ITEM_KINDS[$kind])) {
+            throw new \coding_exception("Unknown kind of dictionary item: $kind");
+        }
+        $data = array_map(fn($value) => is_string($value) ? trim($value) : $value, $data);
+        $data += ['text' => '', 'pos' => '', 'level' => '', 'lang' => '', 'form' => ''];
+        $transaction = $DB->start_delegated_transaction();
+
+        if ($id) {
+            $old = self::get_item($kind, $id);
+            if (!$old) {
+                throw new \dml_missing_record_exception(self::ITEM_KINDS[$kind]);
+            }
+            [$lemmaid, $senseid] = [$old->lemmaid, $old->senseid];
+        } else if ($kind === 'sense') {
+            $old = null;
+            [$lemmaid, $senseid] = [$DB->get_field('vocab_lemmas', 'id', ['id' => $parentid], MUST_EXIST), 0];
+        } else if ($kind === 'translation') {
+            $old = null;
+            $original = self::get_item('sample', $parentid);
+            if (!$original) {
+                throw new \dml_missing_record_exception('vocab_samples');
+            }
+            [$lemmaid, $senseid] = [$original->lemmaid, $original->senseid];
+        } else {
+            $old = null;
+            [$lemmaid, $senseid] = [$DB->get_field('vocab_senses', 'lemmaid', ['id' => $parentid], MUST_EXIST), $parentid];
+        }
+
+        $translated = in_array($kind, ['gloss', 'translation']);
+        $lemmalangid = (int) $DB->get_field('vocab_lemmas', 'langid', ['id' => $lemmaid]);
+        $time = time();
+        $record = [
+            'langid' => ($translated ? self::get_langid($data['lang']) : $lemmalangid),
+            'levelid' => ($translated ? 0 : self::get_levelid($data['level'])),
+            'status' => (int) ($data['status'] ?? self::STATUS_DRAFT),
+            'timemodified' => $time,
+        ];
+        $changed = !$old;
+        foreach (self::ITEM_FIELDS[$kind] as $field) {
+            $changed = $changed || ($data[$field] !== $old->$field);
+        }
+        if ($changed) {
+            $record['sourceid'] = $sourceid;
+        }
+        if ($kind === 'sense') {
+            $record += ['meaning' => $data['text'], 'pos' => $data['pos']];
+            if (!$old || $old->pos !== $data['pos']) {
+                $params = ['lemmaid' => $lemmaid, 'pos' => $data['pos']];
+                $record['sensenum'] = 1 + (int) $DB->get_field('vocab_senses', 'MAX(sensenum)', $params);
+            }
+            if (!$old) {
+                $record['lemmaid'] = $lemmaid;
+            }
+        } else if ($kind === 'definition' || $kind === 'gloss') {
+            $record['definition'] = $data['text'];
+            if ($old && $kind === 'definition') {
+                // A definition keeps its language, e.g. the translation of a definition in a glossary.
+                $record['langid'] = self::get_langid($old->lang);
+            }
+            if (!$old) {
+                $deftype = ($kind === 'gloss' ? self::DEFTYPE_GLOSS : self::DEFTYPE_DEFINITION);
+                $record += ['senseid' => $senseid, 'deftype' => $deftype];
+            }
+        } else {
+            $record['sample'] = $data['text'];
+            if (!$old) {
+                $record += ['senseid' => $senseid, 'originalid' => ($kind === 'translation' ? $parentid : 0)];
+            }
+        }
+
+        $table = self::ITEM_KINDS[$kind];
+        if ($old) {
+            $DB->update_record($table, (object) (['id' => $id] + $record));
+            if ($kind === 'sense' && $old->pos !== $data['pos']) {
+                self::renumber_senses($lemmaid, $old->pos);
+            }
+        } else {
+            $id = (int) $DB->insert_record($table, (object) ($record + ['timecreated' => $time]));
+        }
+        if ($kind === 'sample' && (!$old || $old->form !== $data['form'])) {
+            $DB->delete_records('vocab_sample_words', ['sampleid' => $id]);
+            if ($data['form'] !== '') {
+                $formid = self::get_or_create_id('vocab_words', ['lemmaid' => $lemmaid, 'word' => $data['form']]);
+                $DB->insert_record('vocab_sample_words', (object) ['wordid' => $formid, 'sampleid' => $id]);
+            }
+        }
+        $transaction->allow_commit();
+        return self::get_item($kind, $id);
+    }
+
+    /**
+     * Number the senses of a lemma with one part of speech again, from 1, keeping their order.
+     *
+     * @param int $lemmaid
+     * @param string $pos
+     */
+    protected static function renumber_senses(int $lemmaid, string $pos): void {
+        global $DB;
+        $num = 0;
+        $senses = $DB->get_records('vocab_senses', ['lemmaid' => $lemmaid, 'pos' => $pos], 'sensenum, id', 'id, sensenum');
+        foreach ($senses as $sense) {
+            if ((int) $sense->sensenum !== ++$num) {
+                $DB->set_field('vocab_senses', 'sensenum', $num, ['id' => $sense->id]);
+            }
+        }
+    }
+
+    /**
      * Save a dictionary entry for a word, from an AI's reply (see dictionary_ai::parse_entry()).
      * Every item is saved as a draft, from the given source.
      *
@@ -504,6 +775,8 @@ class dictionary {
      * - Each sense gets its definition (in the word's language, at the level), its gloss (in the
      *   students' language) and its samples, each with its translation. The form of the word in
      *   each sample is added to the lemma's forms, if it is new, and linked to the sample.
+     * - If a sense has a "definitiontranslation", it is saved as a definition in the students' language.
+     * - A sample may have its own level. Otherwise, it has the level in the options.
      * - An item that is already there, with the same text, is not added again.
      *
      * @param int $wordid
@@ -539,6 +812,9 @@ class dictionary {
             }
             $definitions = [
                 'definitions' => [$sense['definition'], $langid, $levelid, self::DEFTYPE_DEFINITION],
+                'definitiontranslations' => [
+                    $sense['definitiontranslation'] ?? '', $glosslangid, 0, self::DEFTYPE_DEFINITION,
+                ],
                 'glosses' => [$sense['gloss'], $glosslangid, 0, self::DEFTYPE_GLOSS],
             ];
             foreach ($definitions as $type => [$text, $deflangid, $deflevelid, $deftype]) {
@@ -548,11 +824,12 @@ class dictionary {
                 $params = ['senseid' => $senseid, 'langid' => $deflangid, 'deftype' => $deftype, 'definition' => $text];
                 if (!$DB->record_exists('vocab_definitions', $params)) {
                     $DB->insert_record('vocab_definitions', (object) ($params + ['levelid' => $deflevelid] + $item));
-                    $counts[$type]++;
+                    $counts[$type === 'definitiontranslations' ? 'definitions' : $type]++;
                 }
             }
             foreach ($sense['samples'] as $sample) {
-                $sampleid = self::save_sample($senseid, $sample['sentence'], $langid, $levelid, 0, $item);
+                $samplelevelid = (empty($sample['level']) ? $levelid : self::get_levelid($sample['level'], $framework));
+                $sampleid = self::save_sample($senseid, $sample['sentence'], $langid, $samplelevelid, 0, $item);
                 if (!$sampleid) {
                     continue; // The sample is there already.
                 }
@@ -579,7 +856,7 @@ class dictionary {
      * @param int $langid the language of the word, if it has no lemma yet.
      * @return int the id of the lemma.
      */
-    protected static function get_entry_lemmaid(\stdClass $word, string $entrylemma, int $langid): int {
+    public static function get_entry_lemmaid(\stdClass $word, string $entrylemma, int $langid): int {
         global $DB;
         $lemma = ($word->lemmaid ? $DB->get_record('vocab_lemmas', ['id' => $word->lemmaid]) : false);
         if ($lemma && ($entrylemma === '' || $lemma->lemma !== $word->word || $lemma->lemma === $entrylemma)) {
@@ -607,7 +884,7 @@ class dictionary {
      * @param array $item sourceid, status, timecreated and timemodified.
      * @return array [int $senseid, bool $isnew]
      */
-    protected static function save_sense(int $lemmaid, array $sense, int $langid, string $framework, array $item): array {
+    public static function save_sense(int $lemmaid, array $sense, int $langid, string $framework, array $item): array {
         global $DB;
         $meaning = \core_text::strtolower($sense['meaning']);
         $sensenum = 0;
@@ -668,7 +945,7 @@ class dictionary {
      * @param array $fields
      * @return int the id of the record.
      */
-    protected static function get_or_create_id(string $table, array $fields): int {
+    public static function get_or_create_id(string $table, array $fields): int {
         global $DB;
         $id = $DB->get_field($table, 'MIN(id)', $fields);
         return (int) ($id ?: $DB->insert_record($table, (object) $fields));

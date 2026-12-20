@@ -102,6 +102,8 @@ final class backup_restore_test extends \advanced_testcase {
         $attempt = $game->start_attempt((int) $this->student->id);
         $this->assertNotNull($attempt);
         $game->process_attempt($attempt, true, []);
+        $wordinstanceid = (int) key($progress->get_words());
+        \mod_vocab\word_marks::set_mark((int) $this->student->id, $wordinstanceid, \mod_vocab\word_marks::KNOWN, true);
     }
 
     /**
@@ -173,6 +175,10 @@ final class backup_restore_test extends \advanced_testcase {
             $DB->get_records_menu('vocab_stages', ['vocabid' => $vocab->id], 'stage', 'stage, completecount')
         );
 
+        // The mark that the student gave to the first word.
+        $marks = \mod_vocab\word_marks::get_marks((int) $vocab->id, (int) $this->student->id);
+        $this->assertSame([(int) key(progress::create($vocab->id)->get_words())], array_keys($marks));
+
         // Both quizzes, with the first one's category mapped to the restored copy in the other course.
         $progress = progress::create($vocab->id);
         $instances = array_values($progress->get_game_instances(false));
@@ -218,6 +224,27 @@ final class backup_restore_test extends \advanced_testcase {
             $DB->count_records_sql($sql, [$this->vocab->id, $this->student->id]),
             $DB->count_records_sql($sql, [$vocab->id, $this->student->id])
         );
+    }
+
+    /**
+     * The answers in an unfinished round of flashcards are still about the same words.
+     */
+    public function test_restore_flashcards_round(): void {
+        $id = progress::add_game_instance($this->vocab->id, 'flashcards', progress::STAGE_RECOGNIZE, []);
+        $progress = progress::create($this->vocab->id);
+        $wordids = array_keys($progress->get_words());
+        $instance = $progress->get_game_instances()[$id];
+        $progress->start_attempt($instance, (int) $this->student->id, $wordids, 0, ['answers' => [$wordids[1] => 1]]);
+
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->enrol_user($this->student->id, $course->id, 'student');
+        $vocab = $this->backup_and_restore($course, true);
+        $progress = progress::create($vocab->id);
+        $instances = array_column($progress->get_game_instances(), 'id', 'name');
+        $attempt = progress::get_unfinished_attempt((int) $instances['flashcards'], (int) $this->student->id);
+        $newids = array_keys($progress->get_words());
+        $this->assertNotEquals($wordids, $newids);
+        $this->assertSame([$newids[1] => 1], \vocabgame_flashcards\game::get_answers($attempt));
     }
 
     /**

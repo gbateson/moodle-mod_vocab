@@ -29,6 +29,7 @@
     * tiles - the games: id, title, gametitle (the game's name, e.g. Quiz), enabled, attempts, status, dimmed, problems (text), warningicon, editurl, hasimage, style,
       draghandle (HTML), menu (HTML)
     * hastiles - true if there are any games
+    * choices - the games that can be added, as JSON, for the chooser (templates/game_chooser.mustache)
     * addurl - the page for adding a game
     * addicon, trashicon - HTML of the icons
 
@@ -53,12 +54,14 @@
             }
         ],
         "hastiles": true,
+        "choices": "[]",
         "addurl": "#",
         "addicon": "+",
         "trashicon": "-"
     }
 }}
-<div id="{{regionid}}" class="vocab-games vocab-games-manage" data-region="vocab-games" data-vocabid="{{vocabid}}" data-cmid="{{cmid}}">
+<div id="{{regionid}}" class="vocab-games vocab-games-manage" data-region="vocab-games" data-vocabid="{{vocabid}}" data-cmid="{{cmid}}"
+    data-choices="{{choices}}">
     {{^hastiles}}
         <p class="text-muted">{{#str}}nogamesyet, mod_vocab{{/str}}</p>
     {{/hastiles}}

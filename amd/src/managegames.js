@@ -160,15 +160,16 @@ const isOver = (element, pagex, pagey) => {
  * Set up the game tiles.
  *
  * @param {String} regionid the id of the element that contains the tiles.
- * @param {Object[]} games the games that can be added, for templates/game_chooser.mustache.
  */
-export const init = (regionid, games) => {
+export const init = (regionid) => {
     const region = document.getElementById(regionid);
     if (!region) {
         return;
     }
     const vocabid = region.dataset.vocabid;
     const cmid = region.dataset.cmid;
+    // The games that can be added, for templates/game_chooser.mustache.
+    const games = JSON.parse(region.dataset.choices);
     const list = region.querySelector(SELECTORS.LIST);
     const trash = region.querySelector(SELECTORS.TRASH);
     trash.classList.remove('d-none');

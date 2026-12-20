@@ -101,6 +101,41 @@ final class progress_test extends \advanced_testcase {
     }
 
     /**
+     * Each word's usage count and success rate come from all games, and its mastery rate from enrolled students.
+     */
+    public function test_word_statistics(): void {
+        $this->resetAfterTest();
+        [$progress, $words, $userid] = $this->make_activity([
+            progress::STAGE_RECOGNIZE => [1, 1],
+            progress::STAGE_RECALL => [1, 1],
+        ]);
+        [$apple, $banana] = $words;
+        $vocab = $progress->get_vocab();
+        $context = \context_module::instance(get_coursemodule_from_instance('vocab', $vocab->id)->id);
+        $course = (object) ['id' => $vocab->course];
+        $other = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+
+        // Apple is mastered by one of two students; the other completes only one stage.
+        $this->play($progress, $userid, progress::STAGE_RECOGNIZE, [$apple => 1, $banana => 0]);
+        $this->play($progress, $userid, progress::STAGE_RECALL, [$apple => 1]);
+        $this->play($progress, $other->id, progress::STAGE_RECOGNIZE, [$apple => 1]);
+        $this->play($progress, $other->id, progress::STAGE_RECALL, [$apple => 0]);
+        // An unfinished game uses the word, but has no score.
+        $progress->start_attempt((object) ['id' => 0, 'stage' => progress::STAGE_RECALL], $other->id, [$apple]);
+
+        $statistics = [];
+        foreach ($progress->get_word_statistics($context) as $word) {
+            $statistics[$progress->get_words()[$words[count($statistics)]]->word] = array_values((array) $word);
+        }
+        $this->assertSame([
+            'apple' => [5, 75, 50],
+            'banana' => [1, 0, 0],
+            'cherry' => [0, null, 0],
+        ], $statistics);
+    }
+
+    /**
      * The activity's mastery settings say which successes count.
      */
     public function test_count_successes(): void {

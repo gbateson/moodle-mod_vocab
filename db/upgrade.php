@@ -297,6 +297,19 @@ function xmldb_vocab_upgrade($oldversion) {
         upgrade_mod_savepoint(true, "$newversion", 'vocab');
     }
 
+    $newversion = 2026121900;
+    if ($oldversion < $newversion) {
+        // The marks that students give their words, and the prompt for glossary entries
+        // (see "The glossary" in docs/games.md).
+        if (!$dbman->table_exists('vocab_word_marks')) {
+            $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', 'vocab_word_marks');
+        }
+        if (\mod_vocab\aibridge_migration::is_bridge_ready()) {
+            \tool_aibridge\library::sync_component('mod_vocab');
+        }
+        upgrade_mod_savepoint(true, "$newversion", 'vocab');
+    }
+
     return true;
 }
 

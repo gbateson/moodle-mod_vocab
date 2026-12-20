@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
+    <!-- Tile of the flashcards game (vocabgame_flashcards): a pile of cards, one being turned over. See docs/games.md. -->
+    <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#eaf4ff"/>
+            <stop offset="1" stop-color="#bbddff"/>
+        </linearGradient>
+    </defs>
+    <rect width="300" height="180" fill="url(#sky)"/>
+    <rect x="76" y="54" width="130" height="84" rx="10" fill="#ffcb2e" transform="rotate(-9 141 96)"/>
+    <rect x="80" y="52" width="130" height="84" rx="10" fill="#1144ff" transform="rotate(-2 145 94)"/>
+    <rect x="88" y="50" width="130" height="84" rx="10" fill="#ffffff" stroke="#1144ff" stroke-width="4" transform="rotate(5 153 92)"/>
+    <g transform="rotate(5 153 92)">
+        <rect x="122" y="72" width="62" height="11" rx="5" fill="#1144ff"/>
+        <rect x="112" y="94" width="82" height="7" rx="3" fill="#c9d3e0"/>
+        <rect x="122" y="108" width="62" height="7" rx="3" fill="#c9d3e0"/>
+    </g>
+    <path d="M236 66 A34 34 0 0 1 236 122" fill="none" stroke="#3a9a00" stroke-width="7" stroke-linecap="round"/>
+    <path d="M247 108 L233 124 L253 130" fill="none" stroke="#3a9a00" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

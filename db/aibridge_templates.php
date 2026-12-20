@@ -411,6 +411,59 @@ This example only shows the structure of the JSON. It is an entry for the Japane
 EOD
 ,
     ],
+    'dictionary-glossary-format' => [
+        'type' => 'format',
+        'name' => 'Dictionary: glossary entry (JSON)',
+        'qformat' => 'json',
+        'body' => <<<'EOD'
+{
+    "lemma": "dictionary-form",
+    "senses": [
+        {
+            "pos": "part-of-speech",
+            "meaning": "short-meaning",
+            "level": "estimated-level",
+            "definition": "definition-at-level",
+            "definitiontranslation": "translation-of-definition",
+            "gloss": "gloss-in-students-language",
+            "samples": [
+                {
+                    "level": "sample-level",
+                    "sentence": "sample-sentence",
+                    "form": "form-used-in-sentence",
+                    "translation": "translation-of-sentence"
+                }
+            ]
+        }
+    ]
+}
+EOD
+,
+        'instructions' => <<<'EOD'
+The "dictionary-form" is the form of the vocabulary item that a dictionary lists it under, e.g. "run" for "ran", or "good" for "better". For a phrase, it is usually the phrase itself.
+
+The "senses" list has exactly one item.
+
+{{include:mod_vocab:dictionary-pos-tags}}
+
+The "short-meaning" is a few words in {{word-language}} that tell this sense apart from other senses of the vocabulary item.
+
+The "estimated-level" is the {{level-framework}} level at which students usually learn this sense, e.g. A1 or B2.
+
+{{include:mod_vocab:dictionary-definition-rules}}
+
+The "translation-of-definition" is a natural translation of the definition into {{gloss-language}}. It is a full definition, not only the gloss.
+
+The "samples" list has {{number-of-samples}} items for each of these {{level-framework}} levels, in this order: {{sample-levels}}. The "sample-level" is the level of the sample sentence, exactly as it is written in that list.
+
+Each "sample-sentence" is a natural sentence in {{word-language}} at its own sample level: its grammar and other words suit students at that level, so sentences at low levels are short and simple, and sentences at high levels are longer and richer. It shows the meaning of the sense clearly, and contains the vocabulary item, perhaps in another form, e.g. "ran" or "running" for "run". Each sample sentence uses the vocabulary item in a different situation.
+
+The "form-used-in-sentence" is the vocabulary item exactly as it appears in the sample sentence, e.g. "ran" in "She ran to the station."
+
+The "translation-of-sentence" is a natural translation of the sample sentence into {{gloss-language}}.
+EOD
+,
+    ],
     'dictionary-definition-format' => [
         'type' => 'format',
         'name' => 'Dictionary: definition and gloss (JSON)',
@@ -501,6 +554,24 @@ EOD
             ['name' => 'number-of-samples', 'default' => '2', 'description' => 'How many sample sentences to write for each sense.'],
         ],
         'formatlinks' => ['*' => 'dictionary-entry-format'],
+    ],
+    'dictionary-glossary' => [
+        'type' => 'prompt',
+        'name' => 'Dictionary: glossary entry (one sense, with sample sentences at several levels)',
+        'description' => 'A definition with its translation, a gloss, and translated sample sentences at several levels, for one sense.',
+        'extends' => 'dictionary-entry',
+        'body' => '{{block:task}}' . <<<'EOD'
+Write a bilingual glossary entry for the {{word-language}} vocabulary item "{{vocabulary-item}}", for one sense only: {{which-sense}}.
+Write a definition at {{level-framework}} level {{level}}, and translate it into {{gloss-language}}. Write a gloss in {{gloss-language}}.
+Then write {{number-of-samples}} sample sentences at each of these {{level-framework}} levels: {{sample-levels}}. Translate each sample sentence into {{gloss-language}}.
+EOD . '{{endblock}}' .
+            '{{block:description}}{{endblock}}',
+        'parameters' => [
+            ['name' => 'sample-levels', 'default' => 'A1, A2, B1, B2', 'description' => 'The levels of the sample sentences.'],
+            ['name' => 'which-sense', 'default' => 'its most common sense',
+                'description' => 'The sense to write about, e.g. the sense "money" (NOUN).'],
+        ],
+        'formatlinks' => ['*' => 'dictionary-glossary-format'],
     ],
     'dictionary-definition' => [
         'type' => 'prompt',

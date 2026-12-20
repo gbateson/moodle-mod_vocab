@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
+    <!-- Tile of the glossary game (vocabgame_glossary): an open book, with a ticked word. See docs/games.md. -->
+    <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#eaf4ff"/>
+            <stop offset="1" stop-color="#bbddff"/>
+        </linearGradient>
+    </defs>
+    <rect width="300" height="180" fill="url(#sky)"/>
+    <path d="M150 52 Q110 34 58 42 V134 Q110 126 150 144 Z" fill="#ffffff" stroke="#1144ff" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M150 52 Q190 34 242 42 V134 Q190 126 150 144 Z" fill="#ffffff" stroke="#1144ff" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="74" y="56" width="40" height="9" rx="4" fill="#1144ff"/>
+    <rect x="74" y="73" width="58" height="6" rx="3" fill="#c9d3e0"/>
+    <rect x="74" y="86" width="50" height="6" rx="3" fill="#c9d3e0"/>
+    <rect x="74" y="104" width="34" height="9" rx="4" fill="#ffcb2e"/>
+    <rect x="168" y="56" width="40" height="9" rx="4" fill="#1144ff"/>
+    <rect x="168" y="73" width="58" height="6" rx="3" fill="#c9d3e0"/>
+    <rect x="168" y="86" width="50" height="6" rx="3" fill="#c9d3e0"/>
+    <circle cx="212" cy="116" r="17" fill="#96ff2d" stroke="#3a9a00" stroke-width="3"/>
+    <path d="M204 116 L210 122 L221 109" fill="none" stroke="#1d5200" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

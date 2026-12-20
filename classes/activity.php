@@ -829,7 +829,7 @@ class activity {
         } else {
             $select = 'vwi.*, vw.word';
             $from = '{vocab_word_instances} vwi, {vocab_words} vw';
-            $where = 'vwi.vocabid = ? AND vwi.wordid = vw.id';
+            $where = 'vwi.vocabid = ? AND vwi.wordid = vw.id AND vwi.enabled = 1';
             $order = 'vw.word';
             $params = ['vocabid' => $this->id];
             if ($words = $DB->get_records_sql("SELECT $select FROM $from WHERE $where ORDER BY $order", $params)) {
@@ -865,7 +865,7 @@ class activity {
         } else {
             $select = 'vwi.*, vw.word';
             $from = '{vocab_word_instances} vwi, {vocab_words} vw';
-            $where = 'vwi.vocabid = ? AND vwi.wordid = vw.id';
+            $where = 'vwi.vocabid = ? AND vwi.wordid = vw.id AND vwi.enabled = 1';
             $order = 'vw.word';
             $params = ['vocabid' => $this->id];
             if ($words = $DB->get_records_sql("SELECT $select FROM $from WHERE $where ORDER BY $order", $params)) {

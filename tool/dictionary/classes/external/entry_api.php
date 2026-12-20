@@ -75,6 +75,8 @@ abstract class entry_api extends external_api {
             'lemma' => new external_value(PARAM_TEXT, 'Its lemma, or ""'),
             'showlemma' => new external_value(PARAM_BOOL, 'Whether the lemma is not the word itself'),
             'hassenses' => new external_value(PARAM_BOOL, 'Whether the lemma has any senses'),
+            'cmid' => new external_value(PARAM_INT, 'The id of the activity\'s course module'),
+            'canadd' => new external_value(PARAM_BOOL, 'Whether the user can add items'),
             'senses' => new external_multiple_structure(new external_single_structure(self::item_fields() + [
                 'pos' => new external_value(PARAM_ALPHA, 'The part of speech, e.g. NOUN'),
                 'posname' => new external_value(PARAM_TEXT, 'The name of the part of speech'),
@@ -111,7 +113,9 @@ abstract class entry_api extends external_api {
     protected static function item_fields(): array {
         return [
             'id' => new external_value(PARAM_INT, 'The id of the item'),
-            'itemtype' => new external_value(PARAM_ALPHA, 'The kind of item: sense, definition or sample'),
+            'itemtype' => new external_value(PARAM_ALPHA, 'The type of item: sense, definition or sample'),
+            'kind' => new external_value(PARAM_ALPHA, 'The kind of item: sense, definition, gloss, sample or translation'),
+            'canedit' => new external_value(PARAM_BOOL, 'Whether the user can edit the item'),
             'text' => new external_value(PARAM_TEXT, 'The text of the item, e.g. a meaning or a sentence'),
             'lang' => new external_value(PARAM_TEXT, 'The language code, or ""'),
             'langname' => new external_value(PARAM_TEXT, 'The name of the language'),

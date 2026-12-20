@@ -228,3 +228,46 @@
     color: #c00;
     background-color: #fee;
 }
+/* The levels of words and sample sentences in games, e.g. A1. */
+.vocab-level-badge,
+.vocab-level-button {
+    --vocab-level-color: #495057;
+}
+.vocab-level-a1 {
+    --vocab-level-color: #b02a37;
+}
+.vocab-level-a2 {
+    --vocab-level-color: #8a5a00;
+}
+.vocab-level-b1 {
+    --vocab-level-color: #146c43;
+}
+.vocab-level-b2 {
+    --vocab-level-color: #0b6478;
+}
+.vocab-level-c1 {
+    --vocab-level-color: #0a58ca;
+}
+.vocab-level-c2 {
+    --vocab-level-color: #59359a;
+}
+.vocab-level-badge {
+    display: inline-block;
+    min-width: 2.2em;
+    padding: 0.2em 0.4em;
+    border-radius: 1em;
+    font-size: 80%;
+    font-weight: 600;
+    text-align: center;
+    color: #fff;
+    background-color: var(--vocab-level-color);
+}
+.path-mod-vocab .vocab-level-button {
+    color: var(--vocab-level-color);
+    background-color: #fff;
+    border: 1px solid var(--vocab-level-color);
+}
+.path-mod-vocab .vocab-level-button[aria-pressed="true"] {
+    color: #fff;
+    background-color: var(--vocab-level-color);
+}

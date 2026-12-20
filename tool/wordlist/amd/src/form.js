@@ -22,7 +22,7 @@
  * @since      Moodle 3.11
  */
 
-define([mod_vocab/lib], function(LIB){
+define(['mod_vocab/lib'], function(LIB){
 
     var JS = {};
 
