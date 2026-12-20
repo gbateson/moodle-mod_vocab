@@ -30,5 +30,5 @@ $plugin->cron      = 0;
 $plugin->component = 'vocabtool_dictionary';
 $plugin->maturity  = MATURITY_STABLE;
 $plugin->requires  = 2021051700; // Moodle 3.11.
-$plugin->version   = 2026121900;
-$plugin->release   = '2026-12-19 (00)';
+$plugin->version   = 2026122000;
+$plugin->release   = '2026-12-20 (00)';

@@ -44,6 +44,7 @@ $string['importglosses'] = '訳語：{$a}';
 $string['importnoitems'] = '辞書に新しく追加するものはありませんでした。';
 $string['importnotallowed'] = '辞書に項目を追加する権限がないため、辞書には何も追加されませんでした。';
 $string['importpronunciations'] = '発音：{$a}';
+$string['importrelated'] = '関連語：{$a}';
 $string['importresult'] = 'すでに辞書にあった項目は変更されていません。インポートの結果：{$a}';
 $string['importsamples'] = '例文：{$a}';
 $string['importsenses'] = '語義：{$a}';

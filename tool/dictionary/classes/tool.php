@@ -87,6 +87,7 @@ class tool extends \mod_vocab\toolbase {
         'sense' => 'vocab_senses',
         'definition' => 'vocab_definitions', // Definitions and glosses.
         'sample' => 'vocab_samples', // Samples and their translations.
+        'related' => 'vocab_relationships',
     ];
 
     /** @var string[] the review statuses, and the names of their strings in mod_vocab */
@@ -134,7 +135,7 @@ class tool extends \mod_vocab\toolbase {
      * sense is a sense of the lemma of one of the activity's words.
      *
      * @param int $vocabid
-     * @param string $itemtype sense, definition or sample.
+     * @param string $itemtype sense, definition, sample or related.
      * @param int $itemid
      * @return \stdClass the item's record, with its sense's lemmaid.
      * @throws \moodle_exception if there is no such item in the activity.
@@ -168,7 +169,7 @@ class tool extends \mod_vocab\toolbase {
      *
      * @param int $vocabid
      * @param \context $context the activity's context.
-     * @param string $itemtype sense, definition or sample.
+     * @param string $itemtype sense, definition, sample or related.
      * @param int $itemid
      * @param int $status the new status: draft, approved or rejected.
      * @return \stdClass the item's record, before the change, with its sense's lemmaid.
@@ -247,11 +248,11 @@ class tool extends \mod_vocab\toolbase {
 
     /**
      * Get the item that is to be edited, or check the parent of an item that is to be added: the
-     * word (for a sense), the sense (for a definition, gloss or sample), or the sample (for a
+     * word (for a sense), the sense (for a definition, gloss, sample or related word), or the sample (for a
      * translation). The item, or its parent, must belong to a word in the activity's word list.
      *
      * @param int $vocabid
-     * @param string $kind sense, definition, gloss, sample or translation.
+     * @param string $kind sense, definition, gloss, sample, translation or related.
      * @param int $itemid the item to edit, or 0 to add one.
      * @param int $parentid when adding an item, its word, sense or sample.
      * @return \stdClass|null the item (see dictionary::get_item()), or null when adding one.
@@ -290,8 +291,8 @@ class tool extends \mod_vocab\toolbase {
      * Get the type of a kind of item, for get_activity_item() and set_item_status():
      * glosses are definitions, and translations are samples.
      *
-     * @param string $kind sense, definition, gloss, sample or translation.
-     * @return string sense, definition or sample.
+     * @param string $kind sense, definition, gloss, sample, translation or related.
+     * @return string sense, definition, sample or related.
      */
     public static function get_item_type(string $kind): string {
         $table = dictionary::ITEM_KINDS[$kind] ?? '';
@@ -304,7 +305,7 @@ class tool extends \mod_vocab\toolbase {
      *
      * @param \stdClass $vocab the activity's record (for the language of a word that has no lemma yet).
      * @param \context $context the activity's context.
-     * @param string $kind sense, definition, gloss, sample or translation.
+     * @param string $kind sense, definition, gloss, sample, translation or related.
      * @param int $itemid the item to edit, or 0 to add one.
      * @param int $parentid when adding an item, its word (for a sense), its sense, or its sample (for a translation).
      * @param array $data status, and the fields of the kind of item (see dictionary::ITEM_FIELDS).
@@ -434,9 +435,13 @@ class tool extends \mod_vocab\toolbase {
                 $sense = $export($sense, 'sense');
                 $sense['posname'] = ($pos !== '' && $strman->string_exists("pos_$pos", 'mod_vocab'))
                     ? get_string("pos_$pos", 'mod_vocab') : $sense['pos'];
-                foreach (['definitions' => 'definition', 'glosses' => 'gloss', 'samples' => 'sample'] as $list => $kind) {
+                $lists = ['definitions' => 'definition', 'glosses' => 'gloss', 'samples' => 'sample', 'related' => 'related'];
+                foreach ($lists as $list => $kind) {
                     foreach ($sense[$list] as $i => $item) {
                         $item = $export($item, $kind);
+                        if ($list === 'related') {
+                            $item['relationname'] = self::get_relation_menu()[$item['relation']] ?? $item['relation'];
+                        }
                         if ($list === 'samples') {
                             foreach ($item['translations'] as $t => $translation) {
                                 $item['translations'][$t] = $export($translation, 'translation');
@@ -456,6 +461,19 @@ class tool extends \mod_vocab\toolbase {
             $entries[$wordid] = $entry;
         }
         return $entries;
+    }
+
+    /**
+     * Get the relations between words, for a menu.
+     *
+     * @return string[] relation => name.
+     */
+    public static function get_relation_menu(): array {
+        $menu = [];
+        foreach (dictionary::RELATIONS as $relation) {
+            $menu[$relation] = get_string('relation' . $relation, 'vocabtool_dictionary');
+        }
+        return $menu;
     }
 
     /**

@@ -282,10 +282,20 @@ abstract class dictionarygame extends gamebase {
     }
 
     /**
-     * Get the words whose entries need more text, and the words whose approved text needs audio.
+     * Does this game use related words, e.g. synonyms? If so, they are made too.
+     *
+     * @return bool
+     */
+    protected function uses_related_words(): bool {
+        return false;
+    }
+
+    /**
+     * Get the words whose entries need more text, the words whose approved text needs audio, and
+     * the words that need related words.
      *
      * @param int[] $wordinstanceids
-     * @return array [int[], int[]] each word instance id => word id.
+     * @return array [int[], int[], int[]] each word instance id => word id.
      */
     protected function get_incomplete_words(array $wordinstanceids): array {
         $wordids = $this->get_wordids($wordinstanceids);
@@ -301,19 +311,23 @@ abstract class dictionarygame extends gamebase {
             }
             $audio = array_intersect($wordids, array_keys($this->get_glossary()->get_missing_audio($words)));
         }
-        return [$text, $audio];
+        $related = [];
+        if ($this->uses_related_words()) {
+            $related = array_intersect($wordids, glossary::get_words_without_related(array_values($wordids)));
+        }
+        return [$text, $audio, $related];
     }
 
     /**
      * Get the state of the game's materials. "Ready" words can be seen by students. "Missing" words
-     * need text or audio; they may be ready too, e.g. if only their audio is missing.
+     * need text, audio or related words; they may be ready too, e.g. if only their audio is missing.
      *
      * @return array total (count), ready (count), pending (count) and missing (word instance ids).
      */
     public function get_materials_summary(): array {
         $words = array_keys($this->get_progress()->get_words());
-        [$text, $audio] = $this->get_incomplete_words($words);
-        $incomplete = array_keys($text + $audio);
+        [$text, $audio, $related] = $this->get_incomplete_words($words);
+        $incomplete = array_keys($text + $audio + $related);
         $pending = $incomplete ? $this->get_pending_words($incomplete) : [];
         return [
             'total' => count($words),
@@ -335,26 +349,31 @@ abstract class dictionarygame extends gamebase {
             return 0;
         }
         $wordinstanceids = array_diff($wordinstanceids, $this->get_pending_words($wordinstanceids));
-        [$text, $audio] = $this->get_incomplete_words($wordinstanceids);
+        [$text, $audio, $related] = $this->get_incomplete_words($wordinstanceids);
         [$wordlang, $glosslang] = glossary::get_languages($this->vocab);
         $promptid = (int) $this->get_config('materialprompt', 0);
         if (!aibridge::get_template($promptid)) {
             $promptid = self::get_default_promptid();
         }
+        $level = (string) $this->get_config('materiallevel', self::DEFAULT_LEVEL);
+        $params = [
+            'userid' => $userid,
+            'vocabid' => (int) $this->vocab->id,
+            'providerid' => (int) $this->get_config('materialprovider', aibridge::AUTOMATIC),
+            'wordlang' => $wordlang,
+            'glosslang' => $glosslang,
+            'level' => $level,
+            'samplelevels' => implode(',', $this->get_levels() ?: [$level]),
+            'sensecount' => 1,
+            'samplecount' => glossary::SAMPLES_PER_LEVEL,
+        ];
         foreach ($text as $wordid) {
-            \vocabtool_dictionary\tool::queue_task([
-                'userid' => $userid,
-                'vocabid' => (int) $this->vocab->id,
-                'wordid' => $wordid,
-                'providerid' => (int) $this->get_config('materialprovider', aibridge::AUTOMATIC),
-                'promptid' => $promptid,
-                'wordlang' => $wordlang,
-                'glosslang' => $glosslang,
-                'level' => (string) $this->get_config('materiallevel', self::DEFAULT_LEVEL),
-                'samplelevels' => implode(',', $this->get_levels()),
-                'sensecount' => 1,
-                'samplecount' => glossary::SAMPLES_PER_LEVEL,
-            ]);
+            \vocabtool_dictionary\tool::queue_task(['wordid' => $wordid, 'promptid' => $promptid] + $params);
+        }
+        // Related words belong to a sense. If it is being made by one of the tasks above, these tasks wait for it.
+        $template = $related ? \tool_aibridge\library\template::find(dictionary_ai::PROMPT_RELATED) : null;
+        foreach ($template ? $related : [] as $wordid) {
+            \vocabtool_dictionary\tool::queue_task(['wordid' => $wordid, 'promptid' => $template->get_id()] + $params);
         }
         if ($audio) {
             make_audio::queue(
@@ -366,7 +385,7 @@ abstract class dictionarygame extends gamebase {
                 (bool) $this->get_config('allsenses', 0)
             );
         }
-        return count($text + $audio);
+        return count($text + $audio + ($template ? $related : []));
     }
 
     /**

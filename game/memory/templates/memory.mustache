@@ -1,0 +1,86 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_memory/memory
+
+    A round of the memory game: a board of cards, face down. The game is played with amd/src/memory.js.
+
+    Context variables required for this template:
+    * regionid - the id of the region, for the JavaScript
+    * attemptid - the round
+    * playurl - the page that starts another round
+    * choices - what the words can be matched with: match, name, selected
+    * cards - see vocabgame_memory/card
+    * columns, rows - the shape of the board
+    * blanks - an item for each blank tile that is needed to fill the last row
+    * words - wordinstanceid, word, gloss, definition, and answer: 1 (known), 0 (not known) or "" (not found yet)
+    * wordlang, glosslang
+
+    Example context (json):
+    {
+        "regionid": "vocabgame-memory-1", "attemptid": 1, "playurl": "#", "wordlang": "en", "glosslang": "ja",
+        "columns": 2, "rows": 1, "cards": [], "blanks": [true, true],
+        "choices": [{"match": "mixed", "name": "A mixture", "selected": true}],
+        "words": [{"wordinstanceid": 5, "word": "doctor", "answer": "", "gloss": "医者",
+            "definition": "A person who helps sick people get better."}]
+    }
+}}
+<div id="{{regionid}}" class="vocabgame-memory mb-3" data-attemptid="{{attemptid}}" data-playurl="{{playurl}}">
+    <p>{{#str}} instructions, vocabgame_memory {{/str}}</p>
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-2" data-region="toolbar">
+        <label class="mb-1">
+            {{#str}} matchwith, vocabgame_memory {{/str}}
+            <select class="custom-select custom-select-sm form-select form-select-sm d-inline-block w-auto" data-action="match" autocomplete="off">
+                {{#choices}}
+                <option value="{{match}}" {{#selected}}selected{{/selected}}>{{name}}</option>
+                {{/choices}}
+            </select>
+        </label>
+        <span class="text-muted mb-1" data-region="count"></span>
+    </div>
+    <p class="vocabgame-memory-status font-weight-bold fw-bold" role="status" data-region="status"></p>
+    <div class="card mb-3" data-region="summary" tabindex="-1" hidden>
+        <div class="card-body text-center">
+            <h4>{{#str}} roundfinished, vocabgame_memory {{/str}}</h4>
+            <p data-region="score"></p>
+            <div data-region="missed" hidden>
+                <h5>{{#str}} wordstorevise, vocabgame_memory {{/str}}</h5>
+                <ul class="list-unstyled" lang="{{wordlang}}"></ul>
+            </div>
+            <a class="btn btn-primary" href="{{playurl}}" data-action="newround">{{#str}} newround, vocabgame_memory {{/str}}</a>
+        </div>
+    </div>
+    <div class="vocabgame-memory-board" data-region="board" data-columns="{{columns}}" data-rows="{{rows}}" hidden>
+        {{#cards}}
+        {{> vocabgame_memory/card }}
+        {{/cards}}
+        {{#blanks}}
+        <button type="button" class="vocabgame-memory-card vocabgame-memory-blank" data-action="blank">
+            <span class="sr-only visually-hidden">{{#str}} blanktile, vocabgame_memory {{/str}}</span>
+        </button>
+        {{/blanks}}
+    </div>
+    <div class="vocabgame-memory-words mt-3" aria-live="polite">
+        {{#words}}
+        <p class="mb-0" data-region="word" data-wordinstanceid="{{wordinstanceid}}" data-word="{{word}}" data-answer="{{answer}}" hidden>
+            <strong lang="{{wordlang}}">{{word}}</strong>
+            {{#gloss}}<span class="mx-2" lang="{{glosslang}}">{{gloss}}</span>{{/gloss}}
+            {{#definition}}<span lang="{{wordlang}}">{{definition}}</span>{{/definition}}
+        </p>
+        {{/words}}
+    </div>
+</div>

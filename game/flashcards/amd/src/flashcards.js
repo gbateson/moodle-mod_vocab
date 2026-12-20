@@ -23,9 +23,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {call as fetchMany} from 'core/ajax';
 import Notification from 'core/notification';
 import {getString} from 'core/str';
+import Answers from 'mod_vocab/answers';
 import {init as initSpeaker, canSpeak, speak, stop} from 'mod_vocab/speaker';
 
 /** If a card does not have what the student chose for the front, it shows the first of these that it has. */
@@ -48,8 +48,7 @@ class Round {
         // Cards that had no answer before the page was loaded again come first.
         this.pile.sort((a, b) => a.dataset.answer.length - b.dataset.answer.length);
         this.turned = false;
-        this.unsaved = new Map();
-        this.saving = Promise.resolve();
+        this.answers = new Answers('vocabgame_flashcards_save_answers', region.dataset.attemptid);
     }
 
     /**
@@ -139,32 +138,10 @@ class Round {
         }
         if (card.dataset.answer === '') {
             card.dataset.answer = known ? '1' : '0';
-            this.unsaved.set(card.dataset.wordinstanceid, known);
+            this.answers.add(card.dataset.wordinstanceid, known);
         }
-        this.save();
+        this.answers.save();
         this.showCard(true);
-    }
-
-    /**
-     * Send the answers that are not saved yet, after any that are being sent now.
-     * If they cannot be saved, they are sent again with the next answer.
-     *
-     * @returns {Promise}
-     */
-    save() {
-        this.saving = this.saving.then(async() => {
-            const sent = [...this.unsaved];
-            if (!sent.length) {
-                return;
-            }
-            const args = {
-                attemptid: this.region.dataset.attemptid,
-                answers: sent.map(([wordinstanceid, known]) => ({wordinstanceid, known})),
-            };
-            await fetchMany([{methodname: 'vocabgame_flashcards_save_answers', args}])[0];
-            sent.forEach(([wordinstanceid]) => this.unsaved.delete(wordinstanceid));
-        }).catch(Notification.exception);
-        return this.saving;
     }
 
     /**
@@ -191,8 +168,7 @@ class Round {
      * @param {HTMLAnchorElement} link
      */
     async startNewRound(link) {
-        await this.save();
-        if (!this.unsaved.size) {
+        if (await this.answers.save()) {
             const url = new URL(link.href);
             url.searchParams.set('front', this.region.querySelector('[data-action="front"]').value);
             window.location.assign(url);

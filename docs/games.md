@@ -254,12 +254,45 @@ knew it.
   enough, completed words are added, least recently played first, so students
   can always revise (`is_always_open()`).
 
+### The memory game
+
+The memory game (`vocabgame_memory`) is a game for the learn stage. Each word
+has two cards, face down: a blue one with the word, and a yellow one with
+something that goes with it. Students turn over two cards at a time, to find
+the pairs.
+
+- **Matches.** A word's audio, definition, synonym, antonym or gloss. Teachers
+  choose which of these are used. Students get a mixture, or choose one. If a
+  word does not have what is wanted, its card shows something else.
+- **The board.** Every row has the same number of tiles, e.g. 4 x 3 for 6 pairs
+  (see `game::GRIDS`). Some boards need one or two blank tiles at the end. On
+  narrow screens, the columns and rows are swapped. The limit is 12 pairs.
+- **No double matches.** A text that would go with two words on the board, e.g.
+  a synonym that they share, is not used if the word has anything else. If
+  not, the two cards look the same, and either can be used with either word.
+- **No timer.** Two cards that are not a pair stay face up until the next card
+  is chosen, so students have time to read them.
+- **Scores.** Finding a pair is partly luck, so it is only a mistake to choose
+  a wrong card when the right one has been seen. A word scores 1 if it was
+  found with at most one mistake, or 0. The browser counts the mistakes.
+- **The same board.** The places of the cards depend only on the attempt, so a
+  round can be continued, and only the pairs found are saved (`answers`).
+- **Synonyms and antonyms** are related words in the dictionary
+  (`vocab_relationships`), of the word's main sense. They are made with the
+  prompt "Dictionary: related words for one sense", which also gives
+  collocations and the word family. Like other items, they are drafts until
+  they are approved in the dictionary tool.
+
 ### Games that use the dictionary
 
-The glossary and flashcards extend `\mod_vocab\dictionarygame`, which has their
-shared settings (levels, audio and AI), and makes their materials. Because the
-text and audio belong to the dictionary, games share them. Other shared parts:
+The glossary, flashcards and memory game extend `\mod_vocab\dictionarygame`,
+which has their shared settings (levels, audio and AI), and makes their
+materials. Because the text and audio belong to the dictionary, games share
+them. Other shared parts:
 
+- `\mod_vocab\roundgame`, `\mod_vocab\external\save_round_answers` and
+  `amd/src/answers.js`: rounds in which each word gets one answer, for the
+  flashcards and the memory game.
 - `\mod_vocab\glossary`, `\mod_vocab\pronunciation` and
   `\mod_vocab\word_marks`: the entries, the audio files and the marks.
 - `templates/speak_button.mustache` and `amd/src/speaker.js`: the audio buttons.
@@ -289,6 +322,13 @@ New and changed tables:
    bank (e.g. questions made by the question bank tool), at the recognize or
    recall stage.
 4. Making missing materials in the background (done for the quiz).
-5. The glossary, with audio, and the flashcards, at the learn stage (done).
-6. Then more games, one at a time, e.g. a memory game (learn),
-   Hangman (recall) and a chat with an AI (produce).
+5. The glossary, with audio, the flashcards and the memory game, at the learn
+   stage (done).
+6. **Reports** (to do). Teachers need to see what students have done: for each
+   student and word, the progress at each stage, and the attempts at each
+   game, with their scores. They should also be able to change a score, and
+   delete an attempt, after which the student's progress is worked out again
+   (`progress::recalculate()`). The capabilities `mod/vocab:viewreports` and
+   `mod/vocab:deleteattempts` exist already.
+7. Then more games, one at a time, e.g. Hangman (recall) and a chat with an AI
+   (produce).

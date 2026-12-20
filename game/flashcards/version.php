@@ -27,6 +27,6 @@ defined('MOODLE_INTERNAL') || die();
 $plugin->component = 'vocabgame_flashcards';
 $plugin->maturity  = MATURITY_ALPHA;
 $plugin->requires  = 2021051700; // Moodle 3.11.
-$plugin->version   = 2026121900;
-$plugin->release   = '2026-12-19 (00)';
-$plugin->dependencies = ['mod_vocab' => 2026121901];
+$plugin->version   = 2026122000;
+$plugin->release   = '2026-12-20 (00)';
+$plugin->dependencies = ['mod_vocab' => 2026122000];

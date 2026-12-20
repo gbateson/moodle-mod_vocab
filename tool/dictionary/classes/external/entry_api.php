@@ -88,6 +88,11 @@ abstract class entry_api extends external_api {
                     'translations' => self::items_structure('Translations of the sample'),
                     'hastranslations' => new external_value(PARAM_BOOL, 'Whether there are translations'),
                 ]), 'Sample sentences'),
+                'related' => new external_multiple_structure(new external_single_structure(self::item_fields() + [
+                    'relation' => new external_value(PARAM_ALPHA, 'How it is related: synonym, antonym, collocation or family'),
+                    'relationname' => new external_value(PARAM_TEXT, 'The name of the relation'),
+                ]), 'Related words'),
+                'hasrelated' => new external_value(PARAM_BOOL, 'Whether there are related words'),
                 'hasdefinitions' => new external_value(PARAM_BOOL, 'Whether there are definitions'),
                 'hasglosses' => new external_value(PARAM_BOOL, 'Whether there are glosses'),
                 'hassamples' => new external_value(PARAM_BOOL, 'Whether there are samples'),
@@ -113,8 +118,8 @@ abstract class entry_api extends external_api {
     protected static function item_fields(): array {
         return [
             'id' => new external_value(PARAM_INT, 'The id of the item'),
-            'itemtype' => new external_value(PARAM_ALPHA, 'The type of item: sense, definition or sample'),
-            'kind' => new external_value(PARAM_ALPHA, 'The kind of item: sense, definition, gloss, sample or translation'),
+            'itemtype' => new external_value(PARAM_ALPHA, 'The type of item: sense, definition, sample or related'),
+            'kind' => new external_value(PARAM_ALPHA, 'The kind of item: sense, definition, gloss, sample, translation or related'),
             'canedit' => new external_value(PARAM_BOOL, 'Whether the user can edit the item'),
             'text' => new external_value(PARAM_TEXT, 'The text of the item, e.g. a meaning or a sentence'),
             'lang' => new external_value(PARAM_TEXT, 'The language code, or ""'),

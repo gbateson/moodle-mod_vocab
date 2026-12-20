@@ -54,7 +54,7 @@ final class transfer_test extends \advanced_testcase {
         dictionary::get_word_lemmaid(array_search('R&D', $words), 'en');
         $sense = ['lemma' => 'run', 'pos' => 'VERB', 'meaning' => 'move fast', 'level' => 'A1', 'form' => 'ran'];
         $sense += ['definition' => 'To move fast & far.', 'gloss' => '走る', 'translation' => '彼は走った。'];
-        $generator->create_dictionary_sense(['word' => 'ran', 'sample' => 'He ran.'] + $sense);
+        $generator->create_dictionary_sense(['word' => 'ran', 'sample' => 'He ran.', 'synonym' => 'dash'] + $sense);
         $generator->create_dictionary_sense(['word' => 'run', 'sample' => 'She ran.'] + $sense);
         $DB->set_field('vocab_definitions', 'status', dictionary::STATUS_APPROVED, []);
 
@@ -175,6 +175,7 @@ final class transfer_test extends \advanced_testcase {
             'glosses' => 1,
             'samples' => 2,
             'translations' => 1,
+            'related' => 1,
             'pronunciations' => 1,
             'audio' => 2,
         ], array_replace($result->counts, ['translations' => 1]));

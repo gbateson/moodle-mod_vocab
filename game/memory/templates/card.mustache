@@ -1,0 +1,51 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_memory/card
+
+    A card of the memory game. Its face is hidden until the student turns it over (see amd/src/memory.js).
+
+    Context variables required for this template:
+    * number - the card's place on the board
+    * wordinstanceid - the word to which the card belongs
+    * side - "word", or "match" for the card that goes with the word, and isword
+    * found - whether the student has found this pair already
+    * text, lang
+    * label - what is on the card, e.g. "Definition", or "" for a word
+    * isaudio, and audio - text, lang, url (as for mod_vocab/speak_button)
+
+    Example context (json):
+    {
+        "number": 3, "wordinstanceid": 5, "side": "match", "isword": false, "found": false,
+        "text": "A person who helps sick people get better.", "lang": "en", "label": "Definition",
+        "isaudio": false, "audio": null
+    }
+}}
+<button type="button" class="vocabgame-memory-card vocabgame-memory-{{side}}" data-action="turnover" data-number="{{number}}" data-wordinstanceid="{{wordinstanceid}}" data-side="{{side}}" data-label="{{label}}" data-text="{{text}}" data-lang="{{lang}}" data-found="{{#found}}1{{/found}}" data-audio="{{#isaudio}}1{{/isaudio}}" data-url="{{#audio}}{{url}}{{/audio}}">
+    <span class="vocabgame-memory-back" data-region="back">
+        <span aria-hidden="true">{{#isword}}Aa{{/isword}}{{^isword}}?{{/isword}}</span>
+        <span class="sr-only visually-hidden">{{#isword}}{{#str}} cardword, vocabgame_memory, {{number}} {{/str}}{{/isword}}{{^isword}}{{#str}} cardmatch, vocabgame_memory, {{number}} {{/str}}{{/isword}}</span>
+    </span>
+    <span class="vocabgame-memory-face" data-region="face" hidden>
+        {{#label}}<span class="vocabgame-memory-label">{{label}}</span>{{/label}}
+        {{#isaudio}}
+        <span class="vocabgame-memory-audio" data-region="speaker">{{#pix}} t/play, core, {{#str}} listen, mod_vocab {{/str}} {{/pix}}</span>
+        <span class="vocabgame-memory-text" data-region="spoken" lang="{{lang}}" hidden>{{text}}</span>
+        {{/isaudio}}
+        {{^isaudio}}<span class="vocabgame-memory-text" lang="{{lang}}">{{text}}</span>{{/isaudio}}
+    </span>
+</button>

@@ -16,72 +16,21 @@
 
 namespace vocabgame_flashcards\external;
 
-use core_external\external_api;
-use core_external\external_function_parameters;
-use core_external\external_multiple_structure;
-use core_external\external_single_structure;
-use core_external\external_value;
-use mod_vocab\progress;
-
 /**
- * Web service function vocabgame_flashcards_save_answers: a student says whether they knew the words
- * of some flashcards.
+ * Web service function vocabgame_flashcards_save_answers: a student says whether they knew the words of
+ * some flashcards.
  *
  * @package    vocabgame_flashcards
  * @copyright  2026 Gordon Bateson
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class save_answers extends external_api {
+class save_answers extends \mod_vocab\external\save_round_answers {
     /**
-     * Describe the parameters.
+     * Get the class of the game.
      *
-     * @return external_function_parameters
+     * @return string
      */
-    public static function execute_parameters(): external_function_parameters {
-        return new external_function_parameters([
-            'attemptid' => new external_value(PARAM_INT, 'The id of the round (a game attempt)'),
-            'answers' => new external_multiple_structure(new external_single_structure([
-                'wordinstanceid' => new external_value(PARAM_INT, 'The id of the word in the activity'),
-                'known' => new external_value(PARAM_BOOL, 'Whether the student knew the word'),
-            ])),
-        ]);
-    }
-
-    /**
-     * Save the answers of the current user.
-     *
-     * @param int $attemptid
-     * @param array $answers
-     * @return array
-     */
-    public static function execute(int $attemptid, array $answers): array {
-        global $DB, $USER;
-        $params = self::validate_parameters(self::execute_parameters(), ['attemptid' => $attemptid, 'answers' => $answers]);
-        $attempt = $DB->get_record('vocab_game_attempts', ['id' => $params['attemptid'], 'userid' => $USER->id], '*', MUST_EXIST);
-        $instance = $DB->get_record('vocab_game_instances', ['id' => $attempt->gameinstanceid], '*', MUST_EXIST);
-        $vocab = $DB->get_record('vocab', ['id' => $instance->vocabid], '*', MUST_EXIST);
-        $cm = get_coursemodule_from_instance('vocab', $vocab->id, $vocab->course, false, MUST_EXIST);
-        self::validate_context(\context_module::instance($cm->id));
-        $game = \mod_vocab\gamebase::create($vocab, $cm, $instance);
-        if (!$game instanceof \vocabgame_flashcards\game) {
-            throw new \invalid_parameter_exception('This game is not a set of flashcards');
-        }
-        $game->require_access();
-        if ($attempt->status != progress::ATTEMPT_INPROGRESS) {
-            // E.g. the round was finished in another window, or the reply to the last answer was lost.
-            return ['finished' => true];
-        }
-        return ['finished' => $game->save_answers($attempt, array_column($params['answers'], 'known', 'wordinstanceid'))];
-    }
-
-    /**
-     * Describe the result.
-     *
-     * @return external_single_structure
-     */
-    public static function execute_returns(): external_single_structure {
-        return new external_single_structure([
-            'finished' => new external_value(PARAM_BOOL, 'Whether all the cards have an answer, so the round has been scored'),
-        ]);
+    protected static function get_game_class(): string {
+        return \vocabgame_flashcards\game::class;
     }
 }

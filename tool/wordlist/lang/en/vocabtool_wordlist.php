@@ -44,6 +44,7 @@ $string['importglosses'] = 'Glosses: {$a}';
 $string['importnoitems'] = 'There was nothing new to add to the dictionary.';
 $string['importnotallowed'] = 'Nothing was added to the dictionary, because you do not have permission to add items to it.';
 $string['importpronunciations'] = 'Pronunciations: {$a}';
+$string['importrelated'] = 'Related words: {$a}';
 $string['importresult'] = 'Items that were already in the dictionary were not changed. The results of the import are: {$a}';
 $string['importsamples'] = 'Sample sentences: {$a}';
 $string['importsenses'] = 'Senses: {$a}';

@@ -1,0 +1,105 @@
+.vocabgame-memory {
+    max-width: 800px;
+}
+/* Elements with display styles must still be hidden by the "hidden" attribute. */
+.vocabgame-memory [hidden] {
+    display: none !important; /* stylelint-disable-line declaration-no-important */
+}
+/* The board does not move when the first message is shown. */
+.vocabgame-memory-status {
+    min-height: 1.5em;
+}
+.vocabgame-memory-board {
+    display: grid;
+    /* The number of columns is set in amd/src/memory.js. All the tiles are the same size. */
+    grid-template-columns: repeat(var(--vocabgame-memory-columns, 4), minmax(0, 1fr));
+    grid-auto-rows: minmax(110px, 1fr);
+    gap: 10px;
+    max-width: calc(var(--vocabgame-memory-columns, 4) * 200px);
+}
+.vocabgame-memory-narrow {
+    gap: 6px;
+}
+/* The face and the back are in the same place, so the board does not move when a card is turned over. */
+.vocabgame-memory-card {
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    padding: 8px;
+    color: #1d2125;
+    text-align: center;
+    background-color: #fff;
+    border: 3px solid #14f;
+    border-radius: 12px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.vocabgame-memory-match {
+    border-color: #ffcb2e;
+}
+/* Blank tiles fill the last row. */
+.vocabgame-memory-blank {
+    background-color: #f1f3f5;
+    border: 3px dashed #ced4da;
+    box-shadow: none;
+}
+/* The backs of the cards: blue for words, and yellow for what goes with them. */
+.vocabgame-memory-word:not(.vocabgame-memory-faceup) {
+    color: #fff;
+    background-color: #14f;
+}
+.vocabgame-memory-match:not(.vocabgame-memory-faceup) {
+    background-color: #ffcb2e;
+}
+.vocabgame-memory-card:focus-visible {
+    outline: 3px solid #1d2125;
+    outline-offset: 2px;
+}
+.vocabgame-memory-found {
+    background-color: #e6f5dc;
+    border-color: #3a9a00;
+    box-shadow: none;
+}
+.vocabgame-memory-back {
+    grid-area: 1 / 1;
+    font-size: 2rem;
+    font-weight: 600;
+}
+.vocabgame-memory-face {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+/* The side that is not shown keeps its space. */
+.vocabgame-memory .vocabgame-memory-back[hidden] {
+    display: block !important; /* stylelint-disable-line declaration-no-important */
+    visibility: hidden;
+}
+.vocabgame-memory .vocabgame-memory-face[hidden] {
+    display: flex !important; /* stylelint-disable-line declaration-no-important */
+    visibility: hidden;
+}
+.vocabgame-memory-narrow .vocabgame-memory-card {
+    padding: 4px;
+}
+.vocabgame-memory-narrow .vocabgame-memory-text {
+    font-size: 0.8rem;
+}
+.vocabgame-memory-label {
+    font-size: 0.75rem;
+    color: #4a5259;
+}
+.vocabgame-memory-word .vocabgame-memory-text {
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+.vocabgame-memory-narrow .vocabgame-memory-word .vocabgame-memory-text {
+    font-size: 1rem;
+}
+.vocabgame-memory-audio .icon {
+    width: auto;
+    height: auto;
+    margin: 0;
+    font-size: 2rem;
+}

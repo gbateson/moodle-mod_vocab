@@ -130,6 +130,51 @@ final class fill_test extends \advanced_testcase {
     }
 
     /**
+     * The prompt for related words adds them to the main sense of the word. If it has no sense yet, the
+     * task waits for one.
+     */
+    public function test_execute_related(): void {
+        global $DB;
+        $promptid = \tool_aibridge\library\template::find(dictionary_ai::PROMPT_RELATED)->get_id();
+        [$logid, $wordid] = $this->setup_task(['promptid' => $promptid, 'maxtries' => 3]);
+        try {
+            $this->run_task($logid);
+            $this->fail('The task should ask to be run again.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error_tryagain', $e->errorcode);
+        }
+        $this->assertEquals(tool::TASKSTATUS_DELAYED, tool::get_log($logid)->status);
+
+        $this->getDataGenerator()->get_plugin_generator('mod_vocab')->create_dictionary_sense([
+            'word' => 'すみません', 'pos' => 'INTJ', 'meaning' => '人をよぶとき', 'wordlang' => 'ja', 'glosslang' => 'en',
+        ]);
+        $reply = json_encode([
+            ['relation' => 'synonym', 'item' => 'ごめんなさい', 'pos' => 'INTJ', 'meaning' => 'あやまるとき'],
+            ['relation' => 'Synonym', 'item' => 'ごめんなさい', 'pos' => 'INTJ', 'meaning' => ''],
+            ['relation' => 'antonym', 'item' => 'ありがとう', 'pos' => 'INTJ', 'meaning' => ''],
+        ], JSON_UNESCAPED_UNICODE);
+        \curl::mock_response(json_encode(['choices' => [['message' => ['content' => $reply]]]]));
+        $output = $this->run_task($logid);
+        $log = tool::get_log($logid);
+        $this->assertEquals(tool::TASKSTATUS_COMPLETED, $log->status, $output . $log->error);
+        $this->assertStringContainsString('Japanese interjection "すみません" in the sense of "人をよぶとき"', $log->prompt);
+        $this->assertSame(['related' => 2], json_decode($log->counts, true));
+        $related = dictionary::get_entries([$wordid])[$wordid]['senses'][0]['related'];
+        $this->assertSame(['ごめんなさい', 'ありがとう'], array_column($related, 'text'));
+        $this->assertSame([dictionary::STATUS_DRAFT], array_unique(array_column($related, 'status')));
+
+        // The related words are in the dictionary, but have no entries of their own.
+        $this->assertSame(1, $DB->count_records('vocab_senses'));
+
+        // The word is not sent again, even if its related words were rejected.
+        $DB->set_field('vocab_relationships', 'status', dictionary::STATUS_REJECTED);
+        $params = array_diff_key((array) $log, array_flip(['id', 'tries', 'prompt', 'results', 'counts', 'error', 'taskid']));
+        $logid = tool::queue_task($params);
+        $this->run_task($logid);
+        $this->assertEquals(tool::TASKSTATUS_SKIPPED, tool::get_log($logid)->status);
+    }
+
+    /**
      * A reply that cannot be used fails the task, with the reason, and nothing is saved.
      */
     public function test_execute_bad_reply(): void {

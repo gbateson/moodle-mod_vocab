@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
+    <!-- Tile of the memory game (vocabgame_memory): cards face down, and a pair that has been found. See docs/games.md. -->
+    <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#eaf4ff"/>
+            <stop offset="1" stop-color="#bbddff"/>
+        </linearGradient>
+    </defs>
+    <rect width="300" height="180" fill="url(#sky)"/>
+    <g stroke="#ffffff" stroke-width="3">
+        <rect x="52" y="42" width="44" height="56" rx="7" fill="#1144ff"/>
+        <rect x="104" y="42" width="44" height="56" rx="7" fill="#ffcb2e"/>
+        <rect x="208" y="42" width="44" height="56" rx="7" fill="#1144ff"/>
+        <rect x="52" y="106" width="44" height="56" rx="7" fill="#ffcb2e"/>
+        <rect x="156" y="106" width="44" height="56" rx="7" fill="#1144ff"/>
+        <rect x="208" y="106" width="44" height="56" rx="7" fill="#ffcb2e"/>
+    </g>
+    <g fill="#ffffff" stroke="#3a9a00" stroke-width="4">
+        <rect x="156" y="42" width="44" height="56" rx="7"/>
+        <rect x="104" y="106" width="44" height="56" rx="7"/>
+    </g>
+    <g fill="#3a9a00">
+        <circle cx="178" cy="70" r="11"/>
+        <circle cx="126" cy="134" r="11"/>
+    </g>
+</svg>

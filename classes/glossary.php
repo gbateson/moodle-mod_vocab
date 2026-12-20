@@ -117,7 +117,8 @@ class glossary {
      * @param int[] $wordids
      * @param bool $approvedonly false to include drafts too. Rejected items are never included.
      * @return array word id => senses, for the words that have any. Each sense has id, pos, meaning, level,
-     *      definition, definitiontranslation, gloss and samples: level => [id, text, translation][].
+     *      definition, definitiontranslation, gloss, samples: level => [id, text, translation][], and
+     *      synonyms and antonyms (string[]).
      */
     public function get_entries(array $wordids, bool $approvedonly = true): array {
         $usable = function (array $item) use ($approvedonly): bool {
@@ -154,7 +155,14 @@ class glossary {
                     'definitiontranslation' => $translated ? self::get_text($definitions, $this->glosslang) : '',
                     'gloss' => $translated ? self::get_text(array_filter($sense['glosses'], $usable), $this->glosslang) : '',
                     'samples' => array_filter($samples),
+                    'synonyms' => [],
+                    'antonyms' => [],
                 ];
+                foreach (array_filter($sense['related'], $usable) as $related) {
+                    if (isset($item[$related['relation'] . 's'])) {
+                        $item[$related['relation'] . 's'][] = $related['text'];
+                    }
+                }
                 if ($approvedonly && $item['definition'] === '' && $item['gloss'] === '') {
                     continue; // There is nothing yet to say what it means.
                 }
@@ -165,6 +173,32 @@ class glossary {
             }
         }
         return $result;
+    }
+
+    /**
+     * Get the main sense of each word: its oldest sense, leaving out rejected ones.
+     *
+     * @param int[] $wordids
+     * @return array word id => sense (see dictionary::get_entries()), or null if it has none yet.
+     */
+    public static function get_main_senses(array $wordids): array {
+        $result = [];
+        foreach (dictionary::get_entries($wordids) as $wordid => $entry) {
+            $senses = array_filter($entry['senses'], fn($sense) => $sense['status'] !== dictionary::STATUS_REJECTED);
+            $result[$wordid] = self::sort_senses($senses)[0] ?? null;
+        }
+        return $result;
+    }
+
+    /**
+     * Find the words whose main sense has no related words. Rejected ones count as being there,
+     * because the AI would only suggest them again.
+     *
+     * @param int[] $wordids
+     * @return int[] word ids.
+     */
+    public static function get_words_without_related(array $wordids): array {
+        return array_keys(array_filter(self::get_main_senses($wordids), fn($sense) => empty($sense['related'])));
     }
 
     /**

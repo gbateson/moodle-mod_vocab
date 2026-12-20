@@ -25,6 +25,7 @@ use vocabtool_dictionary\tool;
  * A background task that fills in the dictionary for one word: it sends the dictionary's
  * entry prompt to the AI, as the teacher who asked for it, checks the reply, and saves the
  * senses, definitions, glosses and samples as drafts (see docs/plan-dictionary.md, step 3).
+ * With the prompt for related words, it adds synonyms, antonyms etc. to the word's main sense.
  *
  * If the AI bridge says that an error may not happen later, e.g. after a rate limit, the task
  * fails, so that Moodle runs it again later, until the allowed number of tries have been made.
@@ -65,14 +66,24 @@ class fill extends \core\task\adhoc_task {
         $prompt = \mod_vocab\aibridge::get_template((int) $log->promptid);
         $kind = ($prompt ? \mod_vocab\aibridge::get_dictionary_prompt_kind($prompt) : '');
 
-        // A glossary entry only fills the gaps in the word's main sense.
+        // A glossary entry only fills the gaps in the word's main sense, and related words are added to it.
         $glossary = null;
         $missing = [];
+        $mainsense = null;
         if ($kind === 'glossary') {
             $levels = array_filter(explode(',', $log->samplelevels)) ?: glossary::DEFAULT_LEVELS;
             $glossary = new glossary($log->wordlang, $log->glosslang, $levels);
             $missing = $glossary->get_missing($wordid);
             if (!glossary::is_incomplete($missing)) {
+                tool::update_log($logid, ['status' => tool::TASKSTATUS_SKIPPED]);
+                mtrace('[' . get_string('statusskipped', 'vocabtool_dictionary') . ']');
+                return;
+            }
+        } else if ($kind === 'related') {
+            if (!$mainsense = glossary::get_main_senses([$wordid])[$wordid]) {
+                return $this->wait_for_sense($log);
+            }
+            if ($log->skipexisting && $mainsense['related']) {
                 tool::update_log($logid, ['status' => tool::TASKSTATUS_SKIPPED]);
                 mtrace('[' . get_string('statusskipped', 'vocabtool_dictionary') . ']');
                 return;
@@ -96,7 +107,7 @@ class fill extends \core\task\adhoc_task {
         $context = \context_module::instance($cm->id);
         $userid = (int) $log->userid;
 
-        if (!in_array($kind, ['entry', 'glossary'])) {
+        if (!in_array($kind, ['entry', 'glossary', 'related'])) {
             return $this->fail($logid, get_string('error_promptnotfound', 'vocabtool_dictionary', $log->promptid));
         }
 
@@ -116,6 +127,14 @@ class fill extends \core\task\adhoc_task {
                 $values['which-sense'] = 'the sense "' . ($sense['meaning'] ?: $sense['definition']) . '"'
                     . ($sense['pos'] ? ' (' . $sense['pos'] . ')' : '');
             }
+        }
+        if ($mainsense) {
+            $definition = reset($mainsense['definitions']);
+            $values['sense-meaning'] = $mainsense['text'] ?: ($definition['text'] ?? $word->word);
+            $pos = 'pos_' . strtolower($mainsense['pos']);
+            $strman = get_string_manager();
+            $values['part-of-speech'] = $strman->string_exists($pos, 'mod_vocab')
+                ? $strman->get_string($pos, 'mod_vocab', null, 'en') : 'word';
         }
         try {
             $rendering = \tool_aibridge\library::render($prompt, $context, $userid, $values);
@@ -148,7 +167,7 @@ class fill extends \core\task\adhoc_task {
         $reply = $response->get_content();
         tool::update_log($logid, ['status' => tool::TASKSTATUS_SAVING_RESULTS, 'results' => $reply]);
 
-        $result = dictionary_ai::parse_entry($reply);
+        $result = ($mainsense ? dictionary_ai::parse_related($reply) : dictionary_ai::parse_entry($reply));
         if ($result['errors']) {
             return $this->fail($logid, implode(' ', $result['errors']));
         }
@@ -159,12 +178,16 @@ class fill extends \core\task\adhoc_task {
 
         $name = $response->get_providername() . ': ' . format_string($prompt->get_name());
         $sourceid = dictionary::get_ai_source_id($response->get_providerid(), $prompt->get_id(), $name);
-        $counts = dictionary::save_entry($wordid, $result['data'], [
-            'wordlang' => $log->wordlang,
-            'glosslang' => $log->glosslang,
-            'level' => $log->level,
-            'sourceid' => $sourceid,
-        ]);
+        if ($mainsense) {
+            $counts = ['related' => dictionary::save_related($mainsense['id'], $result['data'], $sourceid)];
+        } else {
+            $counts = dictionary::save_entry($wordid, $result['data'], [
+                'wordlang' => $log->wordlang,
+                'glosslang' => $log->glosslang,
+                'level' => $log->level,
+                'sourceid' => $sourceid,
+            ]);
+        }
 
         tool::update_log($logid, [
             'status' => tool::TASKSTATUS_COMPLETED,
@@ -172,6 +195,22 @@ class fill extends \core\task\adhoc_task {
             'error' => shorten_text(implode(' ', $result['warnings']), 255),
         ]);
         mtrace('[' . get_string('ok') . ']');
+    }
+
+    /**
+     * Related words belong to a sense, which another task may be making now, so try again later.
+     *
+     * @param \stdClass $log
+     */
+    protected function wait_for_sense(\stdClass $log): void {
+        $error = get_string('error_nosense', 'vocabtool_dictionary');
+        $tries = (int) $log->tries + 1;
+        if ($tries >= max(1, min(10, (int) $log->maxtries))) {
+            $this->fail((int) $log->id, $error);
+            return;
+        }
+        tool::update_log((int) $log->id, ['status' => tool::TASKSTATUS_DELAYED, 'tries' => $tries, 'error' => $error]);
+        throw new \moodle_exception('error_tryagain', 'vocabtool_dictionary', '', $error);
     }
 
     /**

@@ -38,7 +38,7 @@ class set_status extends entry_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'vocabid' => new external_value(PARAM_INT, 'The id of the Vocabulary activity'),
-            'itemtype' => new external_value(PARAM_ALPHA, 'The kind of item: sense, definition or sample'),
+            'itemtype' => new external_value(PARAM_ALPHA, 'The kind of item: sense, definition, sample or related'),
             'itemid' => new external_value(PARAM_INT, 'The id of the item'),
             'status' => new external_value(PARAM_INT, 'The new status: 0 draft, 1 approved, 2 rejected'),
         ]);

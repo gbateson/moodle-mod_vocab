@@ -84,6 +84,7 @@ class form extends \mod_vocab\toolform {
             return;
         }
         $prompts = \mod_vocab\aibridge::get_dictionary_prompt_menu($context, $userid, 'entry');
+        $related = \mod_vocab\aibridge::get_dictionary_prompt_menu($context, $userid, 'related');
         if (empty($prompts)) {
             $url = \mod_vocab\aibridge::get_url('library', $context);
             $this->add_message($mform, get_string('nopromptsfound', $plugin, $url->out()));
@@ -119,7 +120,8 @@ class form extends \mod_vocab\toolform {
         $mform->setType('providerid', PARAM_INT);
         $mform->setDefault('providerid', \mod_vocab\aibridge::AUTOMATIC);
 
-        $mform->addElement('select', 'promptid', get_string('prompt', $plugin), $prompts);
+        $mform->addElement('select', 'promptid', get_string('prompt', $plugin), $prompts + $related);
+        $mform->addHelpButton('promptid', 'prompt', $plugin);
         $mform->setType('promptid', PARAM_INT);
         $entry = \tool_aibridge\library\template::find(\mod_vocab\dictionary_ai::PROMPT_ENTRY);
         if ($entry && isset($prompts[$entry->get_id()])) {
@@ -161,6 +163,11 @@ class form extends \mod_vocab\toolform {
         $mform->addHelpButton('skipexisting', 'skipexisting', $plugin);
         $mform->setDefault('skipexisting', 1);
 
+        // Related words have no glosses or samples, and are only for the main sense.
+        foreach (['glosslang', 'sensecount', 'samplecount'] as $name) {
+            $mform->hideIf($name, 'promptid', 'in', array_keys($related));
+        }
+
         $this->add_action_buttons(true, get_string('fillin', $plugin));
     }
 
@@ -201,10 +208,10 @@ class form extends \mod_vocab\toolform {
                 'providerid' => (int) $data->providerid,
                 'promptid' => (int) $data->promptid,
                 'wordlang' => ($vocab->wordlang ?: 'en'),
-                'glosslang' => $data->glosslang,
+                'glosslang' => $data->glosslang ?? self::get_glosslang($vocab), // Hidden fields are not sent.
                 'level' => $data->level,
-                'sensecount' => max(1, min(self::MAX_COUNT, (int) $data->sensecount)),
-                'samplecount' => max(1, min(self::MAX_COUNT, (int) $data->samplecount)),
+                'sensecount' => max(1, min(self::MAX_COUNT, (int) ($data->sensecount ?? 1))),
+                'samplecount' => max(1, min(self::MAX_COUNT, (int) ($data->samplecount ?? 1))),
                 'skipexisting' => empty($data->skipexisting) ? 0 : 1,
             ]);
             $count++;
@@ -257,7 +264,9 @@ class form extends \mod_vocab\toolform {
         foreach ($logs as $log) {
             $added = '';
             if ($counts = json_decode((string) $log->counts, true)) {
-                $added = get_string('addedcounts', $plugin, (object) $counts);
+                $added = isset($counts['related'])
+                    ? get_string('addedrelated', $plugin, $counts['related'])
+                    : get_string('addedcounts', $plugin, (object) $counts);
             }
             $status = tool::TASKSTATUS_NAMES[(int) $log->status] ?? 'statusnotset';
             $table->data[] = [

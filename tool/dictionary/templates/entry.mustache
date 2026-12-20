@@ -18,8 +18,8 @@
     @template vocabtool_dictionary/entry
 
     The dictionary entry of a word: its lemma, if that is another word, and the lemma's senses,
-    each with its definitions, glosses and sample sentences, and each sample with its
-    translations. Each item shows its status and source, and the buttons that the user may use
+    each with its definitions, glosses, sample sentences and related words, and each sample with
+    its translations. Each item shows its status and source, and the buttons that the user may use
     to approve, reject or restore it (see vocabtool_dictionary/item_status).
 
     Context variables required for this template:
@@ -47,7 +47,10 @@
                 "hastranslations": true,
                 "translations": [{"id": 11, "itemtype": "sample", "text": "私は毎日りんごを食べます。",
                     "langname": "Japanese", "statusname": "Draft", "isdraft": true, "hasactions": false, "actions": []}]
-            }]
+            }],
+            "hasrelated": true,
+            "related": [{"id": 12, "itemtype": "related", "text": "pear", "relation": "family", "relationname": "Word family",
+                "statusname": "Draft", "isdraft": true, "hasactions": false, "actions": []}]
         }]
     }
 }}
@@ -129,6 +132,19 @@
             </ul>
             {{/hassamples}}
 
+            {{#hasrelated}}
+            <h6 class="mt-2 mb-1">{{#str}} relatedwords, vocabtool_dictionary {{/str}}</h6>
+            <ul class="list-unstyled ml-3 ms-3 mb-1">
+                {{#related}}
+                <li class="vocabtool_dictionary_item d-flex flex-wrap align-items-center{{#isrejected}} vocabtool_dictionary_rejected{{/isrejected}}">
+                    <span class="mr-2 me-2"><span class="text-muted">{{relationname}}:</span>
+                        <span class="vocabtool_dictionary_text">{{text}}</span></span>
+                    {{> vocabtool_dictionary/item_status }}
+                </li>
+                {{/related}}
+            </ul>
+            {{/hasrelated}}
+
             {{#canadd}}
             <div class="vocabtool_dictionary_add mt-1">
                 <a href="edit.php?id={{cmid}}&amp;kind=definition&amp;parentid={{id}}&amp;wordid={{wordid}}" class="btn btn-sm py-0 btn-link"
@@ -137,6 +153,8 @@
                    data-action="additem" data-kind="gloss" data-parentid="{{id}}">{{#str}} addgloss, vocabtool_dictionary {{/str}}</a>
                 <a href="edit.php?id={{cmid}}&amp;kind=sample&amp;parentid={{id}}&amp;wordid={{wordid}}" class="btn btn-sm py-0 btn-link"
                    data-action="additem" data-kind="sample" data-parentid="{{id}}">{{#str}} addsample, vocabtool_dictionary {{/str}}</a>
+                <a href="edit.php?id={{cmid}}&amp;kind=related&amp;parentid={{id}}&amp;wordid={{wordid}}" class="btn btn-sm py-0 btn-link"
+                   data-action="additem" data-kind="related" data-parentid="{{id}}">{{#str}} addrelated, vocabtool_dictionary {{/str}}</a>
             </div>
             {{/canadd}}
         </div>

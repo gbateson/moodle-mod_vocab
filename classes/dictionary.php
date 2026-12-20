@@ -80,6 +80,7 @@ class dictionary {
         'gloss' => 'vocab_definitions',
         'sample' => 'vocab_samples',
         'translation' => 'vocab_samples',
+        'related' => 'vocab_relationships',
     ];
 
     /** The fields of each kind of item that can be edited, besides its status. */
@@ -89,7 +90,11 @@ class dictionary {
         'gloss' => ['lang', 'text'],
         'sample' => ['text', 'form', 'level'],
         'translation' => ['lang', 'text'],
+        'related' => ['relation', 'text'],
     ];
+
+    /** How a related word is related to a sense. The names are in vocab_relationship_names. */
+    const RELATIONS = dictionary_ai::RELATIONS;
 
     /**
      * The tables whose items have a source and a review status.
@@ -369,8 +374,8 @@ class dictionary {
     }
 
     /**
-     * Count the draft items of the lemmas of some words: senses, definitions, glosses and
-     * samples (including translations) that nobody has approved or rejected yet.
+     * Count the draft items of the lemmas of some words: senses, definitions, glosses,
+     * samples (including translations) and related words that nobody has approved or rejected yet.
      *
      * @param int[] $wordids
      * @return int[] word id => number of draft items.
@@ -389,6 +394,8 @@ class dictionary {
                                     JOIN {vocab_words} w ON w.lemmaid = s.lemmaid',
             'vocab_samples' => 'FROM {vocab_samples} i JOIN {vocab_senses} s ON s.id = i.senseid
                                 JOIN {vocab_words} w ON w.lemmaid = s.lemmaid',
+            'vocab_relationships' => 'FROM {vocab_relationships} i JOIN {vocab_senses} s ON s.id = i.senseid
+                                      JOIN {vocab_words} w ON w.lemmaid = s.lemmaid',
         ];
         foreach ($items as $from) {
             $sql = "SELECT w.id, COUNT(i.id) $from
@@ -403,8 +410,8 @@ class dictionary {
 
     /**
      * Get the dictionary entries of some words: for each word, its lemma and the lemma's senses,
-     * each with its definitions, glosses and samples, and each sample with its translations and
-     * the form of the word that it uses. Every item is included, whatever its status, with
+     * each with its definitions, glosses, samples and related words, and each sample with its
+     * translations and the form of the word that it uses. Every item is included, whatever its status, with
      * its language code, level code, status and source id.
      *
      * Senses are in order of part of speech and sense number. Other items are in the order
@@ -451,6 +458,7 @@ class dictionary {
                     'definitions' => [],
                     'glosses' => [],
                     'samples' => [],
+                    'related' => [],
                 ];
             }
         }
@@ -494,6 +502,12 @@ class dictionary {
                     ];
                 }
             }
+
+            foreach (self::get_related_records("r.senseid $where", $params) as $related) {
+                $senses[$lemmaofsense[$related->senseid]][$related->senseid]['related'][] = $item($related, $related->word) + [
+                    'relation' => $related->relation,
+                ];
+            }
         }
 
         $entries = [];
@@ -510,6 +524,29 @@ class dictionary {
             }
         }
         return $entries;
+    }
+
+    /**
+     * Get related words, in order of relation, and then in the order they were added.
+     *
+     * @param string $where an SQL condition on the relationship, "r".
+     * @param array $params
+     * @return \stdClass[] records of vocab_relationships, with "relation", "word" (the related word),
+     *     "langid" (its language), and "levelid" (0, as related words have no level).
+     */
+    protected static function get_related_records(string $where, array $params): array {
+        global $DB;
+        $sql = "SELECT r.*, n.relname AS relation, w.word, COALESCE(l.langid, 0) AS langid, 0 AS levelid
+                  FROM {vocab_relationships} r
+                  JOIN {vocab_relationship_names} n ON n.id = r.relnameid
+                  JOIN {vocab_words} w ON w.id = r.relwordid
+             LEFT JOIN {vocab_lemmas} l ON l.id = w.lemmaid
+                 WHERE $where
+              ORDER BY r.id";
+        $records = $DB->get_records_sql($sql, $params);
+        $order = array_flip(self::RELATIONS);
+        uasort($records, fn($a, $b) => [$order[$a->relation] ?? 99, $a->id] <=> [$order[$b->relation] ?? 99, $b->id]);
+        return $records;
     }
 
     /**
@@ -563,16 +600,37 @@ class dictionary {
     /**
      * Get one dictionary item, with the fields that can be edited.
      *
-     * @param string $kind sense, definition, gloss, sample or translation (see ITEM_KINDS).
+     * @param string $kind sense, definition, gloss, sample, translation or related (see ITEM_KINDS).
      * @param int $id
-     * @return \stdClass|null id, kind, text, pos, level, lang, form, status, sourceid, senseid, lemmaid
-     *     and originalid, or null if there is no such item of that kind.
+     * @return \stdClass|null id, kind, text, pos, level, lang, form, status, sourceid, senseid, lemmaid and
+     *     originalid, and relation for a related word, or null if there is no such item of that kind.
      */
     public static function get_item(string $kind, int $id): ?\stdClass {
         global $DB;
         $table = self::ITEM_KINDS[$kind] ?? '';
         if ($table === '') {
             return null;
+        }
+        if ($kind === 'related') {
+            $records = self::get_related_records('r.id = ?', [$id]);
+            if (!$record = reset($records)) {
+                return null;
+            }
+            return (object) [
+                'id' => (int) $record->id,
+                'kind' => $kind,
+                'text' => $record->word,
+                'relation' => $record->relation,
+                'pos' => '',
+                'level' => '',
+                'lang' => (string) $DB->get_field('vocab_langs', 'langcode', ['id' => (int) $record->langid]),
+                'form' => '',
+                'status' => (int) $record->status,
+                'sourceid' => (int) $record->sourceid,
+                'senseid' => (int) $record->senseid,
+                'lemmaid' => (int) $DB->get_field('vocab_senses', 'lemmaid', ['id' => $record->senseid]),
+                'originalid' => 0,
+            ];
         }
         if ($table === 'vocab_senses') {
             $sql = 'SELECT i.*, i.id AS senseid, i.meaning AS text FROM {vocab_senses} i WHERE i.id = ?';
@@ -638,9 +696,89 @@ class dictionary {
     }
 
     /**
+     * Does a sense have a related word already (ignoring case), whatever its status?
+     *
+     * @param int $senseid
+     * @param string $relation one of RELATIONS.
+     * @param string $text the related word.
+     * @param int $exceptid a related word to leave out, i.e. the one that is being edited, or 0.
+     * @return bool
+     */
+    public static function related_exists(int $senseid, string $relation, string $text, int $exceptid = 0): bool {
+        $text = \core_text::strtolower(trim($text));
+        foreach (self::get_related_records('r.senseid = ?', [$senseid]) as $record) {
+            $same = ($record->relation === $relation && \core_text::strtolower($record->word) === $text);
+            if ($same && (int) $record->id !== $exceptid) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Get the fields of vocab_relationships that say which words are related, and how. The related
+     * word is added to the dictionary, if it is not there yet, but it gets no senses.
+     *
+     * @param int $senseid
+     * @param string $relation one of RELATIONS.
+     * @param string $text the related word, in the language of the sense's lemma.
+     * @return int[]
+     */
+    protected static function get_related_fields(int $senseid, string $relation, string $text): array {
+        global $DB;
+        if (!in_array($relation, self::RELATIONS, true)) {
+            throw new \coding_exception("Unknown relation: $relation");
+        }
+        $lemmaid = (int) $DB->get_field('vocab_senses', 'lemmaid', ['id' => $senseid], MUST_EXIST);
+        $langid = (int) $DB->get_field('vocab_lemmas', 'langid', ['id' => $lemmaid]);
+        $relatedlemmaid = self::get_or_create_id('vocab_lemmas', ['langid' => $langid, 'lemma' => $text]);
+        return [
+            'wordid' => (int) $DB->get_field('vocab_words', 'MIN(id)', ['lemmaid' => $lemmaid]),
+            'senseid' => $senseid,
+            'relnameid' => self::get_or_create_id('vocab_relationship_names', ['relname' => $relation]),
+            'relwordid' => self::get_or_create_id('vocab_words', ['lemmaid' => $relatedlemmaid, 'word' => $text]),
+        ];
+    }
+
+    /**
+     * Add related words to a sense, leaving out any that it has already, whatever their status.
+     *
+     * @param int $senseid
+     * @param array $related each with relation and item (see dictionary_ai::parse_related()).
+     * @param int $sourceid
+     * @param int $status
+     * @return int how many were added.
+     */
+    public static function save_related(int $senseid, array $related, int $sourceid, int $status = self::STATUS_DRAFT): int {
+        global $DB;
+        $count = 0;
+        $time = time();
+        $transaction = $DB->start_delegated_transaction();
+        foreach ($related as $item) {
+            if (self::related_exists($senseid, $item['relation'], $item['item'])) {
+                continue;
+            }
+            $DB->insert_record('vocab_relationships', (object) (self::get_related_fields(
+                $senseid,
+                $item['relation'],
+                $item['item']
+            ) + [
+                'sourceid' => $sourceid,
+                'status' => $status,
+                'timecreated' => $time,
+                'timemodified' => $time,
+            ]));
+            $count++;
+        }
+        $transaction->allow_commit();
+        return $count;
+    }
+
+    /**
      * Add one item to the dictionary, or change one.
      *
-     * - A sense is added to a lemma, a definition, gloss or sample to a sense, and a translation to a sample.
+     * - A sense is added to a lemma, a definition, gloss, sample or related word to a sense, and a
+     *   translation to a sample.
      * - Senses, definitions and samples are in the lemma's language; glosses and translations are in the
      *   given language, and have no level.
      * - A sense whose part of speech is changed gets the next number for its new part of speech, and the
@@ -649,7 +787,7 @@ class dictionary {
      * - The source of an item is changed only when the item is new or its text or other fields change,
      *   not when only its status changes.
      *
-     * @param string $kind sense, definition, gloss, sample or translation (see ITEM_KINDS).
+     * @param string $kind sense, definition, gloss, sample, translation or related (see ITEM_KINDS).
      * @param int $id the item to change, or 0 to add one.
      * @param int $parentid for a new item, its lemma (for a sense), its sample (for a translation), or its sense.
      * @param array $data status, and the fields of the kind of item (see ITEM_FIELDS).
@@ -662,7 +800,7 @@ class dictionary {
             throw new \coding_exception("Unknown kind of dictionary item: $kind");
         }
         $data = array_map(fn($value) => is_string($value) ? trim($value) : $value, $data);
-        $data += ['text' => '', 'pos' => '', 'level' => '', 'lang' => '', 'form' => ''];
+        $data += ['text' => '', 'pos' => '', 'level' => '', 'lang' => '', 'form' => '', 'relation' => ''];
         $transaction = $DB->start_delegated_transaction();
 
         if ($id) {
@@ -702,7 +840,10 @@ class dictionary {
         if ($changed) {
             $record['sourceid'] = $sourceid;
         }
-        if ($kind === 'sense') {
+        if ($kind === 'related') {
+            unset($record['langid'], $record['levelid']);
+            $record += self::get_related_fields($senseid, $data['relation'], $data['text']);
+        } else if ($kind === 'sense') {
             $record += ['meaning' => $data['text'], 'pos' => $data['pos']];
             if (!$old || $old->pos !== $data['pos']) {
                 $params = ['lemmaid' => $lemmaid, 'pos' => $data['pos']];

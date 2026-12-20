@@ -150,12 +150,13 @@ class exporter {
     }
 
     /**
-     * Write the senses of a word's lemma, with their definitions, glosses and samples.
+     * Write the senses of a word's lemma, with their definitions, glosses, samples and related words.
      *
      * @param \stdClass $word with wordid, word and lemmaid.
      */
     protected function write_senses(\stdClass $word): void {
         global $DB;
+        $entry = array_column(dictionary::get_entries([(int) $word->wordid])[$word->wordid]['senses'], null, 'id');
         foreach ($this->get_items('vocab_senses', ['lemmaid' => $word->lemmaid], 'pos, sensenum') as $sense) {
             $this->start_item('sense', $sense, ['pos' => $sense->pos]);
             $this->element('meaning', $sense->meaning);
@@ -189,6 +190,18 @@ class exporter {
                         $this->xml->endElement();
                     }
                 }
+                $this->xml->endElement();
+            }
+            foreach ($entry[$sense->id]['related'] as $related) {
+                if ($related['status'] === dictionary::STATUS_REJECTED) {
+                    continue;
+                }
+                $this->xml->startElement('related');
+                $this->attributes([
+                    'relation' => $related['relation'],
+                    'status' => ($related['status'] === dictionary::STATUS_APPROVED ? 'approved' : 'draft'),
+                ]);
+                $this->element('text', $related['text']);
                 $this->xml->endElement();
             }
             $this->xml->endElement();

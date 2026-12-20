@@ -108,11 +108,11 @@ class mod_vocab_generator extends testing_module_generator {
 
     /**
      * Add a sense to the dictionary entry of a word, as a draft, with a definition, a gloss, and a sample
-     * with its translation, as dictionary::save_entry() saves an AI's reply.
+     * with its translation, as dictionary::save_entry() saves an AI's reply. It can have related words too.
      *
      * @param array|stdClass $record with word and meaning, and optionally lemma, pos (default NOUN),
      *     level (default A1), definition, gloss, sample, form, translation, wordlang (default en),
-     *     glosslang (default ja) and ai (default 1: the items come from an AI source).
+     *     glosslang (default ja), synonym, antonym and ai (default 1: the items come from an AI source).
      * @return array the numbers of items that were added.
      */
     public function create_dictionary_sense($record): array {
@@ -139,7 +139,7 @@ class mod_vocab_generator extends testing_module_generator {
         if (!isset($record['ai']) || $record['ai']) {
             $sourceid = \mod_vocab\dictionary::get_ai_source_id(0, 0, 'AI: Dictionary entry');
         }
-        return \mod_vocab\dictionary::save_entry((int) $wordid, [
+        $counts = \mod_vocab\dictionary::save_entry((int) $wordid, [
             'lemma' => $record['lemma'] ?? '',
             'senses' => [$sense],
         ], [
@@ -148,6 +148,19 @@ class mod_vocab_generator extends testing_module_generator {
             'level' => $record['level'] ?? 'A1',
             'sourceid' => $sourceid,
         ]);
+        $related = [];
+        foreach (['synonym', 'antonym'] as $relation) {
+            if (($record[$relation] ?? '') !== '') {
+                $related[] = ['relation' => $relation, 'item' => $record[$relation]];
+            }
+        }
+        if ($related) {
+            $params = [$wordid, $sense['pos'], $sense['meaning']];
+            $sql = 'SELECT MIN(s.id) FROM {vocab_senses} s JOIN {vocab_words} w ON w.lemmaid = s.lemmaid
+                     WHERE w.id = ? AND s.pos = ? AND s.meaning = ?';
+            $counts['related'] = \mod_vocab\dictionary::save_related((int) $DB->get_field_sql($sql, $params), $related, $sourceid);
+        }
+        return $counts;
     }
 
     /**

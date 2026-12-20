@@ -96,7 +96,7 @@ class importer {
         }
 
         $this->counts = array_fill_keys([
-            'senses', 'definitions', 'glosses', 'samples', 'translations', 'pronunciations', 'audio', 'drafts',
+            'senses', 'definitions', 'glosses', 'samples', 'translations', 'related', 'pronunciations', 'audio', 'drafts',
         ], 0);
         $result = (object) ['words' => [], 'found' => 0, 'canedit' => $this->canedit];
 
@@ -303,6 +303,19 @@ class importer {
         }
         foreach ($node->sample as $child) {
             $this->import_sample($child, $senseid, $lemmaid);
+        }
+        foreach ($node->related as $child) {
+            $text = self::get_text($child->text, 255);
+            $relation = (string) $child['relation'];
+            if ($text === '' || !in_array($relation, dictionary::RELATIONS, true)) {
+                continue;
+            }
+            $fields = $this->get_item_fields($child);
+            $related = [['relation' => $relation, 'item' => $text]];
+            if (dictionary::save_related($senseid, $related, $fields['sourceid'], $fields['status'])) {
+                $this->counts['related']++;
+                $this->count_draft($child);
+            }
         }
     }
 

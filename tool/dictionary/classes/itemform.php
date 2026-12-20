@@ -24,9 +24,9 @@ use mod_vocab\dictionary;
  * "Edit dictionary" page (core_form/modalform) and, without JavaScript, on edit.php.
  *
  * The form is given "id" (the activity's course module), "kind" (sense, definition, gloss,
- * sample or translation) and "wordid" (the word whose entry is shown), and either "itemid",
+ * sample, translation or related) and "wordid" (the word whose entry is shown), and either "itemid",
  * to edit an item, or "parentid", to add one: the word (for a sense), the sense (for a
- * definition, gloss or sample), or the sample (for a translation).
+ * definition, gloss, sample or related word), or the sample (for a translation).
  *
  * @package    vocabtool_dictionary
  * @copyright  2026 Gordon Bateson
@@ -121,6 +121,9 @@ class itemform extends \core_form\dynamic_form {
             $mform->addElement('select', 'pos', get_string('partofspeech', 'vocabtool_dictionary'), $menu);
             $mform->addElement('text', 'text', get_string('meaning', 'vocabtool_dictionary'), $text);
             $mform->addHelpButton('text', 'meaning', 'vocabtool_dictionary');
+        } else if ($kind === 'related') {
+            $mform->addElement('select', 'relation', get_string('relation', 'vocabtool_dictionary'), tool::get_relation_menu());
+            $mform->addElement('text', 'text', get_string('itemrelated', 'vocabtool_dictionary'), $text);
         } else if ($kind === 'gloss' || $kind === 'translation') {
             $langcode = ($target->item ? $target->item->lang : '');
             $menu = $this->get_language_menu($langcode);
@@ -160,7 +163,7 @@ class itemform extends \core_form\dynamic_form {
     }
 
     /**
-     * Check the text, and that a sense does not have the same meaning as another sense.
+     * Check the text, and that the same sense or related word is not there already.
      *
      * @param array $data
      * @param array $files
@@ -183,6 +186,13 @@ class itemform extends \core_form\dynamic_form {
             }
             if ($lemmaid && dictionary::sense_exists($lemmaid, $data['pos'] ?? '', $text, (int) $target->itemid)) {
                 $errors['text'] = get_string('error_senseexists', 'vocabtool_dictionary');
+            }
+        } else if ($target->kind === 'related') {
+            $senseid = ($target->item ? $target->item->senseid : $target->parentid);
+            if (!in_array($data['relation'] ?? '', dictionary::RELATIONS, true)) {
+                $errors['relation'] = get_string('invaliddata', 'error');
+            } else if (dictionary::related_exists($senseid, $data['relation'], $text, (int) $target->itemid)) {
+                $errors['text'] = get_string('error_relatedexists', 'vocabtool_dictionary');
             }
         }
         // A status that is not in the menu is left out of the data.
@@ -228,7 +238,7 @@ class itemform extends \core_form\dynamic_form {
         ];
         if ($item = $target->item) {
             $data += ['text' => $item->text, 'pos' => $item->pos, 'level' => $item->level,
-                'lang' => $item->lang, 'form' => $item->form, 'status' => $item->status];
+                'lang' => $item->lang, 'form' => $item->form, 'relation' => $item->relation ?? '', 'status' => $item->status];
         } else {
             $data += ['lang' => ($target->vocab->glosslang ?: current_language()), 'status' => dictionary::STATUS_DRAFT];
         }

@@ -98,6 +98,44 @@ final class items_test extends \advanced_testcase {
     }
 
     /**
+     * A teacher adds a related word to a sense, and changes it. The same one cannot be added twice.
+     */
+    public function test_related(): void {
+        global $DB;
+        $this->setUser($this->teacher);
+        $senseid = $this->get_entry($this->wordid)['senses'][0]['id'];
+        $data = ['kind' => 'related', 'parentid' => $senseid, 'relation' => 'synonym', 'text' => 'pome'];
+        $this->assertTrue($this->submit($data)['submitted']);
+        $this->assertFalse($this->submit(['text' => 'Pome'] + $data)['submitted']);
+        $this->assertFalse($this->submit(['relation' => 'other'] + $data)['submitted']);
+        $this->assertTrue($this->submit(['relation' => 'family', 'text' => 'pear'] + $data)['submitted']);
+
+        // The word "pear" was in the dictionary already, but now it has a lemma.
+        $related = $this->get_entry($this->wordid)['senses'][0]['related'];
+        $this->assertSame(['pome', 'pear'], array_column($related, 'text'));
+        $this->assertSame(['synonym', 'family'], array_column($related, 'relation'));
+        $this->assertSame(['en', 'en'], array_column($related, 'lang'));
+        $this->assertSame(dictionary::get_teacher_source_id(), $related[0]['sourceid']);
+        $this->assertSame([$this->wordid => 7], dictionary::count_drafts([$this->wordid]));
+
+        $data = ['kind' => 'related', 'itemid' => $related[0]['id'], 'relation' => 'antonym', 'text' => 'pome'];
+        $this->assertTrue($this->submit($data)['submitted']);
+        $related = $this->get_entry($this->wordid)['senses'][0]['related'];
+        $this->assertSame(['antonym', 'family'], array_column($related, 'relation'));
+        $this->assertSame(2, $DB->count_records('vocab_relationships'));
+
+        // Related words are approved with the other items, and can be exported.
+        $this->setUser($this->manager);
+        $this->assertSame(7, tool::approve_drafts((int) $this->vocab->id, $this->context));
+        $result = external\get_entries::execute((int) $this->vocab->id, [$this->wordid]);
+        $result = \core_external\external_api::clean_returnvalue(external\get_entries::execute_returns(), $result);
+        $entry = reset($result);
+        $entry = $entry['senses'] ?? $entry[0]['senses'];
+        $this->assertSame('Antonym', $entry[0]['related'][0]['relationname']);
+        $this->assertTrue($entry[0]['related'][0]['isapproved']);
+    }
+
+    /**
      * A teacher adds a definition, a gloss, a sample and its translation to a sense,
      * and they get the teacher source.
      */

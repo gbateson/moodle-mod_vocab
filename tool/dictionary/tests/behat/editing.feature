@@ -46,6 +46,12 @@ Feature: Edit and add items in the dictionary entries of the words in a Vocabula
     Then I should see "林檎" in the ".vocabtool_dictionary_entries" "css_element"
     # The only item that still has "りんご" is the translation of the sample.
     And I should see "私は毎日りんごを食べます。" in the "りんご" "list_item"
+    When I click on "Add a related word" "link" in the "apples" "list_item"
+    And I set the following fields to these values:
+      | Relation     | Word family |
+      | Related word | apple tree  |
+    And I click on "Save changes" "button" in the ".modal-dialog" "css_element"
+    Then I should see "Word family" in the "apple tree" "list_item"
     # A sense with the same part of speech and meaning cannot be added again.
     When I click on "Add a sense" "link" in the "apples" "list_item"
     And I set the following fields to these values:
