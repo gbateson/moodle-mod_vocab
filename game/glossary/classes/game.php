@@ -162,7 +162,8 @@ class game extends \mod_vocab\dictionarygame {
     }
 
     /**
-     * After a teacher has deleted the attempt of a mark, the mark can count again.
+     * After a teacher has deleted the attempt of a mark, the mark is removed, and can count again if the
+     * student gives it again. The word no longer has all its marks, so they no longer complete it.
      *
      * @param \stdClass $attempt the attempt, as it was.
      * @param int[] $wordinstanceids its words.
@@ -170,7 +171,8 @@ class game extends \mod_vocab\dictionarygame {
     public static function attempt_deleted(\stdClass $attempt, array $wordinstanceids): void {
         $mark = json_decode((string) $attempt->data, true)['mark'] ?? '';
         foreach ($wordinstanceids as $wordinstanceid) {
-            word_marks::reset_counted((int) $attempt->userid, (int) $wordinstanceid, (string) $mark);
+            word_marks::reset_mark((int) $attempt->userid, (int) $wordinstanceid, (string) $mark);
+            progress::uncomplete_word((int) $attempt->userid, (int) $wordinstanceid, (int) $attempt->gameinstanceid);
         }
     }
 

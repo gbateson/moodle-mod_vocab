@@ -219,6 +219,40 @@ final class game_test extends \advanced_testcase {
     }
 
     /**
+     * When a teacher deletes the attempt of a mark, the mark is removed and the word is not completed,
+     * until the student gives the mark again.
+     */
+    public function test_delete_attempt(): void {
+        global $DB;
+        $game = $this->make_game([], [progress::STAGE_LEARN => [1, 1]]);
+        $userid = (int) $this->student->id;
+        $id = $this->get_wordinstanceid('doctor');
+        $get = fn() => $game->get_progress()->get_progress($userid)[$id][progress::STAGE_LEARN] ?? null;
+        foreach (word_marks::MARKS as $mark) {
+            $game->set_mark($userid, $id, $mark, true);
+        }
+        $this->assertNotEmpty($get()->timecompleted);
+
+        // Delete the first mark. The last one is what completed the word.
+        $attempts = array_values($DB->get_records('vocab_game_attempts', ['userid' => $userid], 'id'));
+        $game->get_progress()->delete_attempt($attempts[0]);
+        $marks = word_marks::get_marks((int) $this->vocab->id, $userid)[$id];
+        $this->assertEquals([0, 1, 1], array_map(fn($mark) => $marks[$mark]->marked, word_marks::MARKS));
+        $this->assertNotEmpty($get()->timepassed);
+        $this->assertEmpty($get()->timecompleted);
+
+        $game->set_mark($userid, $id, word_marks::KNOWN, true);
+        $this->assertNotEmpty($get()->timecompleted);
+
+        // Without its attempts, the word is not started.
+        foreach ($DB->get_records('vocab_game_attempts', ['userid' => $userid]) as $attempt) {
+            $game->get_progress()->delete_attempt($attempt);
+        }
+        $this->assertNull($get());
+        $this->assertSame(0, $DB->count_records(word_marks::TABLE, ['userid' => $userid, 'marked' => 1]));
+    }
+
+    /**
      * The web service saves the marks of students who can use the glossary, for words of its own activity.
      */
     public function test_external_set_mark(): void {

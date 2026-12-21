@@ -20,14 +20,14 @@
     A table in a report (see mod_vocab/report). The rows can be sorted by the columns that have a URL.
 
     Context variables required for this template:
-    * columns - heading, url, sorted, desc
+    * columns - heading, url, sorted, desc, and optionally html (instead of the heading)
     * rows - cells: html, first (whether the cell is the row's heading)
 
     Example context (json):
     {
         "columns": [
-            {"heading": "Word", "url": "#", "sorted": true, "desc": false},
-            {"heading": "Success rate", "url": "#", "sorted": false, "desc": false}
+            {"heading": "Word", "url": "#", "sorted": true, "desc": false, "html": ""},
+            {"heading": "Success rate", "url": "#", "sorted": false, "desc": false, "html": ""}
         ],
         "rows": [{"cells": [{"html": "apple", "first": true}, {"html": "75%", "first": false}]}]
     }
@@ -38,7 +38,7 @@
             <tr>
                 {{#columns}}
                 <th scope="col"{{#sorted}} aria-sort="{{#desc}}descending{{/desc}}{{^desc}}ascending{{/desc}}"{{/sorted}}>
-                    {{#url}}<a href="{{url}}">{{heading}}</a>{{/url}}{{^url}}{{heading}}{{/url}}
+                    {{#url}}<a href="{{url}}">{{heading}}</a>{{/url}}{{^url}}{{heading}}{{/url}}{{{html}}}
                     {{#sorted}}<span aria-hidden="true">{{#desc}}&#9660;{{/desc}}{{^desc}}&#9650;{{/desc}}</span>{{/sorted}}
                 </th>
                 {{/columns}}

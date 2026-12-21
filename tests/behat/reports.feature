@@ -86,6 +86,27 @@ Feature: See what students have done in a Vocabulary activity
     And "Cards" "table_row" should exist
 
   @javascript
+  Scenario: A teacher selects several attempts of a student and deletes them
+    Given I am on the "vocab1" "Activity" page logged in as "teacher2"
+    And I click on "Reports" "link" in the "region-main" "region"
+    And I click on "Ann Smith" "link" in the "region-main" "region"
+    When I press "Delete selected attempts"
+    Then I should see "No attempts were selected."
+    When I click on "Select all" "checkbox"
+    And I press "Delete selected attempts"
+    Then I should see "Number of attempts: 2"
+    And I should see "Pairs: 1"
+    And I should see "Cards: 1"
+    When I press "Cancel"
+    Then "Pairs" "table_row" should exist
+    When I click on "//tr[contains(., 'Cards')]//input[@type='checkbox']" "xpath_element"
+    And I press "Delete selected attempts"
+    And I press "Continue"
+    Then I should see "Attempts deleted: 1"
+    And "Cards" "table_row" should not exist
+    And "Pairs" "table_row" should exist
+
+  @javascript
   Scenario: A student sees only their own report
     Given I am on the "vocab1" "Activity" page logged in as "student1"
     When I click on "My report" "link"

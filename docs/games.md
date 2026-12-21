@@ -332,7 +332,7 @@ After each change, the student's progress and grade are worked out again
 |---|---|---|---|
 | Change the scores of words in a finished attempt | Attempt | `mod/vocab:changescores` | Teachers, non-editing teachers and managers |
 | Mark a word as completed, or undo that | Student | `mod/vocab:changescores` | The same |
-| Delete an attempt | Attempt | `mod/vocab:deleteattempts` | Teachers and managers |
+| Delete an attempt, or several | Attempt, Student | `mod/vocab:deleteattempts` | Teachers and managers |
 
 - The attempt's score is the average of its words' scores. A quiz's questions
   and answers are shown as they were.
@@ -343,8 +343,10 @@ After each change, the student's progress and grade are worked out again
 - A word that a teacher marked as completed stays so, at every stage, whatever
   its scores, until that is undone.
 - If a mark in the glossary passed or completed a word, that is kept as the
-  `outcome` of its score, so it is undone with the score. After the attempt is
-  deleted, the mark can count again.
+  `outcome` of its score, so it is undone with the score. When the attempt
+  is deleted, the student's mark is removed, the word is no longer completed by
+  its marks, and the mark can be given, and count, again. Marks that never
+  counted have no attempts, so they stay.
 - The grade itself is not changed here, because it is worked out from the
   words. Teachers who can edit grades get a link to change it in the gradebook,
   and the report shows a grade that was changed there.

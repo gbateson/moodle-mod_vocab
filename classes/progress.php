@@ -886,6 +886,26 @@ class progress {
     }
 
     /**
+     * Where pass_word() let a word complete the stage in a game, let it only pass the stage.
+     * The student's progress must then be worked out again.
+     *
+     * @param int $userid
+     * @param int $wordinstanceid
+     * @param int $instanceid the game instance.
+     */
+    public static function uncomplete_word(int $userid, int $wordinstanceid, int $instanceid): void {
+        global $DB;
+        $sql = 'SELECT vwa.id
+                  FROM {vocab_word_attempts} vwa
+                  JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                  JOIN {vocab_game_attempts} vga ON vga.id = vwu.gameattemptid
+                 WHERE vga.userid = ? AND vga.gameinstanceid = ? AND vwu.wordinstanceid = ? AND vwa.outcome = ?';
+        foreach ($DB->get_fieldset_sql($sql, [$userid, $instanceid, $wordinstanceid, self::OUTCOME_COMPLETE]) as $id) {
+            $DB->set_field('vocab_word_attempts', 'outcome', self::OUTCOME_PASS, ['id' => $id]);
+        }
+    }
+
+    /**
      * For the marks that students gave to words in glossaries before the outcome of scores was recorded,
      * keep that the words had passed or completed the stage (see pass_word()).
      */

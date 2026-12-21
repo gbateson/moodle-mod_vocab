@@ -162,6 +162,13 @@
 }
 
 /** tables in the reports (templates/report_table.mustache) */
+.path-mod-vocab .vocab-report-table .form-check {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding-left: 0;
+    white-space: nowrap;
+}
 .path-mod-vocab .vocab-report-table th,
 .path-mod-vocab .vocab-report-table td {
     padding: 0.4rem 0.8rem;

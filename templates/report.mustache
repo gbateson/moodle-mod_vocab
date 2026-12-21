@@ -27,7 +27,8 @@
     * groupmenu - the menu of groups (HTML)
     * summary - label, value, and optionally note, url and linktext
     * buttons - what teachers can do with this attempt (HTML)
-    * sections - heading, filter (HTML), html, note, and a table (see mod_vocab/report_table)
+    * sections - heading, filter (HTML), html, note, and a table (see mod_vocab/report_table),
+      and optionally a form around the table: action, params (name, value), button
 
     Example context (json):
     {
@@ -37,9 +38,9 @@
         "buttons": "",
         "sections": [{
             "heading": "Words", "filter": "", "html": "", "note": "A score of 80% or more is a success.",
-            "empty": "", "paging": "",
+            "empty": "", "paging": "", "form": null,
             "table": {
-                "columns": [{"heading": "Word", "url": "#", "sorted": true, "desc": false}],
+                "columns": [{"heading": "Word", "url": "#", "sorted": true, "desc": false, "html": ""}],
                 "rows": [{"cells": [{"html": "apple", "first": true}]}]
             }
         }]
@@ -86,7 +87,15 @@
     <section class="clearfix mb-4">
         {{#heading}}<h4>{{heading}}</h4>{{/heading}}
         {{{filter}}}
+        {{#form}}
+        <form method="post" action="{{action}}">
+            {{#params}}<input type="hidden" name="{{name}}" value="{{value}}">{{/params}}
+        {{/form}}
         {{#table}}{{> mod_vocab/report_table }}{{/table}}
+        {{#form}}
+            <button type="submit" class="btn btn-secondary mb-3">{{button}}</button>
+        </form>
+        {{/form}}
         {{#empty}}<p class="alert alert-info">{{empty}}</p>{{/empty}}
         {{{paging}}}
         {{{html}}}

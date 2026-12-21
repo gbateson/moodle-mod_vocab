@@ -442,6 +442,48 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
+     * A teacher selects several of a student's attempts, and deletes them.
+     */
+    public function test_delete_attempts(): void {
+        global $DB;
+        $this->make_activity();
+        $ann = $this->users['ann'];
+        $annid = (int) $ann->id;
+        $report = $this->get_report('editor');
+        $section = $report->export_student($ann)['sections'][1];
+        $this->assertStringContainsString('Select all', $section['table']['columns'][0]['html']);
+        $this->assertStringContainsString('attemptids[]', $section['table']['rows'][0]['cells'][0]['html']);
+        $this->assertSame([false, true], array_slice(array_column($section['table']['rows'][0]['cells'], 'first'), 0, 2));
+        $this->assertContains(['name' => 'action', 'value' => 'deleteselected'], $section['form']['params']);
+
+        // Those who cannot delete attempts cannot select them.
+        foreach (['teacher', 'ann'] as $name) {
+            $section = $this->get_report($name)->export_student($ann)['sections'][1];
+            $this->assertArrayNotHasKey('form', $section);
+            $this->assertStringNotContainsString('checkbox', json_encode($section));
+        }
+
+        // Only this student's attempts can be selected.
+        $report = $this->get_report('editor');
+        $all = $DB->get_fieldset_select('vocab_game_attempts', 'id', 'userid = ?', [$annid]);
+        $others = $DB->count_records_select('vocab_game_attempts', 'userid <> ?', [$annid]);
+        $selected = $report->get_selected_attempts($annid, array_merge($all, [$this->attempts['bobquiz']->id, 0]));
+        $this->assertEqualsCanonicalizing($all, array_keys($selected));
+        $this->assertGreaterThan(1, count($selected));
+        $this->assertStringContainsString(': 1</li>', $report->describe_attempts($selected));
+
+        $sink = $this->redirectEvents();
+        $report->delete_attempts($selected);
+        $events = array_filter($sink->get_events(), fn($event) => $event instanceof event\attempt_deleted);
+        $sink->close();
+        $this->assertCount(count($all), $events);
+        $this->assertSame(0, $DB->count_records('vocab_game_attempts', ['userid' => $annid]));
+        $this->assertSame($others, $DB->count_records('vocab_game_attempts'));
+        $this->assertSame([3, 0, 0, 3], progress::create((int) $this->vocab->id)->get_counts($annid));
+        $this->assertSame([], $report->get_selected_attempts($annid, $all));
+    }
+
+    /**
      * A teacher marks words as completed, whether or not the student has started them, and undoes that.
      */
     public function test_set_word_completed(): void {
@@ -533,7 +575,7 @@ final class report_test extends \advanced_testcase {
                 fn() => $report->get_scores_form($attempt),
                 fn() => $report->set_word_completed($ann, $this->ids['cherry'], true),
             ],
-            'delete' => [fn() => $report->delete_attempt($attempt)],
+            'delete' => [fn() => $report->delete_attempt($attempt), fn() => $report->delete_attempts([$attempt])],
         ];
         unset($actions[$allowed]);
         foreach (array_merge(...array_values($actions)) as $action) {
@@ -596,9 +638,11 @@ final class report_test extends \advanced_testcase {
         word_marks::set_mark($cat, $wordinstanceid, word_marks::KNOWN, true);
         $DB->set_field('vocab_word_marks', 'timecounted', time(), ['userid' => $cat]);
         $class = gamebase::get_class('glossary');
-        $deleted = (object) ['userid' => $cat, 'data' => json_encode(['mark' => word_marks::KNOWN])];
+        $data = json_encode(['mark' => word_marks::KNOWN]);
+        $deleted = (object) ['userid' => $cat, 'gameinstanceid' => $instance->id, 'data' => $data];
         $class::attempt_deleted($deleted, [$wordinstanceid]);
-        $this->assertEquals(0, $DB->get_field('vocab_word_marks', 'timecounted', ['userid' => $cat]));
+        $mark = $DB->get_record('vocab_word_marks', ['userid' => $cat]);
+        $this->assertEquals([0, 0], [$mark->marked, $mark->timecounted]);
     }
 
     /**

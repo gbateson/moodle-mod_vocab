@@ -36,7 +36,7 @@ $attemptid = optional_param('attemptid', 0, PARAM_INT); // The report about an a
 $sort = optional_param('sort', '', PARAM_ALPHA);
 $desc = optional_param('desc', 0, PARAM_BOOL);
 $page = optional_param('page', 0, PARAM_INT);
-$action = optional_param('action', '', PARAM_ALPHA); // What a teacher changes: scores, delete, complete or undo.
+$action = optional_param('action', '', PARAM_ALPHA); // What a teacher changes: scores, delete, deleteselected, complete or undo.
 
 $vocab = \mod_vocab\activity::create();
 $vocab->require_login();
@@ -105,6 +105,28 @@ if ($action === 'scores' && $attempt) {
     $confirm = $OUTPUT->confirm(
         get_string('deleteattemptconfirm', 'mod_vocab', s(fullname($user))),
         new moodle_url($url, ['action' => 'delete', 'confirm' => 1]),
+        $url
+    );
+} else if ($action === 'deleteselected' && $name === 'student') {
+    require_sesskey();
+    if (!$report->can_delete_attempts($userid)) {
+        throw new required_capability_exception($vocab->context, 'mod/vocab:deleteattempts', 'nopermissions', '');
+    }
+    // The confirmation sends the ids as one value.
+    $confirmed = optional_param('confirmids', '', PARAM_SEQUENCE);
+    $attemptids = $confirmed ? explode(',', $confirmed) : optional_param_array('attemptids', [], PARAM_INT);
+    $attempts = $report->get_selected_attempts($userid, $attemptids);
+    if (!$attempts) {
+        redirect($url, get_string('noattemptsselected', 'mod_vocab'), null, \core\output\notification::NOTIFY_WARNING);
+    }
+    if ($confirmed) {
+        $report->delete_attempts($attempts);
+        redirect($url, get_string('attemptsdeleted', 'mod_vocab', count($attempts)));
+    }
+    $confirm = $OUTPUT->confirm(
+        get_string('deleteattemptsconfirm', 'mod_vocab', ['count' => count($attempts), 'name' => s(fullname($user))]) .
+            $report->describe_attempts($attempts),
+        new moodle_url($url, ['action' => 'deleteselected', 'confirmids' => implode(',', array_keys($attempts))]),
         $url
     );
 } else if (($action === 'complete' || $action === 'undo') && $name === 'student') {

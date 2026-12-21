@@ -112,16 +112,20 @@ class word_marks {
     }
 
     /**
-     * Forget that a mark has counted as a success, so that it can count again.
+     * Remove a mark, and forget that it has counted as a success, so that it can be given, and count, again.
      *
      * @param int $userid
      * @param int $wordinstanceid
      * @param string $mark
      */
-    public static function reset_counted(int $userid, int $wordinstanceid, string $mark): void {
+    public static function reset_mark(int $userid, int $wordinstanceid, string $mark): void {
         global $DB;
-        $DB->set_field(self::TABLE, 'timecounted', 0, [
-            'userid' => $userid, 'wordinstanceid' => $wordinstanceid, 'mark' => $mark,
-        ]);
+        $params = ['userid' => $userid, 'wordinstanceid' => $wordinstanceid, 'mark' => $mark];
+        if ($record = $DB->get_record(self::TABLE, $params)) {
+            $record->marked = 0;
+            $record->timecounted = 0;
+            $record->timemodified = time();
+            $DB->update_record(self::TABLE, $record);
+        }
     }
 }

@@ -16,6 +16,7 @@
 
 namespace mod_vocab;
 
+use core\output\checkbox_toggleall;
 use html_writer;
 use moodle_url;
 
@@ -39,6 +40,9 @@ use moodle_url;
 class report {
     /** How many rows are on a page. */
     const PAGE_SIZE = 50;
+
+    /** The group of checkboxes that select attempts. */
+    const TOGGLE_GROUP = 'vocab-attempts';
 
     /** @var activity */
     protected $activity;
@@ -379,7 +383,7 @@ class report {
             $instanceid = 0;
         }
         $attemptsurl = $instanceid ? new moodle_url($url, ['instanceid' => $instanceid]) : $url;
-        $section = $this->export_attempts($attempts, $attemptsurl);
+        $section = $this->export_attempts($attempts, $attemptsurl, $this->can_delete_attempts($userid));
         $section['heading'] = $this->str('reportattempts');
         if (count($games) > 1) {
             $section['filter'] = $OUTPUT->single_select(
@@ -593,6 +597,47 @@ class report {
             'objectid' => $attempt->id,
             'relateduserid' => $attempt->userid,
         ])->trigger();
+    }
+
+    /**
+     * Get the attempts that a teacher selected in the report about a student. Those that are not
+     * the student's attempts at games in this activity, or were deleted already, are left out.
+     *
+     * @param int $userid
+     * @param int[] $attemptids
+     * @return \stdClass[] attempt id => attempt.
+     */
+    public function get_selected_attempts(int $userid, array $attemptids): array {
+        return array_intersect_key($this->get_attempts($userid), array_flip($attemptids));
+    }
+
+    /**
+     * Describe the selected attempts, for the teacher to confirm that they will be deleted.
+     *
+     * @param \stdClass[] $attempts from get_selected_attempts().
+     * @return string HTML
+     */
+    public function describe_attempts(array $attempts): string {
+        $counts = array_count_values(array_map([$this, 'get_game_label'], $attempts));
+        $items = [];
+        foreach ($counts as $label => $count) {
+            $items[] = s("$label: $count");
+        }
+        return html_writer::alist($items);
+    }
+
+    /**
+     * Delete several attempts, or none if one of them cannot be deleted, if the current user may do that.
+     *
+     * @param \stdClass[] $attempts from get_selected_attempts().
+     */
+    public function delete_attempts(array $attempts): void {
+        global $DB;
+        $transaction = $DB->start_delegated_transaction();
+        foreach ($attempts as $attempt) {
+            $this->delete_attempt($attempt);
+        }
+        $transaction->allow_commit();
     }
 
     /**
@@ -841,9 +886,11 @@ class report {
      *
      * @param \stdClass[] $attempts
      * @param moodle_url $url
+     * @param bool $candelete whether the current user can select attempts and delete them.
      * @return array a section for templates/report.mustache.
      */
-    protected function export_attempts(array $attempts, moodle_url $url): array {
+    protected function export_attempts(array $attempts, moodle_url $url, bool $candelete): array {
+        global $OUTPUT;
         $columns = [
             'game' => $this->str('reportgame'),
             'stage' => $this->str('gamestage'),
@@ -851,11 +898,16 @@ class report {
             'duration' => $this->str('reportduration'),
             'score' => $this->str('reportscore'),
         ];
+        $candelete = $candelete && $attempts;
+        if ($candelete) {
+            $columns = ['select' => ''] + $columns;
+        }
         // The words are sorted by their columns, so the attempts are always newest first.
-        return $this->export_table($columns, array_values($attempts), $url, function ($attempt) {
+        $section = $this->export_table($columns, array_values($attempts), $url, function ($attempt) use ($candelete) {
             $finished = ($attempt->status == progress::ATTEMPT_FINISHED);
             $attempturl = $this->get_url(['attemptid' => $attempt->id]);
             return [
+                'select' => $candelete ? $this->attempt_checkbox($attempt) : '',
                 'game' => html_writer::link($attempturl, s($this->get_game_label($attempt))),
                 'stage' => progress::get_stage_name($attempt->stage),
                 'started' => $this->time((int) $attempt->timestarted),
@@ -863,6 +915,40 @@ class report {
                 'score' => $finished ? $this->percent((float) $attempt->score) : '-',
             ];
         }, $this->str('reportnoattempts'), array_keys($columns));
+        if ($candelete) {
+            $section['table']['columns'][0]['html'] = $OUTPUT->render(new checkbox_toggleall(self::TOGGLE_GROUP, true, [
+                'id' => 'vocab-select-attempts',
+                'label' => get_string('selectall'),
+            ]));
+            $params = [];
+            foreach ((new moodle_url($url, ['action' => 'deleteselected', 'sesskey' => sesskey()]))->params() as $name => $value) {
+                $params[] = ['name' => $name, 'value' => $value];
+            }
+            $section['form'] = [
+                'action' => $url->out_omit_querystring(),
+                'params' => $params,
+                'button' => $this->str('deleteselectedattempts'),
+            ];
+        }
+        return $section;
+    }
+
+    /**
+     * Get the checkbox that selects an attempt, to delete it.
+     *
+     * @param \stdClass $attempt from get_attempts().
+     * @return string HTML
+     */
+    protected function attempt_checkbox(\stdClass $attempt): string {
+        global $OUTPUT;
+        $a = ['game' => $this->get_game_label($attempt), 'time' => $this->time((int) $attempt->timestarted)];
+        return $OUTPUT->render(new checkbox_toggleall(self::TOGGLE_GROUP, false, [
+            'id' => 'vocab-select-attempt-' . $attempt->id,
+            'name' => 'attemptids[]',
+            'value' => $attempt->id,
+            'label' => s(get_string('selectattempt', 'mod_vocab', $a)),
+            'labelclasses' => 'sr-only visually-hidden',
+        ]));
     }
 
     /**
@@ -964,6 +1050,7 @@ class report {
     ): array {
         global $OUTPUT;
         $names = array_keys($columns);
+        $firstname = current(array_diff($names, ['select'])); // The heading of each row.
         $sort = in_array($this->sort, array_diff($names, $unsortable), true) ? $this->sort : '';
         $sortable = (bool) array_diff($names, $unsortable);
         if ($sort !== '') {
@@ -989,7 +1076,7 @@ class report {
         foreach (array_slice($rows, $page * $pagesize, $pagesize) as $row) {
             $cells = $format($row);
             $exported[] = [
-                'cells' => array_map(fn($name) => ['html' => (string) $cells[$name], 'first' => ($name === $names[0])], $names),
+                'cells' => array_map(fn($name) => ['html' => (string) $cells[$name], 'first' => ($name === $firstname)], $names),
             ];
         }
         return [
