@@ -194,7 +194,7 @@ final class aibridge_migration_test extends \advanced_testcase {
         $this->assertSame('https://generativelanguage.googleapis.com/v1beta/models/imagen-3:predict', $imagen->get_record()->url);
         $this->assertEquals(SYSCONTEXTID, $imagen->get_record()->contextid);
 
-        $tts = $this->get_provider('OpenAI speech (tts-1)');
+        $tts = $this->get_provider('OpenAI speech (old models, until 6 January 2027) (tts-1)');
         $this->assertSame('nova', $tts->get_token_defaults()['VOICE']);
         $this->assertEquals(0.8, json_decode($tts->get_record()->requesttemplate, true)['speed']);
 

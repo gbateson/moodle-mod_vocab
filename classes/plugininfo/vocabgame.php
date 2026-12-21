@@ -23,6 +23,7 @@
  * @author     Gordon BATESON https://github.com/gbateson
  * @since      Moodle 3.11
  */
+
 namespace mod_vocab\plugininfo;
 
 use core\plugininfo\base;

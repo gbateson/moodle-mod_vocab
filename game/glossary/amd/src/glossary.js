@@ -142,6 +142,10 @@ export const init = (regionid) => {
         return;
     }
     initSpeaker(region);
+    region.querySelectorAll(SELECTORS.MARK).forEach((input) => {
+        // When a page is reloaded, some browsers restore checkboxes as they were before.
+        input.checked = input.defaultChecked;
+    });
     region.addEventListener('click', (e) => {
         const button = e.target.closest('button[data-action]');
         if (!button) {

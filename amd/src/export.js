@@ -27,15 +27,15 @@ define(['mod_vocab/lib', 'core/str'], function(LIB, STR) {
     var EXPORT = {};
 
     /*
-     * initialize the str object to hold language strings.
+     * Initialize the str object to hold language strings.
      */
     EXPORT.str = {};
 
     /*
-     * initialize this AMD module
+     * Initialize this AMD module
      */
     EXPORT.init = function() {
-        LIB.setup_dimensions(
+        LIB.setupDimensions(
             'id_exportfileelements_exportfile'
         );
         STR.get_strings([
@@ -45,14 +45,14 @@ define(['mod_vocab/lib', 'core/str'], function(LIB, STR) {
             var i = 0;
             EXPORT.str.all = s[i++];
             EXPORT.str.none = s[i++];
-            EXPORT.setup_allnone();
+            EXPORT.setupAllNone();
         });
     };
 
     /*
      * Setup the All/None links
      */
-    EXPORT.setup_allnone = function() {
+    EXPORT.setupAllNone = function() {
         const fieldset = document.getElementById('id_export');
         if (fieldset === null) {
             return; // Shouldn't happen !!
@@ -67,14 +67,14 @@ define(['mod_vocab/lib', 'core/str'], function(LIB, STR) {
             }
             let div = Object.assign(
                 document.createElement('div'),
-                {class: 'toggleallnone'}
+                {"class": 'toggleallnone'}
             );
             div.append(
                 Object.assign(
                     document.createElement('small'), {
                         'textContent': EXPORT.str.all,
                         'className': 'selectall text-info',
-                        'onclick': EXPORT.onclick_selectall
+                        'onclick': EXPORT.onclickSelectAll
                     }
                 ),
                 ' / ',
@@ -82,7 +82,7 @@ define(['mod_vocab/lib', 'core/str'], function(LIB, STR) {
                     document.createElement('small'), {
                         'textContent': EXPORT.str.none,
                         'className': 'selectnone text-info',
-                        'onclick': EXPORT.onclick_selectnone
+                        'onclick': EXPORT.onclickSelectNone
                     }
                 )
             );
@@ -96,27 +96,27 @@ define(['mod_vocab/lib', 'core/str'], function(LIB, STR) {
     };
 
     /*
-     * onclick event handler for selectall
+     * Onclick event handler for selectall
      */
-    EXPORT.onclick_selectall = function(evt) {
-        return EXPORT.onclick_selectallnone(evt.target, true);
+    EXPORT.onclickSelectAll = function(evt) {
+        return EXPORT.onclickSelectAllNone(evt.target, true);
     };
 
     /*
-     * onclick event handler for selectnone
+     * Onclick event handler for selectnone
      */
-    EXPORT.onclick_selectnone = function(evt) {
-        return EXPORT.onclick_selectallnone(evt.target, false);
+    EXPORT.onclickSelectNone = function(evt) {
+        return EXPORT.onclickSelectAllNone(evt.target, false);
     };
 
     /*
-     * onclick event handler for selectall/none
+     * Onclick event handler for selectall/none
      */
-    EXPORT.onclick_selectallnone = function(elm, checked) {
+    EXPORT.onclickSelectAllNone = function(elm, checked) {
         const fgroup = elm.closest('.fitem[id^="fgroup_id_"]');
         if (fgroup) {
             const s = 'input[type="checkbox"]';
-            fgroup.querySelectorAll(s).forEach(function(cb){
+            fgroup.querySelectorAll(s).forEach(function(cb) {
                 cb.checked = checked;
             });
         }

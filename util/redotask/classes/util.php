@@ -90,7 +90,7 @@ class util extends \mod_vocab\utilbase {
         $taskid = intval($data->task);
 
         if ($data->taskexecutor == $form::TASK_EXECUTOR_ADMINTOOL) {
-            $url = "/{$CFG->admin}/tool/task/run_adhoctasks.php";
+            $url = '/admin/tool/task/run_adhoctasks.php';
             $params = ['id' => $taskid, 'confirm' => 1, 'sesskey' => sesskey()];
             redirect(new moodle_url($url, $params));
             // Script will stop here.

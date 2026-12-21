@@ -54,6 +54,8 @@ final class question_links_test extends \advanced_testcase {
         parent::setUp();
         require_once($CFG->libdir . '/questionlib.php');
         $this->resetAfterTest();
+        // Observers run after transactions, but on some databases, e.g. PostgreSQL, tests run in one.
+        $this->preventResetByRollback();
         if (!progress::has_question_versions()) {
             $this->markTestSkipped('Questions have no versions before Moodle 4.0.');
         }

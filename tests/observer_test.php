@@ -50,6 +50,8 @@ final class observer_test extends \advanced_testcase {
         parent::setUp();
         require_once($CFG->libdir . '/questionlib.php');
         $this->resetAfterTest();
+        // Observers run after transactions, but on some databases, e.g. PostgreSQL, tests run in one.
+        $this->preventResetByRollback();
         $generator = $this->getDataGenerator();
         $this->course = $generator->create_course();
         $this->teacher = $generator->create_and_enrol($this->course, 'editingteacher');

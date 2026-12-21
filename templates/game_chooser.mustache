@@ -41,10 +41,10 @@
             <a class="d-flex flex-column rounded text-decoration-none vocab-game-tile{{#hasimage}} vocab-game-has-image{{/hasimage}}"
                 href="{{url}}" data-action="choosegame" data-game="{{name}}" data-gametitle="{{title}}">
                 <span class="d-block vocab-game-picture" style="{{style}}"></span>
-                <span class="vocab-game-band">
+                <div class="vocab-game-band">
                     <span class="d-block vocab-game-title">{{title}}</span>
-                    <span class="d-block small vocab-game-description">{{{description}}}</span>
-                </span>
+                    <div class="small vocab-game-description">{{{description}}}</div>
+                </div>
             </a>
         </li>
         {{/games}}

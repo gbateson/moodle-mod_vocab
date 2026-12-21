@@ -380,16 +380,15 @@ class form extends \mod_vocab\toolform {
         switch ($action) {
             case 'remove':
                 // Build SQL to select word instances with usage count.
-                $select = 'vwi.*, vw.word, COUNT(vwu.id) AS usagecount';
-                $from = '{vocab_word_instances} vwi ' .
-                        'JOIN {vocab_words} vw ON vwi.wordid = vw.id ' .
-                        'LEFT JOIN {vocab_word_usages} vwu ON vwi.id = vwu.wordinstanceid';
+                $select = 'vwi.*, vw.word, (SELECT COUNT(1) FROM {vocab_word_usages} vwu ' .
+                          'WHERE vwu.wordinstanceid = vwi.id) AS usagecount';
+                $from = '{vocab_word_instances} vwi JOIN {vocab_words} vw ON vwi.wordid = vw.id';
 
                 [$where, $params] = $DB->get_in_or_equal($wordids);
                 $where = "vwi.vocabid = ? AND vwi.wordid $where";
                 $params = array_merge([$this->get_vocab()->id], $params);
 
-                $sql = "SELECT $select FROM $from WHERE $where GROUP BY vwi.id";
+                $sql = "SELECT $select FROM $from WHERE $where";
 
                 // Initialize the array of messages to report back to user.
                 $msg = '';

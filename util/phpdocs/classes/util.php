@@ -37,7 +37,7 @@ class util extends \mod_vocab\utilbase {
 
     /**
      * Set up the utility, with the types and descriptions of common parameter names,
-     * which are used to write the @param lines of new PHPdocs.
+     * which are used to write the lines of param tags of new PHPdocs.
      */
     public function __construct() {
         parent::__construct();
@@ -878,7 +878,7 @@ END;
      *
      * @param string $indent white space to begin each line
      * @param string|string[] $comments a name, or the lines of an old PHPdoc's description
-     * @param string $details the lines of tags, e.g. @param and @return
+     * @param string $details the lines of tags, e.g. for parameters and the return value
      * @return string the PHPdoc
      */
     public function get_phpdoc($indent, $comments, $details) {
@@ -916,7 +916,7 @@ END;
     /**
      * Format the tag lines of a PHPdoc, with a blank line before them.
      *
-     * @param string $details the lines of tags, e.g. @param and @return
+     * @param string $details the lines of tags, e.g. for parameters and the return value
      * @param string $indent white space to begin the blank line
      * @return string the lines, or '' if there are none
      */

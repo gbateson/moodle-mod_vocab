@@ -22,7 +22,7 @@
  * @since      Moodle 3.11
  */
 
-define(['mod_vocab/lib'], function(LIB){
+define(['mod_vocab/lib'], function(LIB) {
 
     var JS = {};
 
@@ -40,7 +40,7 @@ define(['mod_vocab/lib'], function(LIB){
     };
 
     /*
-     * initialize this AMD module
+     * Initialize this AMD module
      */
     JS.init = function() {
         JS.setup_selectall();
@@ -80,7 +80,7 @@ define(['mod_vocab/lib'], function(LIB){
     JS.onclick_selectall = function() {
         const selectall = this;
         JS.set_selectall_wordtext(selectall);
-        document.querySelectorAll(JS.CHECKBOX_SELECTOR).forEach(function(cb){
+        document.querySelectorAll(JS.CHECKBOX_SELECTOR).forEach(function(cb) {
             cb.checked = selectall.checked;
         });
         JS.set_wordlistaction();
@@ -90,7 +90,7 @@ define(['mod_vocab/lib'], function(LIB){
      * Setup the single checkbox.
      */
     JS.setup_checkboxes = function() {
-        document.querySelectorAll(JS.CHECKBOX_SELECTOR).forEach(function(cb){
+        document.querySelectorAll(JS.CHECKBOX_SELECTOR).forEach(function(cb) {
             JS.add_event_listener(cb, 'click', JS.set_wordlistaction);
         });
     };
@@ -111,7 +111,7 @@ define(['mod_vocab/lib'], function(LIB){
      */
     JS.set_wordlistaction = function() {
         let count = 0;
-        document.querySelectorAll(JS.CHECKBOX_SELECTOR).forEach(function(cb){
+        document.querySelectorAll(JS.CHECKBOX_SELECTOR).forEach(function(cb) {
             if (cb.checked) {
                 count++;
             }
@@ -146,7 +146,7 @@ define(['mod_vocab/lib'], function(LIB){
      * Setup the textarea to add words.
      */
     JS.setup_addwords = function() {
-        LIB.setup_dimensions(['id_addwordselements_addwords']);
+        LIB.setupDimensions(['id_addwordselements_addwords']);
     };
 
     return JS;

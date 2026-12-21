@@ -35,7 +35,7 @@ define([], function() {
      * @param {Function} fn - The callback function to execute when the event is triggered.
      * @param {boolean} [useCapture=false] - Specifies whether to use event capturing or bubbling.
      */
-    LIB.add_event_listener = function(obj, evt, fn, useCapture) {
+    LIB.addEventListener = function(obj, evt, fn, useCapture) {
         if (obj.addEventListener) {
             obj.addEventListener(evt, fn, (useCapture || false));
         } else if (obj.attachEvent) {
@@ -48,7 +48,7 @@ define([], function() {
      * @param {Element} elm - The DOM element to check.
      * @returns {boolean} `true` if the element is within a collapsed fieldset; otherwise, `false`.
      */
-    LIB.is_collapsed = function(elm) {
+    LIB.isCollapsed = function(elm) {
         const fieldset = elm.closest("fieldset.collapsible");
         return (fieldset && fieldset.matches(".collapsed"));
     };
@@ -59,7 +59,7 @@ define([], function() {
      * @param {string} dimension - The dimension to adjust ("width" or "height").
      * @return {integer} the estimated size of the element.
      */
-    LIB.get_dimension = function(elm, dimension) {
+    LIB.getDimension = function(elm, dimension) {
         if (dimension == 'width') {
             elm.style.width = "auto";
             return elm.scrollWidth;
@@ -79,7 +79,7 @@ define([], function() {
      * @param {string} dimension - The dimension to adjust ("width" or "height").
      * @return {integer} the estimated size of the element, if it were not hidden/collapsed.
      */
-    LIB.guess_dimension = function(elm, dimension) {
+    LIB.guessDimension = function(elm, dimension) {
         const tmp = document.createElement(elm.tagName);
         if (elm.hasAttribute('type')) {
             tmp.type = elm.type;
@@ -94,7 +94,7 @@ define([], function() {
 
         // Add the tmp element to the document and get the dimension value.
         document.body.appendChild(tmp);
-        let value = LIB.get_dimension(tmp, dimension);
+        let value = LIB.getDimension(tmp, dimension);
 
         // Compensate for border and padding on the original element.
         const cs = window.getComputedStyle(elm);
@@ -119,13 +119,13 @@ define([], function() {
      * @param {integer} value - The new value for the specified dimension. If omitted, it will be set based on the content's size.
      * @return {void} - No value is returned, but the dimension value for the given element may be updated.
      */
-    LIB.set_dimension = function(elm, dimension, value) {
+    LIB.setDimension = function(elm, dimension, value) {
         if (elm.value) {
             if (value === undefined) {
-                if (LIB.is_collapsed(elm)) {
-                    value = LIB.guess_dimension(elm, dimension);
+                if (LIB.isCollapsed(elm)) {
+                    value = LIB.guessDimension(elm, dimension);
                 } else {
-                    value = LIB.get_dimension(elm, dimension);
+                    value = LIB.getDimension(elm, dimension);
                 }
             }
             if (value) {
@@ -139,11 +139,11 @@ define([], function() {
      * @param {string[]|string} ids - An array of element IDs or a comma-separated string of IDs.
      * @return {void} - No value is returned, but the dimensions of the given elements may be updated.
      */
-    LIB.setup_dimensions = function(ids) {
-        if (typeof(ids) === 'string') {
+    LIB.setupDimensions = function(ids) {
+        if (typeof ids === 'string') {
             ids = ids.split(',').map((id) => id.trim());
         }
-        ids.forEach(function(id){
+        ids.forEach(function(id) {
             const elm = document.getElementById(id);
             if (elm) {
                 let dimension = '';
@@ -155,10 +155,10 @@ define([], function() {
                     dimension = 'height';
                 }
                 if (dimension) {
-                    LIB.add_event_listener(elm, 'input', function(evt) {
-                        LIB.set_dimension(evt.target, dimension);
+                    LIB.addEventListener(elm, 'input', function(evt) {
+                        LIB.setDimension(evt.target, dimension);
                     });
-                    LIB.set_dimension(elm, dimension);
+                    LIB.setDimension(elm, dimension);
                 }
             }
         });

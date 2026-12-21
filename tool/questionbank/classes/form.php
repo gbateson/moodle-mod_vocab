@@ -1105,7 +1105,8 @@ class form extends \mod_vocab\toolform {
             if ($task = $DB->get_record('task_adhoc', ['id' => $log->taskid])) {
                 if ($task->classname == '\\vocabtool_questionbank\\task\\questions') {
                     if ($task->component == 'vocabtool_questionbank') {
-                        if ($task->customdata == '{"logid":' . $logid . '}') { // JSON.
+                        // The custom data are JSON.
+                        if ($task->customdata == '{"logid":' . $logid . '}') {
                             $task = \core\task\manager::adhoc_task_from_record($task);
                         }
                     }
