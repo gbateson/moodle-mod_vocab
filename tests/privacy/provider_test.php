@@ -156,7 +156,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->assertEqualsCanonicalizing(['cat', 'dog'], array_column($attempt->words, 'word'));
         $this->assertEqualsCanonicalizing(['cat', 'dog'], array_column($data->wordprogress, 'word'));
         $this->assertNotEmpty($data->wordprogress[0]->timecompleted);
-        $this->assertSame(['I know it'], array_column($data->wordmarks, 'mark'));
+        $this->assertSame(['I know this word'], array_column($data->wordmarks, 'mark'));
     }
 
     /**

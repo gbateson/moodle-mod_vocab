@@ -5,6 +5,28 @@
     color: #fff;
     background-color: #343a40;
 }
+/* The languages and the levels of the sample sentences are in separate boxes. */
+.vocabgame-glossary-word .card-header {
+    background-color: #ced4da;
+}
+.vocabgame-glossary-buttonsets {
+    gap: 0.5rem;
+}
+.vocabgame-glossary-buttonset {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 0.375rem;
+    background-color: #f8f9fa;
+}
+.vocabgame-glossary-buttonset .btn {
+    padding: 0 0.4rem;
+}
+.vocabgame-glossary-buttonset-label {
+    font-size: 80%;
+}
 /* Elements with Bootstrap's display classes must still be hidden by the "hidden" attribute. */
 .vocabgame-glossary [hidden] {
     display: none !important; /* stylelint-disable-line declaration-no-important */

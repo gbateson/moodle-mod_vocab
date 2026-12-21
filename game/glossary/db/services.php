@@ -30,7 +30,7 @@ $functions = [];
 if (class_exists('\\core_external\\external_api')) {
     $functions['vocabgame_glossary_set_mark'] = [
         'classname' => \vocabgame_glossary\external\set_mark::class,
-        'description' => 'Add a mark to a word in a glossary, e.g. "I know it", or remove it, for the current user.',
+        'description' => 'Add a mark to a word in a glossary, e.g. "I know this word", or remove it, for the current user.',
         'type' => 'write',
         'ajax' => true,
         'capabilities' => 'mod/vocab:attempt',

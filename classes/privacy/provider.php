@@ -228,7 +228,7 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
                 }
             }
 
-            // The marks that the student gave to words, e.g. "I know it".
+            // The marks that the student gave to words, e.g. "I know this word".
             $wordmarks = [];
             foreach (word_marks::get_marks($vocabid, $userid) as $wordinstanceid => $marks) {
                 foreach ($marks as $mark => $record) {

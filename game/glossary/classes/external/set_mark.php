@@ -22,7 +22,7 @@ use core_external\external_value;
 
 /**
  * Web service function vocabgame_glossary_set_mark: a student adds a mark to a word in
- * a glossary, e.g. "I know it", or removes it.
+ * a glossary, e.g. "I know this word", or removes it.
  *
  * @package    vocabgame_glossary
  * @copyright  2026 Gordon Bateson

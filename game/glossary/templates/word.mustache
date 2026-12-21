@@ -44,7 +44,7 @@
             }]}]
         }],
         "hassamples": true, "samplelevels": [{"level": "A1", "levelclass": "vocab-level-a1"}],
-        "marks": [{"mark": "known", "label": "I know it", "checked": false}]
+        "marks": [{"mark": "known", "label": "I know this word", "checked": false}]
     }
 }}
 <article class="vocabgame-glossary-word card mb-3" data-region="word" data-wordinstanceid="{{wordinstanceid}}" data-level="{{level}}" aria-labelledby="vocabgame-glossary-word-{{wordinstanceid}}">
@@ -55,14 +55,16 @@
             {{#audio}}{{> mod_vocab/speak_button }}{{/audio}}
         </div>
         {{#hassamples}}
-        <div class="d-flex flex-wrap">
+        <div class="d-flex flex-wrap vocabgame-glossary-buttonsets">
             {{#hastranslations}}
-            <div class="mr-2 me-2" role="group" aria-label="{{#str}} samplelanguages, vocabgame_glossary {{/str}}">
+            <div class="vocabgame-glossary-buttonset" role="group" aria-label="{{#str}} samplelanguages, vocabgame_glossary {{/str}}">
+                <span class="vocabgame-glossary-buttonset-label d-none d-md-inline" aria-hidden="true">{{#str}} labellanguages, vocabgame_glossary {{/str}}</span>
                 <button type="button" class="btn btn-sm btn-outline-dark" data-action="language" data-language="word" aria-pressed="true">{{wordlangcode}}</button>
                 <button type="button" class="btn btn-sm btn-outline-dark" data-action="language" data-language="gloss" aria-pressed="true">{{glosslangcode}}</button>
             </div>
             {{/hastranslations}}
-            <div role="group" aria-label="{{#str}} samplelevels, vocabgame_glossary {{/str}}">
+            <div class="vocabgame-glossary-buttonset" role="group" aria-label="{{#str}} samplelevels, vocabgame_glossary {{/str}}">
+                <span class="vocabgame-glossary-buttonset-label d-none d-md-inline" aria-hidden="true">{{#str}} labellevels, vocabgame_glossary {{/str}}</span>
                 {{#samplelevels}}
                 <button type="button" class="btn btn-sm vocab-level-button {{levelclass}}" data-action="samplelevel" data-level="{{level}}" aria-pressed="true">{{level}}</button>
                 {{/samplelevels}}

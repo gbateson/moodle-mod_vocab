@@ -68,14 +68,14 @@ Feature: Browse the words of a Vocabulary activity in a glossary
     And I should not see "My mother is a doctor."
     When I click on "All" "button" in the ".vocabgame-glossary-toolbar" "css_element"
     # Marks are saved.
-    And I click on "I know it" "checkbox" in the "doctor" "vocabgame_glossary > Word"
+    And I click on "I know this word" "checkbox" in the "doctor" "vocabgame_glossary > Word"
     And I wait until the page is ready
     And I reload the page
     And I set the field "Show" to "Words without marks"
     Then I should see "1 of 2 words"
     And I should see "My dream is to live in Spain."
     And I should not see "My mother is a doctor."
-    When I set the field "Show" to "I know it"
+    When I set the field "Show" to "I know this word"
     Then I should see "My mother is a doctor."
     And I should not see "My dream is to live in Spain."
 
@@ -88,5 +88,5 @@ Feature: Browse the words of a Vocabulary activity in a glossary
     And I click on "Save changes" "button" in the "Adding a Glossary game" "dialogue"
     Then I should see "My word list"
     When I click on "My word list" "link"
-    Then I should see "I know it" in the "Editing a Glossary game" "dialogue"
+    Then I should see "I know this word" in the "Editing a Glossary game" "dialogue"
     And I should see "B2" in the "Editing a Glossary game" "dialogue"

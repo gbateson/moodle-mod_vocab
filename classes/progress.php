@@ -62,7 +62,10 @@ class progress {
     /** A word's score counts towards passing and completing the stage. */
     const OUTCOME_SCORE = 0;
 
-    /** If a word's score is a success, the word passes the stage, however many successes it has had. */
+    /**
+     * If a word's score is a success, the word passes the stage, however many successes it has had,
+     * but the score does not count towards completing the stage.
+     */
     const OUTCOME_PASS = 1;
 
     /** If a word's score is a success, the word completes the stage, however many successes it has had. */
@@ -807,8 +810,14 @@ class progress {
      * @param float[] $scores word instance id => score, from 0 to 1. Words of the
      *      attempt that have no score get 0.
      * @param int|null $time when the words were scored.
+     * @param int $outcome OUTCOME_xxx, what a success does for a word.
      */
-    public function finish_attempt(\stdClass $attempt, array $scores, ?int $time = null): void {
+    public function finish_attempt(
+        \stdClass $attempt,
+        array $scores,
+        ?int $time = null,
+        int $outcome = self::OUTCOME_SCORE
+    ): void {
         global $DB;
         $time = $time ?? time();
         $usages = self::get_attempt_words($attempt->id);
@@ -830,6 +839,7 @@ class progress {
                 'wordusageid' => $usageid,
                 'score' => round(100 * $score, 2),
                 'timecreated' => $time,
+                'outcome' => $outcome,
             ]);
         }
         $attempt->status = self::ATTEMPT_FINISHED;
@@ -999,7 +1009,8 @@ class progress {
      * Count the successes in a word's scores at a stage, as the activity's
      * mastery settings say.
      *
-     * @param \stdClass[] $history scores (0 to 100) with timecreated, oldest first.
+     * @param \stdClass[] $history scores (0 to 100) with timecreated and, optionally, outcome, oldest first.
+     *      Successes that only pass the stage (OUTCOME_PASS) are interactions, but are not counted as successes.
      * @param \stdClass $stage the stage's record, with passcount and completecount.
      * @return array interactions, successes, timelastplayed, timelastsuccess, timedue, timepassed, timecompleted.
      */
@@ -1020,6 +1031,8 @@ class progress {
             if ((float) $item->score < $minscore) {
                 $counted[] = 0;
                 $run = 0;
+            } else if (($item->outcome ?? self::OUTCOME_SCORE) == self::OUTCOME_PASS) {
+                continue;
             } else if ($lastsuccess !== null && $time < $lastsuccess + $this->get_delay($successes, $completecount, $lastsuccess)) {
                 // Too soon after the last success that counted (spaced repetition).
                 $counted[] = null;

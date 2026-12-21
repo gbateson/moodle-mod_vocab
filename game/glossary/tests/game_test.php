@@ -171,14 +171,15 @@ final class game_test extends \advanced_testcase {
         $game->set_mark($userid, $id, word_marks::STUDIED, true);
         $this->assertNotEmpty($get()->timepassed);
         $this->assertEmpty($get()->timecompleted);
-        $this->assertEquals(1, $get()->successes);
+        $this->assertEquals(1, $get()->interactions);
+        $this->assertEquals(0, $get()->successes, 'One mark does not count towards completing the word.');
 
         $game->set_mark($userid, $id, word_marks::STUDIED, false);
         $this->assertNotEmpty($get()->timepassed, 'Progress is kept.');
         $game->set_mark($userid, $id, word_marks::NOTEBOOK, true);
         $this->assertEmpty($get()->timecompleted, 'One of the two marks was removed.');
         $game->set_mark($userid, $id, word_marks::STUDIED, true);
-        $this->assertEquals(2, $get()->successes, 'The mark was counted before.');
+        $this->assertEquals(2, $get()->interactions, 'The mark was counted before.');
         $this->assertNotEmpty($get()->timecompleted);
         $this->assertSame([2, 1, 0, 1], $game->get_progress()->get_counts($userid));
 
@@ -190,6 +191,31 @@ final class game_test extends \advanced_testcase {
         }
         $this->assertSame([2, 2, 0, 0], $game->get_progress()->get_counts($userid));
         $this->assertSame([true, ''], $game->get_progress()->get_game_state($game, $userid));
+    }
+
+    /**
+     * Even if one success is enough to complete a word, the glossary completes it only when it has all the marks.
+     */
+    public function test_set_mark_completes_only_with_all_marks(): void {
+        $game = $this->make_game([], [progress::STAGE_LEARN => [1, 1]]);
+        $this->add_entry();
+        $this->approve();
+        $userid = (int) $this->student->id;
+        $id = $this->get_wordinstanceid('doctor');
+        $get = fn() => $game->get_progress()->get_progress($userid)[$id][progress::STAGE_LEARN] ?? null;
+
+        // Looking at the glossary records nothing.
+        $game->export_for_student($userid);
+        $this->assertNull($get());
+
+        foreach ([word_marks::KNOWN, word_marks::STUDIED] as $mark) {
+            $game->set_mark($userid, $id, $mark, true);
+            $this->assertNotEmpty($get()->timepassed);
+            $this->assertEmpty($get()->timecompleted, "The word is not completed by the mark: $mark");
+        }
+        $game->set_mark($userid, $id, word_marks::NOTEBOOK, true);
+        $this->assertNotEmpty($get()->timecompleted);
+        $this->assertSame([2, 1, 0, 1], $game->get_progress()->get_counts($userid));
     }
 
     /**

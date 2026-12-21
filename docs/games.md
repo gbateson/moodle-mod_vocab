@@ -221,7 +221,9 @@ left), choose the levels of the samples, and filter the words by level or mark.
 - **Marks.** A student can mark each word as known, studied, or written in a
   notebook (`vocab_word_marks`). Teachers choose which marks count. The first
   time that a mark that counts is given, it is recorded as a success. One such
-  mark passes the word at the learn stage, and all of them complete it.
+  mark passes the word at the learn stage. Only all of them together complete
+  it: until then, marks do not count towards the stage's "Completed after".
+  Other games at the learn stage can also complete words.
   Removing a mark does not undo progress.
 - **Always open.** `gamebase::is_always_open()` is true, so students can still
   browse the glossary when all its words are completed.

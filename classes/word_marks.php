@@ -44,7 +44,7 @@ class word_marks {
     const MARKS = [self::KNOWN, self::STUDIED, self::NOTEBOOK];
 
     /**
-     * Get the name of a mark, as students see it, e.g. "I know it".
+     * Get the name of a mark, as students see it, e.g. "I know this word".
      *
      * @param string $mark one of MARKS.
      * @return string

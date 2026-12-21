@@ -28,7 +28,8 @@ use mod_vocab\word_marks;
  * Each word has a definition, a gloss and sample sentences at several levels, with translations
  * and audio. They come from the dictionary (see \mod_vocab\glossary). Students mark the words that
  * they know, have studied, or have written in their notebooks. Teachers choose which marks count:
- * a word passes the "learn" stage when it gets one of them, and completes it when it has them all.
+ * a word passes the "learn" stage when it gets one of them, and completes it only when it has them all,
+ * whatever number of successes the activity asks for.
  *
  * @package    vocabgame_glossary
  * @copyright  2026 Gordon Bateson
@@ -149,7 +150,8 @@ class game extends \mod_vocab\dictionarygame {
         if ($marked && in_array($mark, $counted, true) && isset($progress->get_stages()[$stage])) {
             if (!$record->timecounted) {
                 $attempt = $progress->start_attempt($this->instance, $userid, [$wordinstanceid], 0, ['mark' => $mark]);
-                $progress->finish_attempt($attempt, [$wordinstanceid => 1.0]);
+                // One mark only passes the word. If it now has them all, pass_word() completes it.
+                $progress->finish_attempt($attempt, [$wordinstanceid => 1.0], null, $progress::OUTCOME_PASS);
                 word_marks::set_counted($record);
             }
             $marks = word_marks::get_marks((int) $this->vocab->id, $userid)[$wordinstanceid];
