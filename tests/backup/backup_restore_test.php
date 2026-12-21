@@ -112,9 +112,15 @@ final class backup_restore_test extends \advanced_testcase {
      * @param \stdClass $course the course to restore into.
      * @param bool $userdata include students' attempts and progress.
      * @param bool $wholecourse back up the whole course, not only the activity.
+     * @param callable|null $between what to do after the backup and before the restore.
      * @return \stdClass the restored activity.
      */
-    protected function backup_and_restore(\stdClass $course, bool $userdata, bool $wholecourse = false): \stdClass {
+    protected function backup_and_restore(
+        \stdClass $course,
+        bool $userdata,
+        bool $wholecourse = false,
+        ?callable $between = null
+    ): \stdClass {
         global $CFG, $DB, $USER;
         $cm = get_coursemodule_from_instance('vocab', $this->vocab->id);
         $bc = new \backup_controller(
@@ -131,6 +137,9 @@ final class backup_restore_test extends \advanced_testcase {
         $folder = 'vocab-' . random_string(8);
         $file->extract_to_pathname(get_file_packer('application/vnd.moodle.backup'), "$CFG->tempdir/backup/$folder");
         $bc->destroy();
+        if ($between) {
+            $between();
+        }
 
         $before = $DB->get_fieldset_select('vocab', 'id', 'course = ?', [$course->id]);
         $rc = new \restore_controller(
@@ -347,6 +356,27 @@ final class backup_restore_test extends \advanced_testcase {
             $this->assertNotEmpty($records[0], $table);
             $this->assertSame($records[0], $records[1], $table);
         }
+    }
+
+    /**
+     * Restored on a site where no games have been used yet: games that are installed there are restored, with
+     * the attempts at them, and other games are skipped.
+     */
+    public function test_restore_on_new_site(): void {
+        global $DB;
+        $gameid = $DB->insert_record('vocab_games', (object) ['name' => 'notinstalled', 'enabled' => 1]);
+        $other = $DB->get_record('vocab_game_instances', ['id' => $this->quizid]);
+        $DB->insert_record('vocab_game_instances', (object) (['gameid' => $gameid, 'sortorder' => 99] + (array) $other));
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->enrol_user($this->student->id, $course->id, 'student');
+        $vocab = $this->backup_and_restore($course, true, false, fn() => $DB->delete_records('vocab_games'));
+
+        $instances = array_values(progress::create($vocab->id)->get_game_instances(false));
+        $this->assertSame(['quiz', 'quiz'], array_column($instances, 'name'));
+        $this->assertSame('Fruit quiz', $instances[0]->title);
+        $this->assertSame(1, $DB->count_records('vocab_game_attempts', ['gameinstanceid' => $instances[0]->id]));
+        $this->assertSame(['quiz'], $DB->get_fieldset_select('vocab_games', 'name', ''));
+        $this->assertSame(2, $DB->count_records('vocab_game_instances', ['vocabid' => $vocab->id]));
     }
 
     /**

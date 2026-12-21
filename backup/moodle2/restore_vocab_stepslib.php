@@ -191,12 +191,13 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
         global $DB;
         $data = (object) $data;
         $oldid = $data->id;
-        if (!$gameid = $DB->get_field('vocab_games', 'id', ['name' => $data->game])) {
+        if (!array_key_exists($data->game, \core_component::get_plugin_list('vocabgame'))) {
             $this->log('Game "' . $data->game . '" is not installed, so it was not restored.', backup::LOG_WARNING);
             return;
         }
         $data->vocabid = $this->get_new_parentid('vocab');
-        $data->gameid = $gameid;
+        // On a site where this game has not been used yet, it is added to the list of games.
+        $data->gameid = \mod_vocab\progress::get_gameid($data->game);
         $newitemid = $DB->insert_record('vocab_game_instances', $data); // The "configdata" is mapped in after_restore().
         $this->set_mapping('vocab_game_instance', $oldid, $newitemid);
         $this->gameinstanceids[$newitemid] = $newitemid;
