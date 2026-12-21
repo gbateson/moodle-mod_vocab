@@ -58,6 +58,20 @@
     margin-top: 0px; /* override 50px */
 }
 
+/** show the results chart and the word list side by side, if there is room for both */
+.path-mod-vocab .vocab-results-and-wordlist {
+    display: flex;
+    flex-wrap: wrap;
+}
+.path-mod-vocab .vocab-results-and-wordlist .vocab-results {
+    flex: 1 1 360px;
+    max-width: 480px;
+}
+.path-mod-vocab .vocab-results-and-wordlist .vocab-wordlist {
+    flex: 1 1 280px;
+    max-width: 380px;
+}
+
 .path-mod-vocab .vocab-results .alert {
     max-width: 360px;
 }
