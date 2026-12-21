@@ -1071,8 +1071,9 @@ class report {
         foreach ($stages as $stage => $settings) {
             $record = $row['records'][$stage] ?? null;
             $needed = max((int) $settings->passcount, (int) $settings->completecount);
-            $row['stage' . $stage] = $this->renderer->stage_mark($stage, $record) .
-                html_writer::span(min($needed, (int) ($record->successes ?? 0)) . " / $needed", 'ms-2 ml-2 text-nowrap');
+            $count = html_writer::span(min($needed, (int) ($record->successes ?? 0)) . " / $needed", 'ms-2 ml-2');
+            // Keep the mark and the numbers on one line.
+            $row['stage' . $stage] = html_writer::span($this->renderer->stage_mark($stage, $record) . $count, 'text-nowrap');
         }
         $row['successrate'] = $this->percent($row['successrate']);
         $row['last'] = $this->time($row['last']);
