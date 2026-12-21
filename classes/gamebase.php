@@ -467,6 +467,15 @@ abstract class gamebase {
     }
 
     /**
+     * An attempt at this game was deleted by a teacher, e.g. to let the game forget that it counted.
+     *
+     * @param \stdClass $attempt the attempt, as it was.
+     * @param int[] $wordinstanceids its words.
+     */
+    public static function attempt_deleted(\stdClass $attempt, array $wordinstanceids): void {
+    }
+
+    /**
      * Get the progress object for the activity.
      *
      * @return progress

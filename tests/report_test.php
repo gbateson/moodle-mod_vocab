@@ -19,6 +19,10 @@ namespace mod_vocab;
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_vocab\report::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_vocab\progress::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_vocab\event\report_viewed::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_vocab\event\scores_changed::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_vocab\event\attempt_deleted::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_vocab\event\word_completion_changed::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_vocab\form\scores::class)]
 /**
  * Tests for the reports about what students have done.
  *
@@ -28,6 +32,10 @@ namespace mod_vocab;
  * @covers     \mod_vocab\report
  * @covers     \mod_vocab\progress
  * @covers     \mod_vocab\event\report_viewed
+ * @covers     \mod_vocab\event\scores_changed
+ * @covers     \mod_vocab\event\attempt_deleted
+ * @covers     \mod_vocab\event\word_completion_changed
+ * @covers     \mod_vocab\form\scores
  */
 final class report_test extends \advanced_testcase {
     /** @var \stdClass */
@@ -62,6 +70,7 @@ final class report_test extends \advanced_testcase {
         progress::add_game_instance($this->vocab->id, 'memory', progress::STAGE_LEARN, [], 'Pairs');
         progress::add_game_instance($this->vocab->id, 'quiz', progress::STAGE_RECALL, []);
         $this->users['teacher'] = $generator->create_and_enrol($this->course, 'teacher');
+        $this->users['editor'] = $generator->create_and_enrol($this->course, 'editingteacher');
         foreach (['ann', 'bob', 'cat'] as $name) {
             $user = ['firstname' => ucfirst($name), 'lastname' => 'Student'];
             $this->users[$name] = $generator->create_and_enrol($this->course, 'student', $user);
@@ -273,6 +282,323 @@ final class report_test extends \advanced_testcase {
         $this->assertSame(['Ann Student'], array_column($this->get_cells($report->export_students()['sections'][0]), 0));
         $this->assertTrue($report->can_view_student((int) $this->users['ann']->id));
         $this->assertFalse($report->can_view_student((int) $this->users['bob']->id));
+    }
+
+    /**
+     * Get the word attempts of an attempt.
+     *
+     * @param \stdClass $attempt
+     * @return int[] word => word attempt id.
+     */
+    protected function get_word_attempts(\stdClass $attempt): array {
+        global $DB;
+        $sql = 'SELECT vw.word, vwa.id
+                  FROM {vocab_word_attempts} vwa
+                  JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                  JOIN {vocab_word_instances} vwi ON vwi.id = vwu.wordinstanceid
+                  JOIN {vocab_words} vw ON vw.id = vwi.wordid
+                 WHERE vwu.gameattemptid = ?';
+        return $DB->get_records_sql_menu($sql, [$attempt->id]);
+    }
+
+    /**
+     * A teacher changes scores: the attempt's score, and the student's progress and grade, are updated,
+     * in the gradebook too, and the original scores are kept.
+     */
+    public function test_change_scores(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/gradelib.php');
+        $this->make_activity(['grademax' => 100, 'gradepartial' => 0]);
+        $ann = $this->users['ann'];
+        $teacher = $this->users['teacher'];
+        $id = (int) $this->attempts['annquiz']->id;
+        $report = $this->get_report('teacher');
+        $progress = progress::create((int) $this->vocab->id);
+        $gradebook = function () use ($ann) {
+            $grades = grade_get_grades($this->course->id, 'mod', 'vocab', $this->vocab->id, $ann->id);
+            return (float) $grades->items[0]->grades[$ann->id]->grade;
+        };
+        $this->assertEqualsWithDelta(33.33, $gradebook(), 0.01);
+
+        // A success becomes a failure, so the word is no longer completed.
+        $sink = $this->redirectEvents();
+        $wordattemptid = $this->get_word_attempts($this->attempts['annquiz'])['apple'];
+        $this->assertSame(1, $report->change_scores($report->get_attempt($id), [$wordattemptid => 50.5]));
+        $events = array_values(array_filter($sink->get_events(), fn($event) => $event instanceof event\scores_changed));
+        $sink->close();
+        $this->assertCount(1, $events);
+        $this->assertEquals([$id, $ann->id, 1], [$events[0]->objectid, $events[0]->relateduserid, $events[0]->other['count']]);
+        $this->assertStringContainsString('changed 1 scores', $events[0]->get_description());
+        $this->assertEquals($id, $events[0]->get_url()->get_param('attemptid'));
+        $this->assertEquals(50.5, $report->get_attempt($id)->score);
+        $record = $progress->get_progress((int) $ann->id)[$this->ids['apple']][progress::STAGE_RECALL];
+        $this->assertEquals(1, $record->successes);
+        $this->assertNotEmpty($record->timepassed);
+        $this->assertEmpty($record->timecompleted);
+        $this->assertEquals(0, $gradebook());
+
+        // The report shows teachers who changed it, and students only what it was.
+        $cells = $this->get_cells($report->export_attempt($report->get_attempt($id), $ann)['sections'][0]);
+        $this->assertStringContainsString('100% to 51% by ' . fullname($teacher), $cells[0][3]);
+        $report = $this->get_report('ann');
+        $data = $report->export_attempt($report->get_attempt($id), $ann);
+        $this->assertStringContainsString('Was 100%', $this->get_cells($data['sections'][0])[0][3]);
+        $this->assertStringNotContainsString(fullname($teacher), json_encode($data));
+        $this->assertSame('', $data['buttons']);
+
+        // The score is changed back, and every change is kept. The same score is not a change.
+        $report = $this->get_report('teacher');
+        $this->assertSame(1, $report->change_scores($report->get_attempt($id), [$wordattemptid => 100]));
+        $this->assertSame(0, $report->change_scores($report->get_attempt($id), [$wordattemptid => 100]));
+        $changes = progress::get_score_changes($id)[$wordattemptid];
+        $this->assertEquals([100, 50.5], array_column($changes, 'oldscore'));
+        $this->assertEquals([$teacher->id, $teacher->id], array_column($changes, 'userid'));
+        $this->assertEqualsWithDelta(33.33, $gradebook(), 0.01);
+    }
+
+    /**
+     * Raising one score of an attempt leaves the others as they were, and scores of other attempts are ignored.
+     */
+    public function test_change_one_score(): void {
+        global $DB;
+        $this->make_activity();
+        $report = $this->get_report('teacher');
+        $id = (int) $this->attempts['annpairs']->id;
+        $words = $this->get_word_attempts($this->attempts['annpairs']);
+        $other = $this->get_word_attempts($this->attempts['bobpairs'])['apple'];
+        $this->assertSame(1, $report->change_scores($report->get_attempt($id), [$words['banana'] => 90, $other => 0]));
+        $this->assertEquals(95, $report->get_attempt($id)->score);
+        $this->assertEquals(100, $DB->get_field('vocab_word_attempts', 'score', ['id' => $words['apple']]));
+        $this->assertEquals(100, $DB->get_field('vocab_word_attempts', 'score', ['id' => $other]));
+        $progress = progress::create((int) $this->vocab->id)->get_progress((int) $this->users['ann']->id);
+        $this->assertNotEmpty($progress[$this->ids['banana']][progress::STAGE_LEARN]->timecompleted);
+    }
+
+    /**
+     * The form shows the scores as they are, and accepts only numbers from 0 to 100.
+     */
+    public function test_scores_form(): void {
+        $this->make_activity();
+        $report = $this->get_report('teacher');
+        $attempt = $report->get_attempt((int) $this->attempts['annpairs']->id);
+        $words = $this->get_word_attempts($attempt);
+        $report->change_scores($attempt, [$words['apple'] => 50, $words['banana'] => 66.67]);
+        $data = $report->export_scores_form($attempt, $this->users['ann'], $report->get_scores_form($attempt));
+        $html = $data['sections'][0]['html'];
+        $this->assertMatchesRegularExpression('~name="score\[' . $words['apple'] . '\]"[^>]*value="50"~s', $html);
+        $this->assertMatchesRegularExpression('~name="score\[' . $words['banana'] . '\]"[^>]*value="66.67"~s', $html);
+
+        $form = $report->get_scores_form($attempt);
+        $values = ['0' => true, '100' => true, '12.5' => true, '80%' => true];
+        $values += ['' => false, 'x' => false, '-1' => false, '101' => false];
+        foreach ($values as $value => $valid) {
+            $errors = $form->validation(['score' => [$words['apple'] => (string) $value, $words['banana'] => '1']], []);
+            $this->assertSame($valid ? [] : ['group' . $words['apple']], array_keys($errors), "'$value'");
+        }
+
+        form\scores::mock_submit(['score' => [$words['apple'] => '20', $words['banana'] => '30.5']]);
+        $this->assertSame([$words['apple'] => 20.0, $words['banana'] => 30.5], array_map(
+            'floatval',
+            $report->get_scores_form($attempt)->get_scores()
+        ));
+
+        // An attempt that is not finished has no scores to change.
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage('This attempt has no scores to change');
+        $report->get_scores_form($report->get_attempt((int) $this->attempts['bobquiz']->id));
+    }
+
+    /**
+     * A teacher deletes an attempt, with its scores and their changes, and the student's progress is updated.
+     */
+    public function test_delete_attempt(): void {
+        global $DB;
+        $this->make_activity();
+        $ann = $this->users['ann'];
+        $report = $this->get_report('editor');
+        $attempt = $report->get_attempt((int) $this->attempts['annpairs']->id);
+        $wordattemptid = $this->get_word_attempts($attempt)['apple'];
+        $report->change_scores($attempt, [$wordattemptid => 90]);
+        $sink = $this->redirectEvents();
+        $report->delete_attempt($attempt);
+        $events = array_filter($sink->get_events(), fn($event) => $event instanceof event\attempt_deleted);
+        $sink->close();
+        $this->assertCount(1, $events);
+        $this->assertStringContainsString("'$attempt->id'", reset($events)->get_description());
+        $this->assertFalse($DB->record_exists('vocab_game_attempts', ['id' => $attempt->id]));
+        $this->assertFalse($DB->record_exists('vocab_word_attempts', ['id' => $wordattemptid]));
+        $this->assertSame(0, $DB->count_records('vocab_score_changes'));
+
+        // Ann has not started "banana" now, and her other attempts at "apple" still count.
+        $progress = progress::create((int) $this->vocab->id);
+        $this->assertSame([3, 0, 1, 2], $progress->get_counts((int) $ann->id));
+        $apple = $progress->get_progress((int) $ann->id)[$this->ids['apple']];
+        $this->assertArrayNotHasKey(progress::STAGE_LEARN, $apple);
+        $this->assertNotEmpty($apple[progress::STAGE_RECALL]->timecompleted);
+
+        // An attempt that is not finished can be deleted too.
+        $report->delete_attempt($report->get_attempt((int) $this->attempts['bobquiz']->id));
+        $this->assertSame(1, $DB->count_records('vocab_game_attempts', ['userid' => $this->users['bob']->id]));
+    }
+
+    /**
+     * A teacher marks words as completed, whether or not the student has started them, and undoes that.
+     */
+    public function test_set_word_completed(): void {
+        $this->make_activity();
+        $bob = $this->users['bob'];
+        $report = $this->get_report('teacher');
+        $progress = progress::create((int) $this->vocab->id);
+        $before = $progress->get_progress((int) $bob->id)[$this->ids['apple']];
+        $sink = $this->redirectEvents();
+        foreach (['apple', 'cherry'] as $word) {
+            $this->assertTrue($report->set_word_completed((int) $bob->id, $this->ids[$word], true));
+            $this->assertFalse($report->set_word_completed((int) $bob->id, $this->ids[$word], true));
+        }
+        $this->assertSame([3, 2, 0, 1], $progress->get_counts((int) $bob->id));
+        $this->assertEqualsWithDelta(66.67, $progress->get_grade((int) $bob->id), 0.01);
+        $cells = $this->get_cells($report->export_student($bob)['sections'][0]);
+        $this->assertStringContainsString('Marked as completed by ' . fullname($this->users['teacher']), $cells[0][6]);
+        $this->assertStringContainsString('Undo', $cells[0][6]);
+        $this->assertSame('Mark as completed', $cells[1][6]);
+
+        // The student sees that a teacher did it, but not who, and has no buttons.
+        $data = $this->get_report('bob')->export_student($bob);
+        $cells = $this->get_cells($data['sections'][0]);
+        $this->assertStringContainsString('Marked as completed by a teacher', $cells[0][6]);
+        $this->assertStringNotContainsString('Undo', $cells[0][6]);
+        $this->assertSame('', $cells[1][6]);
+
+        // A lower score does not undo what the teacher decided.
+        $report = $this->get_report('teacher');
+        $attempt = $report->get_attempt((int) $this->attempts['bobpairs']->id);
+        $wordattemptid = $this->get_word_attempts($attempt)['apple'];
+        $report->change_scores($attempt, [$wordattemptid => 0]);
+        $this->assertSame([3, 2, 0, 1], $progress->get_counts((int) $bob->id));
+        $report->change_scores($attempt, [$wordattemptid => 100]);
+
+        foreach (['apple', 'cherry'] as $word) {
+            $this->assertTrue($report->set_word_completed((int) $bob->id, $this->ids[$word], false));
+            $this->assertFalse($report->set_word_completed((int) $bob->id, $this->ids[$word], false));
+        }
+        $this->assertSame([3, 0, 1, 2], $progress->get_counts((int) $bob->id));
+        $after = $progress->get_progress((int) $bob->id)[$this->ids['apple']];
+        $this->assertNotEmpty($before[progress::STAGE_LEARN]->timecompleted);
+        $this->assertNotEmpty($after[progress::STAGE_LEARN]->timecompleted);
+        $events = array_values(array_filter($sink->get_events(), fn($e) => $e instanceof event\word_completion_changed));
+        $this->assertSame([1, 1, 0, 0], array_map(fn($event) => $event->other['completed'], $events));
+        $this->assertStringContainsString(' marked ', $events[0]->get_description());
+        $this->assertStringContainsString(' unmarked ', $events[2]->get_description());
+    }
+
+    /**
+     * Data for test_change_access().
+     *
+     * @return array[]
+     */
+    public static function change_access_provider(): array {
+        return [
+            'A student cannot change their own scores' => ['ann', '', ''],
+            'A non-editing teacher cannot delete attempts' => ['teacher', '', 'scores'],
+            'A teacher who may not change scores' => ['editor', 'mod/vocab:changescores', 'delete'],
+            'A teacher who may not delete attempts' => ['editor', 'mod/vocab:deleteattempts', 'scores'],
+            'A teacher who may not see reports' => ['editor', 'mod/vocab:viewreports', ''],
+        ];
+    }
+
+    /**
+     * Only those who may change scores and delete attempts can do so.
+     *
+     * @param string $name who tries it.
+     * @param string $prohibited a capability to take away from teachers.
+     * @param string $allowed what they can still do: "scores", "delete" or "".
+     * @dataProvider change_access_provider
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('change_access_provider')]
+    public function test_change_access(string $name, string $prohibited, string $allowed): void {
+        global $DB;
+        $this->make_activity();
+        if ($prohibited) {
+            $roleid = $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
+            assign_capability($prohibited, CAP_PROHIBIT, $roleid, \context_module::instance($this->vocab->cmid)->id, true);
+        }
+        $report = $this->get_report($name);
+        $ann = (int) $this->users['ann']->id;
+        $this->assertSame($allowed === 'scores', $report->can_change_scores($ann));
+        $this->assertSame($allowed === 'delete', $report->can_delete_attempts($ann));
+        $attempt = $report->get_attempt((int) $this->attempts['annpairs']->id);
+        $actions = [
+            'scores' => [
+                fn() => $report->change_scores($attempt, []),
+                fn() => $report->get_scores_form($attempt),
+                fn() => $report->set_word_completed($ann, $this->ids['cherry'], true),
+            ],
+            'delete' => [fn() => $report->delete_attempt($attempt)],
+        ];
+        unset($actions[$allowed]);
+        foreach (array_merge(...array_values($actions)) as $action) {
+            try {
+                $action();
+                $this->fail('This user should not be able to do this.');
+            } catch (\required_capability_exception $e) {
+                $this->assertSame('nopermissions', $e->errorcode);
+            }
+        }
+    }
+
+    /**
+     * Teachers who may change grades get a link to the gradebook, and see a grade that was changed there.
+     */
+    public function test_gradebook_link(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/gradelib.php');
+        $this->make_activity(['grademax' => 100]);
+        $ann = $this->users['ann'];
+        $this->assertArrayNotHasKey('url', $this->get_report('teacher')->export_student($ann)['summary'][3]);
+        $summary = $this->get_report('editor')->export_student($ann)['summary'][3];
+        $this->assertStringContainsString("userid=$ann->id", $summary['url']);
+        $this->assertSame('', $summary['note']);
+        $item = \grade_item::fetch(['itemtype' => 'mod', 'itemmodule' => 'vocab', 'iteminstance' => $this->vocab->id]);
+        $item->update_final_grade($ann->id, 75, 'gradebook');
+        $summary = $this->get_report('editor')->export_student($ann)['summary'][3];
+        $this->assertStringContainsString('75', $summary['note']);
+        $this->assertSame('33%', $summary['value']);
+    }
+
+    /**
+     * When a teacher deletes the attempt of a mark in a glossary, or lowers its score, the word is no longer
+     * completed, and after it is deleted, the mark can count again.
+     */
+    public function test_glossary_mark(): void {
+        global $DB;
+        $this->make_activity();
+        $cat = (int) $this->users['cat']->id;
+        $wordinstanceid = $this->ids['cherry'];
+        $progress = progress::create((int) $this->vocab->id);
+        $attempts = $this->getDataGenerator()->get_plugin_generator('mod_vocab');
+        $attempt = $attempts->create_game_attempt([
+            'vocabid' => $this->vocab->id, 'userid' => $cat, 'game' => 'quiz', 'words' => 'cherry', 'scores' => '100',
+        ]);
+        $instance = $progress->get_game_instances(false)[$attempt->gameinstanceid];
+        $progress->pass_word($cat, $wordinstanceid, $instance, true);
+        $completed = fn() => !empty($progress->get_progress($cat)[$wordinstanceid][progress::STAGE_RECALL]->timecompleted);
+        $this->assertTrue($completed());
+
+        $report = $this->get_report('editor');
+        $wordattemptid = $this->get_word_attempts($attempt)['cherry'];
+        $report->change_scores($report->get_attempt((int) $attempt->id), [$wordattemptid => 10]);
+        $this->assertFalse($completed());
+        $report->change_scores($report->get_attempt((int) $attempt->id), [$wordattemptid => 100]);
+        $this->assertTrue($completed());
+        $report->delete_attempt($report->get_attempt((int) $attempt->id));
+        $this->assertFalse($completed());
+
+        word_marks::set_mark($cat, $wordinstanceid, word_marks::KNOWN, true);
+        $DB->set_field('vocab_word_marks', 'timecounted', time(), ['userid' => $cat]);
+        $class = gamebase::get_class('glossary');
+        $deleted = (object) ['userid' => $cat, 'data' => json_encode(['mark' => word_marks::KNOWN])];
+        $class::attempt_deleted($deleted, [$wordinstanceid]);
+        $this->assertEquals(0, $DB->get_field('vocab_word_marks', 'timecounted', ['userid' => $cat]));
     }
 
     /**

@@ -110,4 +110,18 @@ class word_marks {
         $record->timecounted = time();
         $DB->set_field(self::TABLE, 'timecounted', $record->timecounted, ['id' => $record->id]);
     }
+
+    /**
+     * Forget that a mark has counted as a success, so that it can count again.
+     *
+     * @param int $userid
+     * @param int $wordinstanceid
+     * @param string $mark
+     */
+    public static function reset_counted(int $userid, int $wordinstanceid, string $mark): void {
+        global $DB;
+        $DB->set_field(self::TABLE, 'timecounted', 0, [
+            'userid' => $userid, 'wordinstanceid' => $wordinstanceid, 'mark' => $mark,
+        ]);
+    }
 }

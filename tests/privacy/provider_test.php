@@ -113,7 +113,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
             return $item->get_name();
         }, $items);
         $expected = [
-            'vocab_game_attempts', 'vocab_word_attempts', 'vocab_word_stages', 'vocab_word_states', 'vocab_word_marks',
+            'vocab_game_attempts', 'vocab_word_attempts', 'vocab_score_changes',
+            'vocab_word_stages', 'vocab_word_states', 'vocab_word_marks',
             'core_question',
         ];
         foreach ($expected as $name) {
@@ -156,6 +157,59 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->assertEqualsCanonicalizing(['cat', 'dog'], array_column($data->wordprogress, 'word'));
         $this->assertNotEmpty($data->wordprogress[0]->timecompleted);
         $this->assertSame(['I know it'], array_column($data->wordmarks, 'mark'));
+    }
+
+    /**
+     * The changes that a teacher made to a student's scores and progress are exported for both of them. If
+     * the teacher's data is deleted, the student keeps the changes, without the teacher.
+     */
+    public function test_teacher_changes(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->make_data();
+        $student = $this->students[0];
+        $teacher = $this->getDataGenerator()->create_user();
+        $marker = $this->getDataGenerator()->create_user();
+        $progress = progress::create($this->vocab->id);
+        $attempt = $DB->get_record('vocab_game_attempts', ['userid' => $student->id], '*', MUST_EXIST);
+        $sql = 'SELECT vwa.id
+                  FROM {vocab_word_attempts} vwa
+                  JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                 WHERE vwu.gameattemptid = ?';
+        $ids = $DB->get_fieldset_sql($sql, [$attempt->id]);
+        $progress->change_scores($attempt, [$ids[0] => 25], (int) $teacher->id);
+        $wordinstanceid = (int) key($progress->get_words());
+        $progress->complete_word((int) $this->students[1]->id, $wordinstanceid, (int) $marker->id);
+
+        foreach ([$teacher, $marker] as $user) {
+            $contextids = provider::get_contexts_for_userid((int) $user->id)->get_contextids();
+            $this->assertEquals([$this->context->id], $contextids);
+        }
+        $userlist = new userlist($this->context, 'mod_vocab');
+        provider::get_users_in_context($userlist);
+        $expected = array_merge(array_column($this->students, 'id'), [$teacher->id, $marker->id]);
+        $this->assertEqualsCanonicalizing($expected, $userlist->get_userids());
+
+        $export = function ($user) {
+            writer::reset();
+            $this->export_context_data_for_user((int) $user->id, $this->context, 'mod_vocab');
+            return writer::with_context($this->context)->get_data([]);
+        };
+        $changes = array_merge(...array_column($export($student)->attempts[0]->words, 'changes'));
+        $this->assertEquals([100, 25], [$changes[0]->oldscore, $changes[0]->newscore]);
+        $this->assertNotEmpty(array_filter(array_column($export($this->students[1])->wordprogress, 'completedbyteacher')));
+        $data = $export($teacher);
+        $this->assertEquals([25], array_column($data->scorechanges, 'newscore'));
+        $this->assertSame([], $data->attempts);
+        $this->assertCount(1, $export($marker)->completions);
+
+        provider::delete_data_for_users(new approved_userlist($this->context, 'mod_vocab', [$teacher->id, $marker->id]));
+        $this->assertEquals([0], $DB->get_fieldset_select('vocab_score_changes', 'userid', ''));
+        $this->assertFalse($DB->record_exists('vocab_word_stages', ['overriderid' => $marker->id]));
+        $this->assertTrue($DB->record_exists_select('vocab_word_stages', 'timeoverridden > 0'));
+        $this->assertSame([1, 3, 1], $this->count_data($student));
+        provider::delete_data_for_user(new approved_contextlist($student, 'mod_vocab', [$this->context->id]));
+        $this->assertSame(0, $DB->count_records('vocab_score_changes'));
     }
 
     /**

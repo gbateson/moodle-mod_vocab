@@ -1430,6 +1430,7 @@ class form extends \mod_vocab\toolform {
             'vocab_games', // Not needed?
             'vocab_game_attempts',
             'vocab_game_instances',
+            'vocab_score_changes',
             'vocab_stages',
             'vocab_word_attempts',
             'vocab_word_instances',

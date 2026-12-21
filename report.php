@@ -36,6 +36,7 @@ $attemptid = optional_param('attemptid', 0, PARAM_INT); // The report about an a
 $sort = optional_param('sort', '', PARAM_ALPHA);
 $desc = optional_param('desc', 0, PARAM_BOOL);
 $page = optional_param('page', 0, PARAM_INT);
+$action = optional_param('action', '', PARAM_ALPHA); // What a teacher changes: scores, delete, complete or undo.
 
 $vocab = \mod_vocab\activity::create();
 $vocab->require_login();
@@ -80,7 +81,43 @@ $vocab->setup_page($url, $vocab->name . ': ' . get_string('reports', 'mod_vocab'
     'description' => '',
 ]);
 
-switch ($name) {
+// Changes by teachers. The report checks that this user may make them.
+$form = null;
+$confirm = '';
+if ($action === 'scores' && $attempt) {
+    $form = $report->get_scores_form($attempt);
+    if ($form->is_cancelled()) {
+        redirect($url);
+    }
+    if (($scores = $form->get_scores()) !== null) {
+        $count = $report->change_scores($attempt, $scores);
+        redirect($url, get_string($count ? 'scoreschanged' : 'scoresnotchanged', 'mod_vocab', $count));
+    }
+} else if ($action === 'delete' && $attempt) {
+    if (!$report->can_delete_attempts($userid)) {
+        throw new required_capability_exception($vocab->context, 'mod/vocab:deleteattempts', 'nopermissions', '');
+    }
+    if (optional_param('confirm', 0, PARAM_BOOL)) {
+        require_sesskey();
+        $report->delete_attempt($attempt);
+        redirect($report->get_url(['userid' => $userid]), get_string('attemptdeleted', 'mod_vocab'));
+    }
+    $confirm = $OUTPUT->confirm(
+        get_string('deleteattemptconfirm', 'mod_vocab', s(fullname($user))),
+        new moodle_url($url, ['action' => 'delete', 'confirm' => 1]),
+        $url
+    );
+} else if (($action === 'complete' || $action === 'undo') && $name === 'student') {
+    require_sesskey();
+    $report->set_word_completed($userid, $wordinstanceid, $action === 'complete');
+    $message = ($action === 'complete') ? 'wordmarkedcompleted' : 'wordunmarkedcompleted';
+    redirect($url, get_string($message, 'mod_vocab'));
+}
+
+switch ($form ? 'form' : $name) {
+    case 'form':
+        $data = $report->export_scores_form($attempt, $user, $form);
+        break;
     case 'attempt':
         $data = $report->export_attempt($attempt, $user);
         break;
@@ -97,13 +134,16 @@ switch ($name) {
         $data = $report->export_students();
 }
 
-\mod_vocab\event\report_viewed::create([
-    'context' => $vocab->context,
-    'relateduserid' => $userid ?: null,
-    'other' => ['report' => $name, 'params' => $params],
-])->trigger();
+if (!$form && !$confirm) {
+    \mod_vocab\event\report_viewed::create([
+        'context' => $vocab->context,
+        'relateduserid' => $userid ?: null,
+        'other' => ['report' => $name, 'params' => $params],
+    ])->trigger();
+}
 
 echo $renderer->header();
+echo $confirm;
 echo $renderer->render_from_template('mod_vocab/report', $data);
 echo $renderer->single_button($vocab->view_url(), get_string('returntoactivity', 'mod_vocab'), 'get');
 echo $renderer->footer();

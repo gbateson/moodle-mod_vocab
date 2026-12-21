@@ -11,13 +11,15 @@ Feature: See what students have done in a Vocabulary activity
     And the following "users" exist:
       | username | firstname | lastname |
       | teacher1 | Teacher   | 1        |
+      | teacher2 | Teacher   | 2        |
       | student1 | Ann       | Smith    |
       | student2 | Bob       | Jones    |
     And the following "course enrolments" exist:
-      | user     | course | role    |
-      | teacher1 | C1     | teacher |
-      | student1 | C1     | student |
-      | student2 | C1     | student |
+      | user     | course | role           |
+      | teacher1 | C1     | teacher        |
+      | teacher2 | C1     | editingteacher |
+      | student1 | C1     | student        |
+      | student2 | C1     | student        |
     And the following "activity" exists:
       | activity        | vocab   |
       | course          | C1      |
@@ -54,6 +56,34 @@ Feature: See what students have done in a Vocabulary activity
     Then "banana" "table_row" should appear before "apple" "table_row"
     When I click on "banana" "link" in the "region-main" "region"
     Then I should see "0%" in the "Ann Smith" "table_row"
+
+  Scenario: A teacher changes scores, marks a word as completed, and deletes an attempt
+    Given I am on the "vocab1" "Activity" page logged in as "teacher2"
+    And I click on "Reports" "link" in the "region-main" "region"
+    And I click on "Ann Smith" "link" in the "region-main" "region"
+    When I press "Mark \"banana\" as completed"
+    Then I should see "The word was marked as completed."
+    And I should see "Marked as completed by Teacher 2" in the "banana" "table_row"
+    When I press "Undo marking \"banana\" as completed"
+    Then I should see "The word is no longer marked as completed by a teacher."
+    And I should not see "Marked as completed by" in the "banana" "table_row"
+    When I click on "Pairs" "link" in the "region-main" "region"
+    And I press "Change scores"
+    And I set the field "Score for banana" to "101"
+    And I press "Save changes"
+    Then I should see "Enter a number from 0 to 100."
+    When I set the field "Score for banana" to "90"
+    And I press "Save changes"
+    Then I should see "Scores changed: 1"
+    And I should see "0% to 90% by Teacher 2" in the "banana" "table_row"
+    And I should not see "Teacher 2" in the "apple" "table_row"
+    When I press "Delete attempt"
+    And I press "Cancel"
+    And I press "Delete attempt"
+    And I press "Continue"
+    Then I should see "The attempt was deleted."
+    And "Pairs" "table_row" should not exist
+    And "Cards" "table_row" should exist
 
   @javascript
   Scenario: A student sees only their own report

@@ -678,6 +678,16 @@ class activity {
     }
 
     /**
+     * Return TRUE is user has capability "mod/vocab:changescores". Otherwise, FALSE.
+     *
+     * @param mixed $user (optional, default=null) a user record, or null for the current user.
+     * @return bool
+     */
+    public function can_changescores($user = null) {
+        return $this->can('changescores', $user);
+    }
+
+    /**
      * Return TRUE is user has capability "mod/vocab:view". Otherwise, FALSE.
      *
      * @param mixed $user a user id or object. By default (null) the current $USER's permissions will be checked.

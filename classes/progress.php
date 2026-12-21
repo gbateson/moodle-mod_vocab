@@ -59,6 +59,15 @@ class progress {
     /** A game attempt that is finished. */
     const ATTEMPT_FINISHED = 1;
 
+    /** A word's score counts towards passing and completing the stage. */
+    const OUTCOME_SCORE = 0;
+
+    /** If a word's score is a success, the word passes the stage, however many successes it has had. */
+    const OUTCOME_PASS = 1;
+
+    /** If a word's score is a success, the word completes the stage, however many successes it has had. */
+    const OUTCOME_COMPLETE = 2;
+
     /** The first delay of an expanding delay (spaced repetition). */
     const EXPANDING_DELAY = DAYSECS;
 
@@ -838,24 +847,58 @@ class progress {
     /**
      * Let a word pass a stage, and maybe complete it, however many successes it has had,
      * e.g. when a student marks it as known in a glossary. Then update the student's grade.
+     * This is kept with the word's latest success in the game, so that it is undone if a teacher
+     * deletes that attempt, or lowers its score.
      *
      * @param int $userid
      * @param int $wordinstanceid
-     * @param string $stage
+     * @param \stdClass $instance the game instance.
      * @param bool $complete whether the word also completes the stage.
      */
-    public function pass_word(int $userid, int $wordinstanceid, string $stage, bool $complete): void {
+    public function pass_word(int $userid, int $wordinstanceid, \stdClass $instance, bool $complete): void {
         global $DB;
-        if (!$record = $this->recalculate($userid, $wordinstanceid, $stage)) {
-            return; // The activity does not use this stage.
+        $sql = 'SELECT vwa.id, vwa.outcome
+                  FROM {vocab_word_attempts} vwa
+                  JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                  JOIN {vocab_game_attempts} vga ON vga.id = vwu.gameattemptid
+                 WHERE vga.userid = ? AND vga.gameinstanceid = ? AND vga.stage = ?
+                       AND vwu.wordinstanceid = ? AND vwa.score >= ?
+              ORDER BY vwa.timecreated DESC, vwa.id DESC';
+        $params = [$userid, $instance->id, $instance->stage, $wordinstanceid, $this->get_success_score()];
+        if (!$latest = $DB->get_records_sql($sql, $params, 0, 1)) {
+            return; // The word has had no success in this game, e.g. because a teacher lowered its scores.
         }
-        $time = time();
-        $record->timepassed = $record->timepassed ?: $time;
-        if ($complete) {
-            $record->timecompleted = $record->timecompleted ?: $time;
-        }
-        $DB->update_record('vocab_word_stages', $record);
+        $latest = reset($latest);
+        $outcome = max((int) $latest->outcome, $complete ? self::OUTCOME_COMPLETE : self::OUTCOME_PASS);
+        $DB->set_field('vocab_word_attempts', 'outcome', $outcome, ['id' => $latest->id]);
+        $this->recalculate($userid, $wordinstanceid, $instance->stage);
         $this->update_grade($userid);
+    }
+
+    /**
+     * For the marks that students gave to words in glossaries before the outcome of scores was recorded,
+     * keep that the words had passed or completed the stage (see pass_word()).
+     */
+    public static function set_glossary_outcomes(): void {
+        global $DB;
+        $sql = "SELECT vwa.id, vws.timecompleted, vga.userid, vwu.wordinstanceid, vga.stage
+                  FROM {vocab_word_attempts} vwa
+                  JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                  JOIN {vocab_game_attempts} vga ON vga.id = vwu.gameattemptid
+                  JOIN {vocab_game_instances} vgi ON vgi.id = vga.gameinstanceid
+                  JOIN {vocab_games} vg ON vg.id = vgi.gameid
+                  JOIN {vocab_word_stages} vws ON vws.userid = vga.userid
+                       AND vws.wordinstanceid = vwu.wordinstanceid AND vws.stage = vga.stage
+                 WHERE vg.name = 'glossary' AND vws.timepassed > 0 AND vwa.outcome = 0
+              ORDER BY vwa.timecreated DESC, vwa.id DESC";
+        $seen = [];
+        foreach ($DB->get_records_sql($sql) as $record) {
+            // Every mark passed the stage, and the last one completed it.
+            $key = "$record->userid-$record->wordinstanceid-$record->stage";
+            $outcome = ($record->timecompleted && !isset($seen[$key])) ? self::OUTCOME_COMPLETE : self::OUTCOME_PASS;
+            $seen[$key] = true;
+            $DB->set_field('vocab_word_attempts', 'outcome', $outcome, ['id' => $record->id]);
+        }
     }
 
     /**
@@ -878,15 +921,18 @@ class progress {
      * @param int $userid
      * @param int $wordinstanceid
      * @param string $stage
-     * @return \stdClass|null the record from vocab_word_stages, or null if the stage is not used.
+     * @param bool $strict whether a word that was passed or completed may lose that, because a teacher
+     *      deleted an attempt or lowered a score.
+     * @return \stdClass|null the record from vocab_word_stages, or null if the stage is not used,
+     *      or if the word is no longer started.
      */
-    public function recalculate(int $userid, int $wordinstanceid, string $stage): ?\stdClass {
+    public function recalculate(int $userid, int $wordinstanceid, string $stage, bool $strict = false): ?\stdClass {
         global $DB;
         $stages = $this->get_stages();
         if (!isset($stages[$stage])) {
             return null;
         }
-        $sql = "SELECT vwa.id, vwa.score, vwa.timecreated
+        $sql = "SELECT vwa.id, vwa.score, vwa.timecreated, vwa.outcome
                   FROM {vocab_word_attempts} vwa
                   JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
                   JOIN {vocab_game_attempts} vga ON vga.id = vwu.gameattemptid
@@ -894,6 +940,15 @@ class progress {
               ORDER BY vwa.timecreated, vwa.id";
         $history = $DB->get_records_sql($sql, ['userid' => $userid, 'wordinstanceid' => $wordinstanceid, 'stage' => $stage]);
         $result = $this->count_successes(array_values($history), $stages[$stage]);
+        foreach ($history as $item) {
+            if ($item->outcome && (float) $item->score >= $this->get_success_score()) {
+                $time = (int) $item->timecreated;
+                $result['timepassed'] = self::earliest($result['timepassed'], $time);
+                if ($item->outcome == self::OUTCOME_COMPLETE) {
+                    $result['timecompleted'] = self::earliest($result['timecompleted'], $time);
+                }
+            }
+        }
 
         $record = $DB->get_record('vocab_word_stages', [
             'userid' => $userid,
@@ -906,7 +961,18 @@ class progress {
             'stage' => $stage,
             'timemodified' => time(),
         ], $result);
-        if ($record) {
+        if ($record && $strict) {
+            if (!$history && !$record->timeoverridden) {
+                $DB->delete_records('vocab_word_stages', ['id' => $record->id]);
+                return null;
+            }
+            $new->timepassed = self::earliest($new->timepassed, (int) $record->timeoverridden);
+            $new->timecompleted = self::earliest($new->timecompleted, (int) $record->timeoverridden);
+            $new->id = $record->id;
+            $DB->update_record('vocab_word_stages', $new);
+        } else if ($strict && !$history) {
+            return null;
+        } else if ($record) {
             // Once passed or completed, a word stays so, e.g. if later scores are lower.
             $new->timepassed = $record->timepassed ?: $new->timepassed;
             $new->timecompleted = $record->timecompleted ?: $new->timecompleted;
@@ -916,6 +982,17 @@ class progress {
             $new->id = $DB->insert_record('vocab_word_stages', $new);
         }
         return $new;
+    }
+
+    /**
+     * Get the earlier of two times, either of which may be 0 (never).
+     *
+     * @param int $time1
+     * @param int $time2
+     * @return int
+     */
+    protected static function earliest(int $time1, int $time2): int {
+        return ($time1 && $time2) ? min($time1, $time2) : max($time1, $time2);
     }
 
     /**
@@ -1018,8 +1095,217 @@ class progress {
     }
 
     /*////////////////////////////////////////
+    // Changes by teachers.
+    ////////////////////////////////////////*/
+
+    /**
+     * Change the scores of words in a finished attempt, and update the attempt's score and the
+     * student's progress and grade. The old scores are kept in vocab_score_changes.
+     *
+     * @param \stdClass $attempt
+     * @param float[] $scores word attempt id => score, from 0 to 100.
+     * @param int $teacherid who changes the scores.
+     * @return \stdClass[] the changes that were made, from vocab_score_changes, with their wordinstanceid.
+     */
+    public function change_scores(\stdClass $attempt, array $scores, int $teacherid): array {
+        global $DB;
+        if ($attempt->status != self::ATTEMPT_FINISHED) {
+            throw new \coding_exception('Only the scores of finished attempts can be changed.');
+        }
+        $minscore = $this->get_success_score();
+        $changes = [];
+        $transaction = $DB->start_delegated_transaction();
+        $sql = 'SELECT vwa.id, vwa.score, vwu.wordinstanceid
+                  FROM {vocab_word_attempts} vwa
+                  JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                 WHERE vwu.gameattemptid = ?';
+        $records = $DB->get_records_sql($sql, [$attempt->id]);
+        $total = 0;
+        foreach ($records as $id => $record) {
+            $old = (float) $record->score;
+            $new = isset($scores[$id]) ? round(max(0, min(100, (float) $scores[$id])), 2) : $old;
+            $total += $new;
+            if (abs($new - $old) < 0.005) {
+                continue;
+            }
+            $DB->set_field('vocab_word_attempts', 'score', $new, ['id' => $id]);
+            $change = (object) [
+                'wordattemptid' => $id,
+                'oldscore' => $old,
+                'newscore' => $new,
+                'userid' => $teacherid,
+                'timecreated' => time(),
+            ];
+            $change->id = $DB->insert_record('vocab_score_changes', $change);
+            $change->wordinstanceid = (int) $record->wordinstanceid;
+            $changes[] = $change;
+        }
+        if ($changes) {
+            $attempt->score = round($total / count($records), 2);
+            $attempt->timemodified = time();
+            $DB->update_record('vocab_game_attempts', (object) [
+                'id' => $attempt->id,
+                'score' => $attempt->score,
+                'timemodified' => $attempt->timemodified,
+            ]);
+            foreach ($changes as $change) {
+                // A word can lose its progress only if a success is now a failure.
+                $strict = ($change->oldscore >= $minscore && $change->newscore < $minscore);
+                $this->recalculate((int) $attempt->userid, $change->wordinstanceid, $attempt->stage, $strict);
+            }
+            $this->update_grade((int) $attempt->userid);
+        }
+        $transaction->allow_commit();
+        return $changes;
+    }
+
+    /**
+     * Get the changes that teachers made to the scores in an attempt, oldest first.
+     *
+     * @param int $attemptid
+     * @return array word attempt id => records from vocab_score_changes.
+     */
+    public static function get_score_changes(int $attemptid): array {
+        global $DB;
+        $sql = 'SELECT vsc.*
+                  FROM {vocab_score_changes} vsc
+                  JOIN {vocab_word_attempts} vwa ON vwa.id = vsc.wordattemptid
+                  JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                 WHERE vwu.gameattemptid = ?
+              ORDER BY vsc.id';
+        $changes = [];
+        foreach ($DB->get_records_sql($sql, [$attemptid]) as $change) {
+            $changes[$change->wordattemptid][] = $change;
+        }
+        return $changes;
+    }
+
+    /**
+     * Delete an attempt, with its scores and the question usage, and update the student's progress and grade.
+     *
+     * @param \stdClass $attempt
+     */
+    public function delete_attempt(\stdClass $attempt): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/questionlib.php');
+        $sql = 'SELECT vg.name
+                  FROM {vocab_games} vg
+                  JOIN {vocab_game_instances} vgi ON vgi.gameid = vg.id
+                 WHERE vgi.id = ?';
+        $class = gamebase::get_class((string) $DB->get_field_sql($sql, [$attempt->gameinstanceid]));
+        $wordinstanceids = array_unique(self::get_attempt_words((int) $attempt->id));
+        $transaction = $DB->start_delegated_transaction();
+        if ($attempt->uniqueid) {
+            \question_engine::delete_questions_usage_by_activity($attempt->uniqueid);
+        }
+        self::delete_attempt_records([$attempt->id]);
+        if ($class) {
+            $class::attempt_deleted($attempt, $wordinstanceids);
+        }
+        if ($attempt->status == self::ATTEMPT_FINISHED) {
+            foreach ($wordinstanceids as $wordinstanceid) {
+                $this->recalculate((int) $attempt->userid, (int) $wordinstanceid, $attempt->stage, true);
+            }
+            $this->update_grade((int) $attempt->userid);
+        }
+        $transaction->allow_commit();
+    }
+
+    /**
+     * Mark a word as completed for a student, at every stage. It then stays completed, whatever its
+     * scores, until this is undone.
+     *
+     * @param int $userid
+     * @param int $wordinstanceid
+     * @param int $teacherid who marks the word.
+     * @return bool whether anything was changed, i.e. false if the student has completed the word already.
+     */
+    public function complete_word(int $userid, int $wordinstanceid, int $teacherid): bool {
+        global $DB;
+        $time = time();
+        $transaction = $DB->start_delegated_transaction();
+        $records = [];
+        foreach (array_keys($this->get_stages()) as $stage) {
+            $records[] = $this->recalculate($userid, $wordinstanceid, $stage);
+        }
+        $changed = (bool) array_filter($records, fn($record) => !$record->timecompleted);
+        if ($changed) {
+            foreach ($records as $record) {
+                $record->timepassed = $record->timepassed ?: $time;
+                $record->timecompleted = $record->timecompleted ?: $time;
+                $record->timeoverridden = $time;
+                $record->overriderid = $teacherid;
+                $DB->update_record('vocab_word_stages', $record);
+            }
+            $this->update_grade($userid);
+        }
+        $transaction->allow_commit();
+        return $changed;
+    }
+
+    /**
+     * Undo complete_word(): the word's progress depends on its scores again.
+     *
+     * @param int $userid
+     * @param int $wordinstanceid
+     * @return bool whether anything was changed.
+     */
+    public function undo_complete_word(int $userid, int $wordinstanceid): bool {
+        global $DB;
+        $transaction = $DB->start_delegated_transaction();
+        $select = 'userid = ? AND wordinstanceid = ? AND timeoverridden > 0';
+        $records = $DB->get_records_select('vocab_word_stages', $select, [$userid, $wordinstanceid]);
+        foreach ($records as $record) {
+            $DB->update_record('vocab_word_stages', (object) ['id' => $record->id, 'timeoverridden' => 0, 'overriderid' => 0]);
+            if (!isset($this->get_stages()[$record->stage])) {
+                // The activity no longer uses this stage.
+                if ($record->timecompleted >= $record->timeoverridden) {
+                    $DB->set_field('vocab_word_stages', 'timecompleted', 0, ['id' => $record->id]);
+                }
+                continue;
+            }
+            $new = $this->recalculate($userid, $wordinstanceid, $record->stage, true);
+            foreach (['timepassed', 'timecompleted'] as $field) {
+                if ($new && !$new->$field && $record->$field < $record->timeoverridden) {
+                    // This was so before the teacher completed it, e.g. when fewer successes were needed.
+                    $DB->set_field('vocab_word_stages', $field, $record->$field, ['id' => $record->id]);
+                }
+            }
+        }
+        if ($records) {
+            $this->update_grade($userid);
+        }
+        $transaction->allow_commit();
+        return (bool) $records;
+    }
+
+    /*////////////////////////////////////////
     // Deleting data.
     ////////////////////////////////////////*/
+
+    /**
+     * Delete the records of attempts, with their words, scores and the changes to the scores.
+     *
+     * @param int[] $attemptids
+     */
+    protected static function delete_attempt_records(array $attemptids): void {
+        global $DB;
+        foreach (array_chunk($attemptids, 1000) as $chunk) {
+            [$insql, $inparams] = $DB->get_in_or_equal($chunk);
+            $usageids = $DB->get_fieldset_select('vocab_word_usages', 'id', "gameattemptid $insql", $inparams);
+            foreach (array_chunk($usageids, 1000) as $usagechunk) {
+                [$usagesql, $usageparams] = $DB->get_in_or_equal($usagechunk);
+                $DB->delete_records_select(
+                    'vocab_score_changes',
+                    "wordattemptid IN (SELECT id FROM {vocab_word_attempts} WHERE wordusageid $usagesql)",
+                    $usageparams
+                );
+                $DB->delete_records_select('vocab_word_attempts', "wordusageid $usagesql", $usageparams);
+            }
+            $DB->delete_records_select('vocab_word_usages', "gameattemptid $insql", $inparams);
+            $DB->delete_records_select('vocab_game_attempts', "id $insql", $inparams);
+        }
+    }
 
     /**
      * Delete students' data in an activity: their game attempts (with their
@@ -1049,15 +1335,7 @@ class progress {
             new \qubaid_join($from, 'vga.uniqueid', $where . ' AND vga.uniqueid > 0', $params)
         );
         $attemptids = $DB->get_fieldset_sql("SELECT vga.id FROM $from WHERE $where", $params);
-        foreach (array_chunk($attemptids, 1000) as $chunk) {
-            [$insql, $inparams] = $DB->get_in_or_equal($chunk);
-            $usageids = $DB->get_fieldset_select('vocab_word_usages', 'id', "gameattemptid $insql", $inparams);
-            foreach (array_chunk($usageids, 1000) as $usagechunk) {
-                $DB->delete_records_list('vocab_word_attempts', 'wordusageid', $usagechunk);
-            }
-            $DB->delete_records_select('vocab_word_usages', "gameattemptid $insql", $inparams);
-            $DB->delete_records_select('vocab_game_attempts', "id $insql", $inparams);
-        }
+        self::delete_attempt_records($attemptids);
 
         // Progress with the words.
         $wordsql = 'wordinstanceid IN (SELECT id FROM {vocab_word_instances} WHERE vocabid = :vocabid)';
@@ -1070,6 +1348,19 @@ class progress {
         $DB->delete_records_select('vocab_word_stages', $wordsql, $params);
         $DB->delete_records_select('vocab_word_states', $wordsql, $params);
         $DB->delete_records_select('vocab_word_marks', $wordsql, $params);
+
+        // The changes that these users made to other students' scores and progress are kept, without their names.
+        if ($userids !== null) {
+            $params = ['vocabid' => $vocabid] + $userparams;
+            $DB->set_field_select('vocab_word_stages', 'overriderid', 0, "overriderid $insql AND wordinstanceid IN
+                (SELECT id FROM {vocab_word_instances} WHERE vocabid = :vocabid)", $params);
+            $DB->set_field_select('vocab_score_changes', 'userid', 0, "userid $insql AND wordattemptid IN
+                (SELECT vwa.id
+                   FROM {vocab_word_attempts} vwa
+                   JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                   JOIN {vocab_word_instances} vwi ON vwi.id = vwu.wordinstanceid
+                  WHERE vwi.vocabid = :vocabid)", $params);
+        }
     }
 
     /**

@@ -131,6 +131,9 @@ class backup_vocab_activity_structure_step extends backup_questions_activity_str
             $wordattempts = new backup_nested_element('wordattempts');
             $fieldnames = $this->get_fieldnames('vocab_word_attempts', ['wordusageid']);
             $wordattempt = new backup_nested_element('wordattempt', ['id'], $fieldnames);
+            $scorechanges = new backup_nested_element('scorechanges');
+            $fieldnames = $this->get_fieldnames('vocab_score_changes', ['wordattemptid']);
+            $scorechange = new backup_nested_element('scorechange', ['id'], $fieldnames);
 
             // Students' progress with each word.
             $wordstages = new backup_nested_element('wordstages');
@@ -149,6 +152,8 @@ class backup_vocab_activity_structure_step extends backup_questions_activity_str
             $wordusages->add_child($wordusage);
             $wordusage->add_child($wordattempts);
             $wordattempts->add_child($wordattempt);
+            $wordattempt->add_child($scorechanges);
+            $scorechanges->add_child($scorechange);
 
             $vocab->add_child($wordstages);
             $wordstages->add_child($wordstage);
@@ -160,6 +165,7 @@ class backup_vocab_activity_structure_step extends backup_questions_activity_str
             $gameattempt->set_source_table('vocab_game_attempts', ['gameinstanceid' => backup::VAR_PARENTID], 'id ASC');
             $wordusage->set_source_table('vocab_word_usages', ['gameattemptid' => backup::VAR_PARENTID], 'id ASC');
             $wordattempt->set_source_table('vocab_word_attempts', ['wordusageid' => backup::VAR_PARENTID], 'id ASC');
+            $scorechange->set_source_table('vocab_score_changes', ['wordattemptid' => backup::VAR_PARENTID], 'id ASC');
             $wordstage->set_source_sql(
                 'SELECT vws.*
                    FROM {vocab_word_stages} vws
@@ -189,6 +195,9 @@ class backup_vocab_activity_structure_step extends backup_questions_activity_str
             $gameattempt->annotate_ids('user', 'userid');
             $wordmark->annotate_ids('user', 'userid');
             $wordstage->annotate_ids('user', 'userid');
+            // The teachers who changed scores, or marked words as completed.
+            $wordstage->annotate_ids('user', 'overriderid');
+            $scorechange->annotate_ids('user', 'userid');
             $wordstate->annotate_ids('user', 'userid');
         }
 

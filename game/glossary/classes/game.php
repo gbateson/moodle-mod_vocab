@@ -154,9 +154,22 @@ class game extends \mod_vocab\dictionarygame {
             }
             $marks = word_marks::get_marks((int) $this->vocab->id, $userid)[$wordinstanceid];
             $missing = array_filter($counted, fn($name) => empty($marks[$name]->marked));
-            $progress->pass_word($userid, $wordinstanceid, $stage, empty($missing));
+            $progress->pass_word($userid, $wordinstanceid, $this->instance, empty($missing));
         }
         $transaction->allow_commit();
+    }
+
+    /**
+     * After a teacher has deleted the attempt of a mark, the mark can count again.
+     *
+     * @param \stdClass $attempt the attempt, as it was.
+     * @param int[] $wordinstanceids its words.
+     */
+    public static function attempt_deleted(\stdClass $attempt, array $wordinstanceids): void {
+        $mark = json_decode((string) $attempt->data, true)['mark'] ?? '';
+        foreach ($wordinstanceids as $wordinstanceid) {
+            word_marks::reset_counted((int) $attempt->userid, (int) $wordinstanceid, (string) $mark);
+        }
     }
 
     /**

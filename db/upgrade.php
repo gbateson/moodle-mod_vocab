@@ -310,6 +310,30 @@ function xmldb_vocab_upgrade($oldversion) {
         upgrade_mod_savepoint(true, "$newversion", 'vocab');
     }
 
+    $newversion = 2026122002;
+    if ($oldversion < $newversion) {
+        // Teachers can change scores, delete attempts, and mark words as completed
+        // (see "Changing scores and progress" in docs/games.md).
+        if (!$dbman->table_exists('vocab_score_changes')) {
+            $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', 'vocab_score_changes');
+        }
+        $newfields = [
+            'vocab_word_attempts' => [['outcome', '2', 'score']],
+            'vocab_word_stages' => [['timeoverridden', '10', 'timecompleted'], ['overriderid', '10', 'timeoverridden']],
+        ];
+        foreach ($newfields as $tablename => $fields) {
+            $table = new xmldb_table($tablename);
+            foreach ($fields as [$name, $length, $previous]) {
+                $field = new xmldb_field($name, XMLDB_TYPE_INTEGER, $length, null, XMLDB_NOTNULL, null, '0', $previous);
+                if (!$dbman->field_exists($table, $field)) {
+                    $dbman->add_field($table, $field);
+                }
+            }
+        }
+        \mod_vocab\progress::set_glossary_outcomes();
+        upgrade_mod_savepoint(true, "$newversion", 'vocab');
+    }
+
     return true;
 }
 

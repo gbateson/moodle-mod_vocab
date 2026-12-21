@@ -300,6 +300,13 @@ final class backup_restore_test extends \advanced_testcase {
         $instances = $DB->get_records('vocab_word_instances', ['vocabid' => $this->vocab->id], 'id', 'id');
         $state = ['userid' => $this->student->id, 'wordinstanceid' => key($instances), 'state' => 2];
         $DB->insert_record('vocab_word_states', (object) $state);
+        // A teacher changed a score, and marked a word as completed.
+        $progress = progress::create($this->vocab->id);
+        $attempt = $DB->get_record('vocab_game_attempts', ['userid' => $this->student->id], '*', MUST_EXIST);
+        $wordattemptid = $DB->get_field('vocab_word_attempts', 'MIN(id)', []);
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $progress->change_scores($attempt, [$wordattemptid => 90], (int) $teacher->id);
+        $progress->complete_word((int) $this->student->id, (int) key($progress->get_words()), (int) $teacher->id);
 
         $course = $this->getDataGenerator()->create_course();
         $this->getDataGenerator()->enrol_user($this->student->id, $course->id, 'student');
@@ -317,6 +324,9 @@ final class backup_restore_test extends \advanced_testcase {
             'vocab_word_usages' => "JOIN $attempts t.gameattemptid JOIN $games a.gameinstanceid WHERE g.vocabid = ?",
             'vocab_word_attempts' => "JOIN {vocab_word_usages} u ON u.id = t.wordusageid
                 JOIN $attempts u.gameattemptid JOIN $games a.gameinstanceid WHERE g.vocabid = ?",
+            'vocab_score_changes' => "JOIN {vocab_word_attempts} s ON s.id = t.wordattemptid
+                JOIN {vocab_word_usages} u ON u.id = s.wordusageid
+                JOIN $attempts u.gameattemptid JOIN $games a.gameinstanceid WHERE g.vocabid = ?",
             'vocab_word_stages' => "JOIN $words",
             'vocab_word_states' => "JOIN $words",
             'vocab_word_marks' => "JOIN $words",
@@ -324,7 +334,7 @@ final class backup_restore_test extends \advanced_testcase {
         // These are ids of things that are copied too, or JSON that has such ids in it.
         $mapped = array_flip([
             'id', 'course', 'vocabid', 'gameinstanceid', 'gameattemptid', 'wordinstanceid', 'wordusageid',
-            'uniqueid', 'data', 'configdata',
+            'uniqueid', 'data', 'configdata', 'wordattemptid',
         ]);
         foreach ($tables as $table => $sql) {
             $records = [];

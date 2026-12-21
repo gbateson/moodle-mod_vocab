@@ -320,6 +320,33 @@ whole class down to one attempt:
 - A game can add its own details to the report about a finished attempt with
   `gamebase::render_attempt()`, e.g. the quiz shows its questions and answers.
 
+### Changing scores and progress
+
+Teachers can make these changes in the reports about a student and an attempt.
+After each change, the student's progress and grade are worked out again
+(`progress::recalculate()`), and the change is logged as an event.
+
+| Change | Report | Capability | By default |
+|---|---|---|---|
+| Change the scores of words in a finished attempt | Attempt | `mod/vocab:changescores` | Teachers, non-editing teachers and managers |
+| Mark a word as completed, or undo that | Student | `mod/vocab:changescores` | The same |
+| Delete an attempt | Attempt | `mod/vocab:deleteattempts` | Teachers and managers |
+
+- The attempt's score is the average of its words' scores. A quiz's questions
+  and answers are shown as they were.
+- `vocab_score_changes` keeps every old score, and who changed it and when.
+  Students see the original score, but not the teacher's name.
+- A word can lose "passed" or "completed" only if a teacher turns a success
+  into a failure, or deletes an attempt.
+- A word that a teacher marked as completed stays so, at every stage, whatever
+  its scores, until that is undone.
+- If a mark in the glossary passed or completed a word, that is kept as the
+  `outcome` of its score, so it is undone with the score. After the attempt is
+  deleted, the mark can count again.
+- The grade itself is not changed here, because it is worked out from the
+  words. Teachers who can edit grades get a link to change it in the gradebook,
+  and the report shows a grade that was changed there.
+
 ## Database
 
 New and changed tables:
@@ -329,8 +356,9 @@ New and changed tables:
 | `vocab_stages` | new | The chosen stages of an activity, with the numbers to pass and complete |
 | `vocab_game_instances` | add `stage` | The stage at which a game is used |
 | `vocab_game_attempts` | add `stage`, `uniqueid`, `timemodified` | The attempt's stage, and its question usage (for question games) |
-| `vocab_word_attempts` | add `timecreated` | When the word was scored |
-| `vocab_word_stages` | new | Each student's progress with each word at each stage |
+| `vocab_word_attempts` | add `timecreated`, `outcome` | When the word was scored, and whether a success also passes or completes the stage |
+| `vocab_score_changes` | new | The changes that teachers made to scores |
+| `vocab_word_stages` | new | Each student's progress with each word at each stage, and whether a teacher marked it as completed |
 | `vocab_word_questions` | new | Which questions are about which words |
 | `vocab_word_marks` | new | The marks that students give to words: known, studied, in notebook |
 
@@ -346,10 +374,7 @@ New and changed tables:
 4. Making missing materials in the background (done for the quiz).
 5. The glossary, with audio, the flashcards and the memory game, at the learn
    stage (done).
-6. **Reports.** The read-only reports are done (see "Reports"). Still to do:
-   teachers should be able to change a score, and delete an attempt, after
-   which the student's progress is worked out again
-   (`progress::recalculate()`). The capability `mod/vocab:deleteattempts`
-   exists already.
+6. **Reports**, in which teachers can also change scores, mark words as
+   completed and delete attempts (done, see "Reports").
 7. Then more games, one at a time, e.g. Hangman (recall) and a chat with an AI
    (produce).

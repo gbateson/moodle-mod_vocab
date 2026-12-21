@@ -70,7 +70,9 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
             $this->add_question_usages($attempt, $paths);
             $usagepath = $attempt->get_path() . '/wordusages/wordusage';
             $paths[] = new restore_path_element('vocab_word_usage', $usagepath);
-            $paths[] = new restore_path_element('vocab_word_attempt', "$usagepath/wordattempts/wordattempt");
+            $attemptpath = "$usagepath/wordattempts/wordattempt";
+            $paths[] = new restore_path_element('vocab_word_attempt', $attemptpath);
+            $paths[] = new restore_path_element('vocab_score_change', "$attemptpath/scorechanges/scorechange");
             $paths[] = new restore_path_element('vocab_word_stage', "$root/wordstages/wordstage");
             $paths[] = new restore_path_element('vocab_word_state', "$root/wordstates/wordstate");
             $paths[] = new restore_path_element('vocab_word_mark', "$root/wordmarks/wordmark");
@@ -382,9 +384,27 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
     protected function process_vocab_word_attempt($data) {
         global $DB;
         $data = (object) $data;
+        $oldid = $data->id;
         $data->wordusageid = $this->get_new_parentid('vocab_word_usage');
         if (!empty($data->wordusageid)) {
-            $DB->insert_record('vocab_word_attempts', $data);
+            $newitemid = $DB->insert_record('vocab_word_attempts', $data);
+            $this->set_mapping('vocab_word_attempt', $oldid, $newitemid);
+        }
+    }
+
+    /**
+     * Restore a change that a teacher made to a score. If the teacher was not restored, the change is
+     * kept without their name.
+     *
+     * @param array $data
+     */
+    protected function process_vocab_score_change($data) {
+        global $DB;
+        $data = (object) $data;
+        $data->wordattemptid = $this->get_new_parentid('vocab_word_attempt');
+        $data->userid = (int) $this->get_mappingid('user', $data->userid);
+        if (!empty($data->wordattemptid)) {
+            $DB->insert_record('vocab_score_changes', $data);
         }
     }
 
@@ -394,6 +414,9 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
      * @param array $data
      */
     protected function process_vocab_word_stage($data) {
+        $data = (array) $data;
+        // The teacher who marked the word as completed, if any.
+        $data['overriderid'] = (int) $this->get_mappingid('user', $data['overriderid'] ?? 0);
         $this->restore_user_word_record('vocab_word_stages', $data);
     }
 

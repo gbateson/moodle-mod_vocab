@@ -29,7 +29,8 @@ use moodle_url;
  * - attempt: the score of each word in one attempt, and what else the game can show.
  *
  * Each report is exported for templates/report.mustache. Teachers see all of them, for the students in
- * the groups that they can see. Students see only the last two, about themselves.
+ * the groups that they can see. Students see only the last two, about themselves. In those two, teachers can
+ * also change the scores of words, delete attempts, and mark words as completed.
  *
  * @package    mod_vocab
  * @copyright  2026 Gordon Bateson
@@ -118,6 +119,26 @@ class report {
                   JOIN {vocab_game_instances} vgi ON vgi.id = vga.gameinstanceid
                  WHERE vgi.vocabid = ? AND vga.userid = ?';
         return $DB->record_exists_sql($sql, [$this->activity->id, $userid]);
+    }
+
+    /**
+     * Can the current user change a student's scores, and mark words as completed for them?
+     *
+     * @param int $userid
+     * @return bool
+     */
+    public function can_change_scores(int $userid): bool {
+        return $this->can_view_class() && $this->activity->can_changescores() && $this->can_view_student($userid);
+    }
+
+    /**
+     * Can the current user delete a student's attempts?
+     *
+     * @param int $userid
+     * @return bool
+     */
+    public function can_delete_attempts(int $userid): bool {
+        return $this->can_view_class() && $this->activity->can_deleteattempts() && $this->can_view_student($userid);
     }
 
     /**
@@ -321,13 +342,28 @@ class report {
             $columns['marks'] = $this->str('reportmarks');
         }
         $isteacher = $this->can_view_class();
-        $words = $this->export_table($columns, $rows, $url, function ($row) use ($stages, $isteacher) {
-            $word = s($row['word']->word);
+        $canchange = $stages && $this->can_change_scores($userid);
+        $overrides = array_filter(array_map([$this, 'get_override'], $progress));
+        if ($canchange || $overrides) {
+            $columns['teacher'] = $this->str('reportteacher');
+        }
+        $teachers = $isteacher ? $this->get_names(array_column($overrides, 'overriderid')) : [];
+        $words = $this->export_table($columns, $rows, $url, function ($row) use (
+            $stages,
+            $isteacher,
+            $canchange,
+            $userid,
+            $overrides,
+            $teachers
+        ) {
+            $word = $row['word'];
             $row['word'] = $isteacher
-                ? html_writer::link($this->get_url(['wordinstanceid' => $row['word']->id]), $word) : $word;
+                ? html_writer::link($this->get_url(['wordinstanceid' => $word->id]), s($word->word)) : s($word->word);
             $row['marks'] = s($row['marks']);
+            $override = $overrides[$word->id] ?? null;
+            $row['teacher'] = $this->teacher_cell($word, $row['records'], $userid, $canchange, $override, $teachers);
             return $this->format_progress_row($row, $stages);
-        }, $this->str('nowordsforyou'), array_keys($this->stage_columns()), count($rows));
+        }, $this->str('nowordsforyou'), array_merge(array_keys($this->stage_columns()), ['teacher']), count($rows));
         $words['heading'] = $this->str('reportwords');
         $words['note'] = $this->str('reportlegend') . ' ' . $this->success_note();
 
@@ -368,7 +404,7 @@ class report {
                 ['label' => $this->str('completed'), 'value' => "$completed / $total"],
                 ['label' => $this->str('inprogress'), 'value' => "$inprogress / $total"],
                 ['label' => $this->str('notstarted'), 'value' => "$notstarted / $total"],
-                ['label' => $this->str('reportgrade'), 'value' => $this->percent($grade)],
+                ['label' => $this->str('reportgrade'), 'value' => $this->percent($grade)] + $this->get_gradebook_link($userid),
             ],
             'sections' => [$words, $section],
         ];
@@ -400,7 +436,7 @@ class report {
         global $DB;
         $finished = ($attempt->status == progress::ATTEMPT_FINISHED);
         $minscore = $this->progress->get_success_score();
-        $sql = 'SELECT vwu.id, vw.word, vwu.wordinstanceid, MAX(vwa.score) AS score
+        $sql = 'SELECT vwu.id, vw.word, vwu.wordinstanceid, MAX(vwa.score) AS score, MAX(vwa.id) AS wordattemptid
                   FROM {vocab_word_usages} vwu
                   JOIN {vocab_word_instances} vwi ON vwi.id = vwu.wordinstanceid
                   JOIN {vocab_words} vw ON vw.id = vwi.wordid
@@ -408,6 +444,7 @@ class report {
                  WHERE vwu.gameattemptid = ?
               GROUP BY vwu.id, vw.word, vwu.wordinstanceid
               ORDER BY vwu.id';
+        $changes = progress::get_score_changes((int) $attempt->id);
         $rows = [];
         foreach ($DB->get_records_sql($sql, [$attempt->id]) as $record) {
             $score = ($record->score === null) ? null : (float) $record->score;
@@ -415,6 +452,7 @@ class report {
                 'word' => $record->word,
                 'score' => $score,
                 'success' => ($score === null) ? null : (int) ($score >= $minscore),
+                'changes' => $changes[$record->wordattemptid] ?? [],
             ];
         }
         $url = $this->get_url(['attemptid' => $attempt->id]);
@@ -423,12 +461,20 @@ class report {
             'score' => $this->str('reportscore'),
             'success' => $this->str('reportsuccess'),
         ];
-        $section = $this->export_table($columns, $rows, $url, function ($row) {
+        $teachers = [];
+        if ($changes) {
+            $columns['changes'] = $this->str('reportchanges');
+            if ($this->can_view_class()) {
+                $teachers = $this->get_names(array_column(array_merge(...array_values($changes)), 'userid'));
+            }
+        }
+        $section = $this->export_table($columns, $rows, $url, function ($row) use ($teachers) {
             $row['word'] = s($row['word']);
             $row['score'] = $this->percent($row['score']);
             $row['success'] = ($row['success'] === null) ? '-' : get_string($row['success'] ? 'yes' : 'no');
+            $row['changes'] = $this->changes_cell($row['changes'], $teachers);
             return $row;
-        }, $this->str('nowordsfound'), [], count($rows));
+        }, $this->str('nowordsfound'), ['changes'], count($rows));
         $section['heading'] = $this->str('reportwords');
         $section['note'] = $this->success_note();
         $sections = [$section];
@@ -458,8 +504,304 @@ class report {
             'title' => $title,
             'breadcrumbs' => $this->breadcrumbs($parents, $title),
             'summary' => $summary,
+            'buttons' => $this->attempt_buttons($attempt),
             'sections' => $sections,
         ];
+    }
+
+    /*////////////////////////////////////////
+    // Changes by teachers.
+    ////////////////////////////////////////*/
+
+    /**
+     * Get the form to change the scores of the words in an attempt.
+     *
+     * @param \stdClass $attempt from get_attempt().
+     * @return form\scores
+     */
+    public function get_scores_form(\stdClass $attempt): form\scores {
+        global $DB;
+        $this->require_change($this->can_change_scores((int) $attempt->userid), 'changescores');
+        $sql = 'SELECT vwa.id, vw.word, vwa.score
+                  FROM {vocab_word_attempts} vwa
+                  JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                  JOIN {vocab_word_instances} vwi ON vwi.id = vwu.wordinstanceid
+                  JOIN {vocab_words} vw ON vw.id = vwi.wordid
+                 WHERE vwu.gameattemptid = ?
+              ORDER BY vwu.id, vwa.id';
+        $words = $DB->get_records_sql($sql, [$attempt->id]);
+        if ($attempt->status != progress::ATTEMPT_FINISHED || !$words) {
+            throw new \moodle_exception('errornoscores', 'mod_vocab', $this->get_url(['attemptid' => $attempt->id]));
+        }
+        return new form\scores($this->get_url(['attemptid' => $attempt->id, 'action' => 'scores']), ['words' => $words]);
+    }
+
+    /**
+     * Get the page on which a teacher changes the scores of an attempt.
+     *
+     * @param \stdClass $attempt from get_attempt().
+     * @param \stdClass $user the student.
+     * @param form\scores $form
+     * @return array for templates/report.mustache.
+     */
+    public function export_scores_form(\stdClass $attempt, \stdClass $user, form\scores $form): array {
+        $time = $this->time((int) $attempt->timestarted);
+        $title = $this->str('reportattempt', (object) ['game' => $this->get_game_label($attempt), 'time' => $time]);
+        return [
+            'title' => $this->str('changescores'),
+            'breadcrumbs' => $this->breadcrumbs([
+                $this->str('reportstudents') => $this->get_url(),
+                fullname($user) => $this->get_url(['userid' => $user->id]),
+                $title => $this->get_url(['attemptid' => $attempt->id]),
+            ], $this->str('changescores')),
+            'sections' => [['html' => $form->render()]],
+        ];
+    }
+
+    /**
+     * Change the scores of words in an attempt, if the current user may do that.
+     *
+     * @param \stdClass $attempt from get_attempt().
+     * @param float[] $scores word attempt id => score.
+     * @return int how many scores were changed.
+     */
+    public function change_scores(\stdClass $attempt, array $scores): int {
+        global $USER;
+        $this->require_change($this->can_change_scores((int) $attempt->userid), 'changescores');
+        $count = count($this->progress->change_scores($attempt, $scores, (int) $USER->id));
+        if ($count) {
+            event\scores_changed::create([
+                'context' => $this->activity->context,
+                'objectid' => $attempt->id,
+                'relateduserid' => $attempt->userid,
+                'other' => ['count' => $count],
+            ])->trigger();
+        }
+        return $count;
+    }
+
+    /**
+     * Delete an attempt, if the current user may do that.
+     *
+     * @param \stdClass $attempt from get_attempt().
+     */
+    public function delete_attempt(\stdClass $attempt): void {
+        $this->require_change($this->can_delete_attempts((int) $attempt->userid), 'deleteattempts');
+        $this->progress->delete_attempt($attempt);
+        event\attempt_deleted::create([
+            'context' => $this->activity->context,
+            'objectid' => $attempt->id,
+            'relateduserid' => $attempt->userid,
+        ])->trigger();
+    }
+
+    /**
+     * Mark a word as completed for a student, or undo that, if the current user may do that.
+     *
+     * @param int $userid
+     * @param int $wordinstanceid
+     * @param bool $completed
+     * @return bool whether anything was changed.
+     */
+    public function set_word_completed(int $userid, int $wordinstanceid, bool $completed): bool {
+        global $USER;
+        $this->require_change($this->can_change_scores($userid), 'changescores');
+        if (!isset($this->progress->get_words()[$wordinstanceid])) {
+            throw new \moodle_exception('invalidrecord', 'error', '', 'vocab_word_instances');
+        }
+        $changed = $completed
+            ? $this->progress->complete_word($userid, $wordinstanceid, (int) $USER->id)
+            : $this->progress->undo_complete_word($userid, $wordinstanceid);
+        if ($changed) {
+            event\word_completion_changed::create([
+                'context' => $this->activity->context,
+                'relateduserid' => $userid,
+                'other' => ['wordinstanceid' => $wordinstanceid, 'completed' => (int) $completed],
+            ])->trigger();
+        }
+        return $changed;
+    }
+
+    /**
+     * Stop if the current user may not make a change.
+     *
+     * @param bool $allowed
+     * @param string $capability the capability that is needed.
+     */
+    protected function require_change(bool $allowed, string $capability): void {
+        if (!$allowed) {
+            throw new \required_capability_exception(
+                $this->activity->context,
+                "mod/vocab:$capability",
+                'nopermissions',
+                ''
+            );
+        }
+    }
+
+    /**
+     * Get the buttons to change the scores of an attempt, and to delete it, if the current user may do that.
+     *
+     * @param \stdClass $attempt
+     * @return string HTML
+     */
+    protected function attempt_buttons(\stdClass $attempt): string {
+        global $OUTPUT;
+        $buttons = '';
+        $url = $this->get_url(['attemptid' => $attempt->id]);
+        if ($attempt->status == progress::ATTEMPT_FINISHED && $this->can_change_scores((int) $attempt->userid)) {
+            $buttons .= $OUTPUT->single_button(new moodle_url($url, ['action' => 'scores']), $this->str('changescores'), 'get');
+        }
+        if ($this->can_delete_attempts((int) $attempt->userid)) {
+            $buttons .= $OUTPUT->single_button(new moodle_url($url, ['action' => 'delete']), $this->str('deleteattempt'), 'get');
+        }
+        return $buttons;
+    }
+
+    /**
+     * Find out whether a teacher marked a word as completed.
+     *
+     * @param \stdClass[] $records the word's records from vocab_word_stages.
+     * @return \stdClass|null the latest record that a teacher completed.
+     */
+    protected function get_override(array $records): ?\stdClass {
+        $latest = null;
+        foreach ($records as $record) {
+            if ($record->timeoverridden && (!$latest || $record->timeoverridden > $latest->timeoverridden)) {
+                $latest = $record;
+            }
+        }
+        return $latest;
+    }
+
+    /**
+     * Format whether a teacher marked a word as completed, with a button to do that, or to undo it.
+     *
+     * @param \stdClass $word
+     * @param \stdClass[] $records stage => the student's record from vocab_word_stages.
+     * @param int $userid the student.
+     * @param bool $canchange whether to show the button.
+     * @param \stdClass|null $override from get_override().
+     * @param string[] $teachers user id => name, or [] if the current user may not see them.
+     * @return string HTML
+     */
+    protected function teacher_cell(
+        \stdClass $word,
+        array $records,
+        int $userid,
+        bool $canchange,
+        ?\stdClass $override,
+        array $teachers
+    ): string {
+        global $OUTPUT;
+        $html = '';
+        if ($override) {
+            $a = (object) [
+                'name' => $teachers[$override->overriderid] ?? get_string('unknownuser'),
+                'time' => $this->time((int) $override->timeoverridden),
+            ];
+            $html .= html_writer::div(s($this->str($teachers ? 'reportcompletedby' : 'reportcompletedbyteacher', $a)), 'small');
+        }
+        if (!$canchange) {
+            return $html;
+        }
+        $completed = array_filter(
+            array_keys($this->progress->get_stages()),
+            fn($stage) => !empty($records[$stage]->timecompleted)
+        );
+        $actions = [];
+        if (count($completed) < count($this->progress->get_stages())) {
+            $actions['complete'] = 'markcompleted';
+        }
+        if ($override) {
+            $actions['undo'] = 'undomarkcompleted';
+        }
+        foreach ($actions as $action => $string) {
+            $url = $this->get_url(['userid' => $userid, 'wordinstanceid' => $word->id, 'action' => $action]);
+            $html .= $OUTPUT->single_button($url, $this->str($string), 'post', [
+                'tooltip' => $this->str($string . 'word', s($word->word)),
+            ]);
+        }
+        return $html;
+    }
+
+    /**
+     * Format the changes to a score. Students see only the original score, and when it was changed.
+     *
+     * @param \stdClass[] $changes from progress::get_score_changes().
+     * @param string[] $teachers user id => name, or [] if the current user may not see them.
+     * @return string HTML
+     */
+    protected function changes_cell(array $changes, array $teachers): string {
+        if (!$changes) {
+            return '';
+        }
+        if (!$teachers) {
+            $a = (object) [
+                'old' => $this->percent((float) reset($changes)->oldscore),
+                'time' => $this->time((int) end($changes)->timecreated),
+            ];
+            return html_writer::div(s($this->str('reportchangedfrom', $a)), 'small');
+        }
+        $html = '';
+        foreach ($changes as $change) {
+            $html .= html_writer::div(s($this->str('reportchangedby', (object) [
+                'old' => $this->percent((float) $change->oldscore),
+                'new' => $this->percent((float) $change->newscore),
+                'name' => $teachers[$change->userid] ?? get_string('unknownuser'),
+                'time' => $this->time((int) $change->timecreated),
+            ])), 'small');
+        }
+        return $html;
+    }
+
+    /**
+     * Get the names of users.
+     *
+     * @param int[] $userids in which 0 is a user whose data was deleted.
+     * @return string[] user id => full name, always with an item for 0.
+     */
+    protected function get_names(array $userids): array {
+        global $DB;
+        $names = [0 => get_string('unknownuser')];
+        if ($userids) {
+            $fields = \core_user\fields::for_name()->get_sql('', false, '', '', false)->selects;
+            foreach ($DB->get_records_list('user', 'id', array_unique($userids), '', "id, $fields") as $id => $user) {
+                $names[$id] = fullname($user);
+            }
+        }
+        return $names;
+    }
+
+    /**
+     * Get a link to change a student's grade in the gradebook, if the current user may do that, and the
+     * grade in the gradebook if a teacher has changed it there.
+     *
+     * @param int $userid
+     * @return array url, linktext and note, for the summary in templates/report.mustache.
+     */
+    protected function get_gradebook_link(int $userid): array {
+        global $CFG;
+        $courseid = (int) $this->activity->course->id;
+        $context = \context_course::instance($courseid);
+        if (!$this->can_view_class() || !has_any_capability(['moodle/grade:manage', 'moodle/grade:edit'], $context)) {
+            return [];
+        }
+        require_once($CFG->libdir . '/gradelib.php');
+        $item = \grade_item::fetch([
+            'itemtype' => 'mod', 'itemmodule' => 'vocab', 'iteminstance' => $this->activity->id,
+            'itemnumber' => 0, 'courseid' => $courseid,
+        ]);
+        if (!$item || $item->gradetype == GRADE_TYPE_NONE) {
+            return [];
+        }
+        $url = new moodle_url('/grade/edit/tree/grade.php', [
+            'courseid' => $courseid, 'itemid' => $item->id, 'userid' => $userid,
+        ]);
+        $grade = \grade_grade::fetch(['itemid' => $item->id, 'userid' => $userid]);
+        $note = ($grade && $grade->is_overridden())
+            ? $this->str('reportgradeoverridden', grade_format_gradevalue($grade->finalgrade, $item)) : '';
+        return ['url' => $url->out(false), 'linktext' => $this->str('changegrade'), 'note' => $note];
     }
 
     /*////////////////////////////////////////

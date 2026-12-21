@@ -63,12 +63,23 @@ $capabilities = [
         ],
     ],
 
-    // Delete attempts using the overview report.
+    // Delete attempts in the reports.
     'mod/vocab:deleteattempts' => [
         'captype' => 'write',
         'contextlevel' => CONTEXT_MODULE,
         'riskbitmask' => RISK_DATALOSS,
         'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
+    // Change students' scores, and mark words as completed, in the reports.
+    'mod/vocab:changescores' => [
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [
+            'teacher' => CAP_ALLOW,
             'editingteacher' => CAP_ALLOW,
             'manager' => CAP_ALLOW,
         ],
