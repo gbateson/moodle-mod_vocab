@@ -1090,7 +1090,9 @@ class questions extends \core\task\adhoc_task {
                 }
             }
 
-            $lines = explode("\n", $text);
+            // The multianswer format joins the lines with nothing between them, so end each line with a space.
+            // Otherwise, words run together, and the speakers in a conversation cannot be told apart.
+            $lines = explode("\n", str_replace("\n", " \n", $text));
             if ($question = $format->readquestions($lines)) {
                 // For compatability with other import formats,
                 // the readquestions method of the multianswer

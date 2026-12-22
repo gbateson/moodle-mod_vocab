@@ -301,13 +301,15 @@ final class questions_test extends \advanced_testcase {
             'status' => tool::TASKSTATUS_QUEUED, 'review' => 0,
         ]);
 
-        // Replies are given last first: the audio of the two conversations, then the questions.
+        // Replies are given last first: the audio of the two lines in each of the two conversations, then the questions.
         $wav = \tool_aibridge\audio::pcm_to_wav(str_repeat("\x01\x00", 2400), 24000);
-        \curl::mock_response($wav);
-        \curl::mock_response($wav);
+        for ($i = 0; $i < 4; $i++) {
+            \curl::mock_response($wav);
+        }
         $cloze = '';
         foreach (['First report', 'Second report'] as $name) {
-            $cloze .= "### $name\n<div><p>Questions [[range]]</p><p>[[AUDIO The report is ready.]]</p>\n" .
+            $cloze .= "### $name\n<div><p>Questions [[range]]</p><p>[[AUDIO\n" .
+                "A=woman (worker)\nB=man (manager)\nA: The report is ready.\nB: Thank you.\n]]</p>\n" .
                 "<p>[[Q1]]. What is ready?</p>{1:MCVS: =The report #<b class=\"yes\">Yes</b> ~The lunch #No }\n" .
                 "<p>[[Q2]]. Who is speaking?</p>{1:MCVS:=A worker~A driver}\n" .
                 "<p>[[Q3]]. What is next?</p>{2:MCVS:=A meeting~A trip}</div>\n";
@@ -337,6 +339,16 @@ final class questions_test extends \advanced_testcase {
             // The audio has been made, but the number codes have been left alone.
             $this->assertMatchesRegularExpression('/<audio [^>]*>.*\.wav/s', $question->questiontext);
             $this->assertStringContainsString('[[Q3]]. What is next?', $question->questiontext);
+            // The subtitles show that the speakers in the conversation were told apart.
+            $subtitles = '';
+            $fs = get_file_storage();
+            foreach ($fs->get_area_files($category->contextid, 'question', 'questiontext', $questionid, 'id', false) as $file) {
+                if (pathinfo($file->get_filename(), PATHINFO_EXTENSION) == 'vtt') {
+                    $subtitles .= $file->get_content();
+                }
+            }
+            $this->assertStringContainsString('A: The report is ready.', $subtitles);
+            $this->assertStringContainsString('B: Thank you.', $subtitles);
             $this->assertStringNotContainsString('[[', $question->name);
             $feedback = array_column($question->options->questions[1]->options->answers, 'feedback');
             $this->assertContains('<b class="yes">Yes</b>', $feedback);
