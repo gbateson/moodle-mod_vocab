@@ -253,6 +253,100 @@ final class questions_test extends \advanced_testcase {
     }
 
     /**
+     * Data provider for test_execute_cloze.
+     *
+     * @return array
+     */
+    public static function execute_cloze_provider(): array {
+        return ['Cloze' => ['multianswer', 1], 'Question set' => ['questionset', 3]];
+    }
+
+    /**
+     * Questions written with Cloze codes are saved as the question type that the teacher asked for, with the right mark.
+     *
+     * @dataProvider execute_cloze_provider
+     * @param string $qtype the question type that the teacher asked for.
+     * @param int $length how many question numbers the question takes up.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('execute_cloze_provider')]
+    public function test_execute_cloze(string $qtype, int $length): void {
+        global $CFG, $DB;
+        if (!\core_component::get_component_directory('qtype_' . $qtype)) {
+            $this->markTestSkipped("The $qtype question type is not installed.");
+        }
+        require_once($CFG->libdir . '/questionlib.php');
+        $this->resetAfterTest();
+        set_config('requirepolicy', 0, 'tool_aibridge');
+        set_config('audioformat', 'keep', 'tool_aibridge');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        $vocab = $generator->create_module('vocab', ['course' => $course->id]);
+        $words = $generator->get_plugin_generator('mod_vocab')->add_words($vocab->id, ['report']);
+        $coursecontext = \context_course::instance($course->id);
+        $category = \mod_vocab\question_banks::get_default_category($course);
+        $this->setUser($teacher);
+        $bridge = $generator->get_plugin_generator('tool_aibridge');
+        $text = $bridge->create_provider(['name' => 'Text', 'contextid' => $coursecontext->id]);
+        $speech = $bridge->create_provider(['name' => 'Speech', 'capability' => 'speech', 'contextid' => $coursecontext->id]);
+
+        $logid = tool::insert_log([
+            'userid' => $teacher->id, 'vocabid' => $vocab->id, 'wordid' => key($words),
+            'qtype' => $qtype, 'qlevel' => 'A2', 'qcount' => 2, 'qformat' => '', 'maxtries' => 1,
+            'parentcatid' => $category->id, 'subcattype' => 0, 'subcatname' => '', 'tagtypes' => 0, 'tagnames' => '',
+            'textid' => $text->get_id(),
+            'promptid' => \tool_aibridge\library\template::find('mod_vocab:toeic-part3')->get_id(),
+            'formatid' => \tool_aibridge\library\template::find('mod_vocab:toeic-part3-format')->get_id(),
+            'imageid' => 0, 'audioid' => $speech->get_id(), 'videoid' => 0,
+            'status' => tool::TASKSTATUS_QUEUED, 'review' => 0,
+        ]);
+
+        // Replies are given last first: the audio of the two conversations, then the questions.
+        $wav = \tool_aibridge\audio::pcm_to_wav(str_repeat("\x01\x00", 2400), 24000);
+        \curl::mock_response($wav);
+        \curl::mock_response($wav);
+        $cloze = '';
+        foreach (['First report', 'Second report'] as $name) {
+            $cloze .= "### $name\n<div><p>Questions [[range]]</p><p>[[AUDIO The report is ready.]]</p>\n" .
+                "<p>[[Q1]]. What is ready?</p>{1:MCVS: =The report #<b class=\"yes\">Yes</b> ~The lunch #No }\n" .
+                "<p>[[Q2]]. Who is speaking?</p>{1:MCVS:=A worker~A driver}\n" .
+                "<p>[[Q3]]. What is next?</p>{2:MCVS:=A meeting~A trip}</div>\n";
+        }
+        \curl::mock_response(json_encode(['choices' => [['message' => ['content' => $cloze]]]]));
+
+        $task = new questions();
+        $task->set_userid($teacher->id);
+        $task->set_custom_data(['logid' => $logid]);
+        ob_start();
+        $task->execute();
+        $output = ob_get_clean();
+        $log = tool::get_log($logid);
+        $this->assertEquals(tool::TASKSTATUS_COMPLETED, $log->status, $output . $log->error);
+        $this->assertSame('multianswer', $log->qformat);
+
+        $questionids = array_map('intval', explode(',', $log->questionids));
+        $this->assertCount(2, $questionids);
+        foreach ($questionids as $questionid) {
+            $question = \question_bank::load_question_data($questionid);
+            $this->assertSame($qtype, $question->qtype);
+            $this->assertEquals($length, $question->length);
+            $this->assertEquals(4, $question->defaultmark);
+            $this->assertEquals(FORMAT_HTML, $question->questiontextformat);
+            $this->assertCount(3, $question->options->questions);
+            $this->assertEquals(3, $DB->count_records('question', ['parent' => $questionid]));
+            // The audio has been made, but the number codes have been left alone.
+            $this->assertMatchesRegularExpression('/<audio [^>]*>.*\.wav/s', $question->questiontext);
+            $this->assertStringContainsString('[[Q3]]. What is next?', $question->questiontext);
+            $this->assertStringNotContainsString('[[', $question->name);
+            $feedback = array_column($question->options->questions[1]->options->answers, 'feedback');
+            $this->assertContains('<b class="yes">Yes</b>', $feedback);
+        }
+        if ($qtype == 'questionset') {
+            $this->assertSame('First report', $DB->get_field('question', 'name', ['id' => min($questionids)]));
+        }
+    }
+
+    /**
      * A conversation on one line is put on several lines, so that the AI bridge can read it.
      */
     public function test_format_dialogue(): void {

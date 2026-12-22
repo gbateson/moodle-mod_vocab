@@ -1045,6 +1045,9 @@ class questions extends \core\task\adhoc_task {
             }
         }
 
+        // The teacher may have asked for a question type that is based on Cloze, e.g. "questionset".
+        $clozetype = $this->get_cloze_type($log->qtype);
+
         $questions = [];
         foreach ($rawquestions as $rawquestion) {
             $name = trim($rawquestion->name);
@@ -1098,6 +1101,12 @@ class questions extends \core\task\adhoc_task {
                     // Note, $name will be ignored as a result.
                     $this->clean_question_name($question[$q]);
                     $this->clean_question_options($question[$q]);
+                    if ($clozetype != 'multianswer') {
+                        $question[$q]->qtype = $clozetype;
+                        if ($name) {
+                            $question[$q]->name = shorten_text(clean_param($name, PARAM_TEXT), 80);
+                        }
+                    }
                     $this->add_question(
                         $questions,
                         $question[$q],
@@ -1116,10 +1125,28 @@ class questions extends \core\task\adhoc_task {
     }
 
     /**
+     * Get the question type to use for questions that are written with Cloze codes.
+     *
+     * This is the question type that the teacher asked for, if it extends the Cloze question type,
+     * e.g. "questionset". Otherwise, it is the Cloze question type itself.
+     *
+     * @param string $qtype The name of the question type that the teacher asked for.
+     * @return string The name of the question type to use.
+     */
+    protected function get_cloze_type($qtype) {
+        $cloze = \question_bank::get_qtype('multianswer');
+        if ($qtype && \question_bank::get_qtype($qtype, false) instanceof $cloze) {
+            return $qtype;
+        }
+        return 'multianswer';
+    }
+
+    /**
      * Cleans and shortens the question text to generate a simplified name for the question.
      *
      * Similar to a combination of "create_default_question_name()" and "clean_question_name()"
-     * in "question/format.php", but additionally removes media prompt tags (e.g., [[AUDIO ... ]]).
+     * in "question/format.php", but additionally removes media prompt tags (e.g., [[AUDIO ... ]])
+     * and the number codes of question sets (e.g., [[Q1]] and [[range]]).
      * Sample result: A=woman (customer calling with complaint) B=male (staff on a customer help ...
      *
      * @param object $question A question object containing a 'questiontext' property.
@@ -1127,7 +1154,8 @@ class questions extends \core\task\adhoc_task {
      */
     protected function clean_question_name($question) {
         $search = '/(\s+|<.*?>|(?:\[\[[A-Z]+)|(\w+=".*?")|(?:\]\]))+/us';
-        $name = preg_replace($search, ' ', $question->questiontext);
+        $name = preg_replace('/\[\[(?:Q\d+|range)\]\][.:]?/u', ' ', $question->questiontext);
+        $name = preg_replace($search, ' ', $name);
         $question->name = shorten_text(trim($name), 80);
     }
 
@@ -1212,7 +1240,7 @@ class questions extends \core\task\adhoc_task {
         $tags,
         $saveoptions = false
     ) {
-        global $USER;
+        global $DB, $USER;
 
         if (empty($question->name)) {
             $question->name = clean_param($name, PARAM_TEXT);
@@ -1251,6 +1279,12 @@ class questions extends \core\task\adhoc_task {
             $question->context = $context;
             $question->options = $clone->options;
             $qtype->save_question_options($question);
+
+            // The Cloze question type gets the mark from the Cloze codes in the question text, but by now
+            // they have been replaced with placeholders, e.g. {#1}, so "save_question" set the mark to zero.
+            $question->defaultmark = $clone->defaultmark;
+            $DB->set_field('question', 'defaultmark', $question->defaultmark, ['id' => $question->id]);
+            \question_bank::notify_question_edited($question->id);
         }
 
         // Add the new question to the $questions array.
