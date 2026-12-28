@@ -70,6 +70,19 @@ The "feedback-for-correct-answer" item explains why the answer is correct. The "
 {{include:tool_aibridge:multilang-feedback}}
 EOD
 ,
+        'examples' => <<<'EOD'
+Here is an example of one complete question:
+
+::office-printer::<p>Select the statement that best describes the photograph.</p> [[IMAGE A photorealistic image of a man and a woman in a modern office, standing next to a large printer that has an error message on its screen.]] {
+    =[[AUDIO They are looking at a broken machine.]] #<span lang="en" class="multilang">Correct! The printer has an error message.</span><span lang="ja" class="multilang">正解です！プリンターにエラーメッセージが出ています。</span>
+    ~[[AUDIO They are shopping for clothes.]] #<span lang="en" class="multilang">They are in an office, not a shop.</span><span lang="ja" class="multilang">二人がいるのは店ではなく、オフィスです。</span>
+    ~[[AUDIO They are walking in a park.]] #<span lang="en" class="multilang">They are standing indoors.</span><span lang="ja" class="multilang">二人は屋内に立っています。</span>
+    ~[[AUDIO They are eating lunch.]] #<span lang="en" class="multilang">There is no food. Look at the machine.</span><span lang="ja" class="multilang">食べ物はありません。機械を見てください。</span>
+}
+
+Every question must have one { immediately before its first answer, and one } on a new line after its last answer. Without these braces, the questions cannot be imported.
+EOD
+,
     ],
     'toeic-part2-format' => [
         'type' => 'format',

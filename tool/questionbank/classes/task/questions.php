@@ -920,7 +920,8 @@ class questions extends \core\task\adhoc_task {
      * @return string
      */
     public function fix_gift_multichoice($text) {
-        if (preg_match('/^(.*?){(.*)}(.*?)$/us', $text, $match, PREG_OFFSET_CAPTURE)) {
+        $text = $this->fix_gift_braces($text);
+        if (preg_match('/^(.*?)(?<!\\\\){(.*)}(.*?)$/us', $text, $match, PREG_OFFSET_CAPTURE)) {
             [$match, $start] = $match[2];
             $length = strlen($match);
             $match = ltrim($match);
@@ -930,6 +931,45 @@ class questions extends \core\task\adhoc_task {
             }
         }
         return $text;
+    }
+
+    /**
+     * Add the curly braces around the answers of GIFT formatted MC questions, if the AI omitted them.
+     *
+     * The answers start at the first line that begins with "=" or "~", and finish at the end of the question.
+     * A question that has an opening brace is not changed, because if its closing brace is missing,
+     * the reply was probably cut short, and the question is not complete.
+     *
+     * @param string $text containing one or more gift formatted MC questions.
+     * @return string
+     */
+    protected function fix_gift_braces($text) {
+        // Each question starts with a ::question-name:: at the start of a line.
+        $questions = preg_split('/^(?=[ \t]*::.+?::)/mu', $text);
+        if ($questions === false) {
+            return $text; // E.g. invalid UTF-8.
+        }
+        foreach ($questions as $i => $question) {
+            if (! preg_match('/^[ \t]*::.+?::/u', $question)) {
+                continue; // Text before the first question.
+            }
+            if (! preg_match('/^(.*?)^([ \t]*[=~].*)$/usm', $question, $match)) {
+                continue; // No answers.
+            }
+            [, $questiontext, $answers] = $match;
+            if (preg_match('/(?<!\\\\)\{/u', $questiontext)) {
+                continue; // The answers already have an opening brace.
+            }
+            if (! preg_match('/^[ \t]*=/um', $answers) || ! preg_match('/^[ \t]*~/um', $answers)) {
+                continue; // An MC question needs both correct and wrong answers.
+            }
+            $answers = rtrim($answers);
+            if (! preg_match('/(?<!\\\\)\}$/u', $answers)) {
+                $answers .= "\n}";
+            }
+            $questions[$i] = rtrim($questiontext) . " {\n" . $answers . "\n\n";
+        }
+        return implode('', $questions);
     }
 
     /**

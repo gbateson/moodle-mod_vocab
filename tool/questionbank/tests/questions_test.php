@@ -432,4 +432,102 @@ final class questions_test extends \advanced_testcase {
         $this->assertSame('What are you planning to do this weekend?', $options->prompttranscript);
         $this->assertEquals(45, $options->timelimitinseconds);
     }
+
+    /**
+     * Multiple-choice questions are imported even if the AI omits the braces around the answers.
+     */
+    public function test_execute_missing_braces(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/questionlib.php');
+        $this->resetAfterTest();
+        set_config('requirepolicy', 0, 'tool_aibridge');
+
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        $vocab = $generator->create_module('vocab', ['course' => $course->id]);
+        $words = $generator->get_plugin_generator('mod_vocab')->add_words($vocab->id, ['travel']);
+        $coursecontext = \context_course::instance($course->id);
+        $category = \mod_vocab\question_banks::get_default_category($course);
+        $this->setUser($teacher);
+        $text = $generator->get_plugin_generator('tool_aibridge')->create_provider(['contextid' => $coursecontext->id]);
+        $prompt = \tool_aibridge\library\template::find('mod_vocab:toeic-part1');
+        $format = \tool_aibridge\library\template::find('mod_vocab:toeic-part1-format');
+
+        $logid = tool::insert_log([
+            'userid' => $teacher->id, 'vocabid' => $vocab->id, 'wordid' => key($words),
+            'qtype' => 'multichoice', 'qlevel' => 'A2', 'qcount' => 2, 'qformat' => '', 'maxtries' => 1,
+            'parentcatid' => $category->id, 'subcattype' => 0, 'subcatname' => '', 'tagtypes' => 0, 'tagnames' => '',
+            'textid' => $text->get_id(), 'promptid' => $prompt->get_id(), 'formatid' => $format->get_id(),
+            'imageid' => 0, 'audioid' => 0, 'videoid' => 0,
+            'status' => tool::TASKSTATUS_QUEUED, 'review' => 0,
+        ]);
+        $gift = '';
+        foreach (['one' => 'an airport', 'two' => 'a bus stop'] as $name => $place) {
+            $gift .= "::travel-scene-$name::  \n<p>Select the statement that best describes the photograph.</p>  \n" .
+                "[[IMAGE A photorealistic image of two adults at $place.]]\n\n" .
+                "    =[[AUDIO They are at $place.]] #<span lang=\"en\" class=\"multilang\">They are at $place.</span>" .
+                "<span lang=\"ja\" class=\"multilang\">正解です。</span>\n" .
+                "    ~[[AUDIO They are at a hotel.]] #<span lang=\"en\" class=\"multilang\">No; look again.</span>\n" .
+                "    ~[[AUDIO They are driving a car.]] #<span lang=\"en\" class=\"multilang\">There is no car.</span>\n" .
+                "    ~[[AUDIO They are eating.]] #<span lang=\"en\" class=\"multilang\">There is no food.</span>\n\n";
+        }
+        \curl::mock_response(json_encode(['choices' => [['message' => ['content' => $gift]]]]));
+
+        $task = new questions();
+        $task->set_userid($teacher->id);
+        $task->set_custom_data(['logid' => $logid]);
+        ob_start();
+        $task->execute();
+        $output = ob_get_clean();
+
+        $log = tool::get_log($logid);
+        $this->assertEquals(tool::TASKSTATUS_COMPLETED, $log->status, $output . $log->error);
+        // The prompt has a complete example, with braces.
+        $this->assertStringContainsString('::office-printer::', $log->prompt);
+
+        $questionids = array_map('intval', explode(',', $log->questionids));
+        $this->assertCount(2, $questionids);
+        foreach ($questionids as $questionid) {
+            $question = $DB->get_record('question', ['id' => $questionid], '*', MUST_EXIST);
+            $this->assertSame('multichoice', $question->qtype);
+            $this->assertStringNotContainsString('AUDIO', $question->questiontext);
+            $answers = array_values($DB->get_records('question_answers', ['question' => $questionid], 'id'));
+            $this->assertCount(4, $answers);
+            $this->assertEquals([1, 0, 0, 0], array_map(fn($answer) => (float) $answer->fraction, $answers));
+            $this->assertStringContainsString('<span lang="en" class="multilang">', $answers[0]->feedback);
+        }
+    }
+
+    /**
+     * Missing braces are added only where they are needed.
+     *
+     * @dataProvider fix_gift_braces_provider
+     * @param string $text
+     * @param string $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('fix_gift_braces_provider')]
+    public function test_fix_gift_braces(string $text, string $expected): void {
+        $this->assertSame($expected, trim((new questions())->fix_gift('multichoice', $text)));
+    }
+
+    /**
+     * Data for test_fix_gift_braces.
+     *
+     * @return array
+     */
+    public static function fix_gift_braces_provider(): array {
+        $good = "::Q1::Text {\n=a #Yes.\n~b #No.\n}";
+        $cutshort = "::Q1::Text {\n=a #Yes.\n~b #N";
+        return [
+            'both braces' => [$good, $good],
+            'no braces' => ["::Q1::Text\n=a #Yes.\n~b #No.", $good],
+            'no opening brace' => ["::Q1::Text\n=a #Yes.\n~b #No.\n}", $good],
+            'only the second question has braces' => ["::Q1::Text\n=a #Yes.\n~b #No.\n\n$good", "$good\n\n$good"],
+            'only the first question has braces' => ["$good\n\n::Q1::Text\n=a #Yes.\n~b #No.", "$good\n\n$good"],
+            'escaped brace in the text' => ["::Q1::A \\{ B\n=a\n~b", "::Q1::A \\{ B {\n=a\n~b\n}"],
+            'reply cut short' => [$cutshort, $cutshort],
+            'no answers' => ['::Q1::Text', '::Q1::Text'],
+        ];
+    }
 }
