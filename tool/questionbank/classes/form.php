@@ -283,6 +283,9 @@ class form extends \mod_vocab\toolform {
         foreach ($prompt->_options as $i => $option) {
             $template = \mod_vocab\aibridge::get_template((int) $option['attr']['value']);
             if ($template && ($defaults = \mod_vocab\aibridge::get_prompt_defaults($template, $userid))) {
+                // The form resets menus that have no saved choice to their first option, i.e. "No",
+                // but choices that were saved before the AI review was added should not turn it off.
+                $defaults += ['aireview' => 1];
                 $option['attr']['data-defaults'] = json_encode($defaults);
                 $prompt->_options[$i] = $option;
             }

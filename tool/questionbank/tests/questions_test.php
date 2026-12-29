@@ -594,7 +594,14 @@ final class questions_test extends \advanced_testcase {
 
         // The teacher sees the results in the log, and the setting in the form.
         $PAGE->set_url('/mod/vocab/tool/questionbank/index.php', ['id' => $vocab->cmid]);
+        $promptid = \tool_aibridge\library\template::find('mod_vocab:toeic-part1')->get_id();
+        \mod_vocab\aibridge::save_prompt_defaults($promptid, ['questionreview' => 0, 'aireview' => 0], (int) $teacher->id);
+        $promptid = \tool_aibridge\library\template::find('mod_vocab:toeic-part2')->get_id();
+        \mod_vocab\aibridge::save_prompt_defaults($promptid, ['questionreview' => 0], (int) $teacher->id);
         $html = tool::create($vocab->id)->get_mform()->render();
+        // The AI review is on, unless the teacher turned it off the last time that they used the prompt.
+        $this->assertStringContainsString('{&quot;questionreview&quot;:0,&quot;aireview&quot;:0}', $html);
+        $this->assertStringContainsString('{&quot;questionreview&quot;:0,&quot;aireview&quot;:1}', $html);
         $this->assertStringContainsString($questionids[0] . ': Please check this question', $html);
         $this->assertStringContainsString('&quot;choose&quot; is also a plausible answer.', $html);
         $this->assertStringContainsString($questionids[1] . ': Not reviewed', $html);
