@@ -937,8 +937,8 @@ class questions extends \core\task\adhoc_task {
      * Add the curly braces around the answers of GIFT formatted MC questions, if the AI omitted them.
      *
      * The answers start at the first line that begins with "=" or "~", and finish at the end of the question.
-     * A question that has an opening brace is not changed, because if its closing brace is missing,
-     * the reply was probably cut short, and the question is not complete.
+     * If only the closing brace is missing, it is added, unless the reply seems to have been cut short,
+     * because then the question is not complete.
      *
      * @param string $text containing one or more gift formatted MC questions.
      * @return string
@@ -949,16 +949,33 @@ class questions extends \core\task\adhoc_task {
         if ($questions === false) {
             return $text; // E.g. invalid UTF-8.
         }
+        $last = array_key_last($questions);
+        $maxanswers = 0; // The most answers in any of the previous questions.
         foreach ($questions as $i => $question) {
             if (! preg_match('/^[ \t]*::.+?::/u', $question)) {
                 continue; // Text before the first question.
             }
+            $countanswers = preg_match_all('/^[ \t]*[=~]/um', $question);
+            $minanswers = max(3, $maxanswers);
+            $maxanswers = max($maxanswers, $countanswers);
             if (! preg_match('/^(.*?)^([ \t]*[=~].*)$/usm', $question, $match)) {
                 continue; // No answers.
             }
             [, $questiontext, $answers] = $match;
             if (preg_match('/(?<!\\\\)\{/u', $questiontext)) {
-                continue; // The answers already have an opening brace.
+                // The answers already have an opening brace.
+                if (preg_match('/(?<!\\\\)\}/u', $question)) {
+                    continue; // They have a closing brace too.
+                }
+                if (! preg_match('/^[ \t]*=/um', $answers) || ! preg_match('/^[ \t]*~/um', $answers)) {
+                    continue; // An MC question needs both correct and wrong answers.
+                }
+                // Only the last question can have been cut short.
+                if ($i === $last && ($countanswers < $minanswers || ! $this->is_finished_text($answers))) {
+                    continue;
+                }
+                $questions[$i] = rtrim($question) . "\n}\n\n";
+                continue;
             }
             if (! preg_match('/^[ \t]*=/um', $answers) || ! preg_match('/^[ \t]*~/um', $answers)) {
                 continue; // An MC question needs both correct and wrong answers.
@@ -970,6 +987,17 @@ class questions extends \core\task\adhoc_task {
             $questions[$i] = rtrim($questiontext) . " {\n" . $answers . "\n\n";
         }
         return implode('', $questions);
+    }
+
+    /**
+     * Does some text from the AI finish at the end of a sentence? If not, it was probably cut short.
+     *
+     * @param string $text
+     * @return bool
+     */
+    protected function is_finished_text($text) {
+        // The last sentence may be followed by quotes, brackets and HTML end tags, e.g. "</span>".
+        return (bool) preg_match('/[.!?。！？](?:["\'”’」』)）\]]|<\/\w+>|\s)*$/u', $text);
     }
 
     /**

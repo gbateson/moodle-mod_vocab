@@ -519,6 +519,9 @@ final class questions_test extends \advanced_testcase {
     public static function fix_gift_braces_provider(): array {
         $good = "::Q1::Text {\n=a #Yes.\n~b #No.\n}";
         $cutshort = "::Q1::Text {\n=a #Yes.\n~b #N";
+        $three = "::Q1::Text {\n=a #Yes.\n~b #No.\n~c #No.";
+        $four = "$three\n~d #No.";
+        $bilingual = "$three\n~d #<span lang=\"en\">No.</span><span lang=\"ja\">違います。</span>";
         return [
             'both braces' => [$good, $good],
             'no braces' => ["::Q1::Text\n=a #Yes.\n~b #No.", $good],
@@ -527,6 +530,13 @@ final class questions_test extends \advanced_testcase {
             'only the first question has braces' => ["$good\n\n::Q1::Text\n=a #Yes.\n~b #No.", "$good\n\n$good"],
             'escaped brace in the text' => ["::Q1::A \\{ B\n=a\n~b", "::Q1::A \\{ B {\n=a\n~b\n}"],
             'reply cut short' => [$cutshort, $cutshort],
+            'no closing brace' => [$four, "$four\n}"],
+            'no closing brace, after a similar question' => ["$four\n}\n\n$four", "$four\n}\n\n$four\n}"],
+            'no closing brace, before another question' => ["$four\n\n$four\n}", "$four\n}\n\n$four\n}"],
+            'no closing brace, bilingual feedback' => [$bilingual, str_replace('="', '\\="', $bilingual) . "\n}"],
+            'cut short in the feedback' => ["$three\n~d #No, it", "$three\n~d #No, it"],
+            'cut short in an HTML tag' => ["$three\n~d #No.</sp", "$three\n~d #No.</sp"],
+            'cut short between answers' => ["$four\n}\n\n$three", "$four\n}\n\n$three"],
             'no answers' => ['::Q1::Text', '::Q1::Text'],
         ];
     }
