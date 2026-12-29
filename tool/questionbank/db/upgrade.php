@@ -101,5 +101,12 @@ function xmldb_vocabtool_questionbank_upgrade($oldversion) {
         $DB->execute('UPDATE {' . $table . '} SET status = status + 1 WHERE status >= ?', [2]);
         upgrade_plugin_savepoint($result, $newversion, $type, $name);
     }
+
+    $newversion = 2026122937;
+    if ($oldversion < $newversion) {
+        // Add fields "aireview" and "aireviewresults", for the AI review of questions.
+        xmldb_vocab_check_structure($dbman, null, $plugin, $plugin, $dir);
+        upgrade_plugin_savepoint($result, $newversion, $type, $name);
+    }
     return $result;
 }

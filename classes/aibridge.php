@@ -121,6 +121,7 @@ class aibridge {
     /**
      * Get the prompts that a user can use, for a menu: either the prompts for questions,
      * or the prompts for the dictionary, which all extend "mod_vocab:dictionary-entry".
+     * The prompts to review questions are in neither menu.
      *
      * @param \context $context
      * @param int $userid
@@ -130,6 +131,9 @@ class aibridge {
     public static function get_prompt_menu(\context $context, int $userid, bool $dictionary = false): array {
         $menu = [];
         foreach (template::get_available($context, $userid, template::TYPE_PROMPT) as $id => $template) {
+            if (strpos($template->get_shortname(), 'mod_vocab:review-') === 0) {
+                continue;
+            }
             if (self::is_dictionary_prompt($template) == $dictionary) {
                 $menu[$id] = format_string($template->get_name());
             }

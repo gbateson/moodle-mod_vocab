@@ -515,7 +515,7 @@ define(['core/str'], function(STR){
         if (p) {
 
             // Collect names of select elements in this section of the form.
-            let selectnames = ["questionreview"];
+            let selectnames = ["questionreview", "aireview"];
             const s = "select:not([name='prompt'])";
             p.closest(".fcontainer").querySelectorAll(s).forEach(function(select){
                 selectnames.push(select.name);

@@ -244,6 +244,9 @@ class form extends \mod_vocab\toolform {
         $options = [get_string('no'), get_string('yes')];
         $this->add_field_select($mform, $name, $options, PARAM_INT, 1);
 
+        $name = 'aireview';
+        $this->add_field_select($mform, $name, $options, PARAM_INT, 1);
+
         // Add a heading for the "Category settings".
         $name = 'categorysettings';
         $this->add_heading($mform, $name, true);
@@ -626,6 +629,9 @@ class form extends \mod_vocab\toolform {
         $name = 'questionreview';
         $review = (empty($data->$name) ? 0 : $data->$name);
 
+        // Get AI review flag.
+        $aireview = (empty($data->aireview) ? 0 : 1);
+
         // Extract id of parent question category.
         $name = 'id';
         $groupname = 'parentcat';
@@ -703,6 +709,7 @@ class form extends \mod_vocab\toolform {
             }, $qtypes),
             'questioncount' => $qcount,
             'questionreview' => $review,
+            'aireview' => $aireview,
             'parentcat[id]' => $parentcatid,
             'subcattypes' => $subcattype,
             'subcatname' => $subcatname,
@@ -757,6 +764,7 @@ class form extends \mod_vocab\toolform {
                         'audioid' => $audioid,
                         'videoid' => $videoid,
                         'review' => $review,
+                        'aireview' => $aireview,
                     ]);
                     if ($a->taskid) {
                         $success[] = $this->get_string('taskgeneratequestions', $a);
@@ -909,6 +917,7 @@ class form extends \mod_vocab\toolform {
                     'tries' => PARAM_INT,
                     'status' => PARAM_INT,
                     'review' => PARAM_INT,
+                    'aireview' => PARAM_INT,
                     'error' => PARAM_TEXT,
                     'prompt' => PARAM_CLEANHTML,
                     'results' => PARAM_CLEANHTML,
@@ -1230,6 +1239,10 @@ class form extends \mod_vocab\toolform {
                     $options = [get_string('no'), get_string('yes')];
                     $this->add_field_select($mform, "log[$name]", $options, PARAM_ALPHANUM, $log->$name, $a);
 
+                    $name = 'aireview';
+                    $a = ['strname' => 'aireview'];
+                    $this->add_field_select($mform, "log[$name]", $options, PARAM_ALPHANUM, $log->$name, $a);
+
                     $name = 'error';
                     $a = ['strname' => 'taskerror', 'rows' => 1];
                     $this->add_field_textarea($mform, "log[$name]", PARAM_TEXT, $log->$name, $a);
@@ -1279,6 +1292,7 @@ class form extends \mod_vocab\toolform {
                                 'error' => '',
                                 'prompt' => '',
                                 'results' => '',
+                                'aireviewresults' => '',
                                 'status' => $tool::TASKSTATUS_QUEUED,
                             ]);
                         } else if ($logaction == 'resumetask') {
@@ -1593,6 +1607,9 @@ class form extends \mod_vocab\toolform {
                     $log->review = get_string('yes');
                 }
 
+                $log->aireview = (empty($log->aireview) ? get_string('no') : get_string('yes'));
+                $log->aireviewresults = reviewer::format_results($log->aireviewresults);
+
                 $names = ['error', 'prompt', 'results'];
                 foreach ($names as $name) {
                     if ($log->$name && strlen($log->$name) > 10) {
@@ -1702,10 +1719,12 @@ class form extends \mod_vocab\toolform {
                     $log->tries,
                     $log->status,
                     $log->review,
+                    $log->aireview,
                     $log->error,
                     $log->prompt,
                     $log->results,
                     $log->questionids,
+                    $log->aireviewresults,
                     $log->timecreated,
                     $log->timemodified,
                 ];
@@ -1738,6 +1757,7 @@ class form extends \mod_vocab\toolform {
             20 => 'center', // Maxtries.
             21 => 'center', // Tries.
             23 => 'center', // Review.
+            24 => 'center', // AI review.
         ];
 
         // Specify nowrap columns.
@@ -1773,17 +1793,19 @@ class form extends \mod_vocab\toolform {
             'tries' => $this->get_string('tries'),
             'status' => get_string('status'),
             'review' => $this->get_string('questionreview'),
+            'aireview' => $this->get_string('aireview'),
             'error' => get_string('error'),
             'prompt' => $this->get_string('prompttext'),
             'results' => $this->get_string('resultstext'),
             'questionids' => $this->get_string('moodlequestions'),
+            'aireviewresults' => $this->get_string('aireviewresults'),
             'timecreated' => $this->get_string('timecreated'),
             'timemodified' => $this->get_string('timemodified'),
         ];
 
         $excludednames = [
             'logactions', 'taskid', 'userid', 'wordid',
-            'error', 'prompt', 'results', 'questionids',
+            'error', 'prompt', 'results', 'questionids', 'aireviewresults',
             'timecreated', 'timemodified',
         ];
 

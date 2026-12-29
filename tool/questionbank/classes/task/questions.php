@@ -474,6 +474,12 @@ class questions extends \core\task\adhoc_task {
                 'status' => $status,
                 'error' => $error,
             ]);
+
+            // Review the new questions before their media is made, because
+            // the reviewer reads the descriptions of the images and audio.
+            if ($questions && ! empty($log->aireview)) {
+                $this->review_questions($log, array_keys($questions), $word, $context, $userid, $providerid);
+            }
         }
 
         /*//////////////////////////////////
@@ -603,6 +609,35 @@ class questions extends \core\task\adhoc_task {
             $values['format'] = $format->get_shortname();
         }
         return \tool_aibridge\library::render($prompt, $context, $userid, $values, $qtype);
+    }
+
+    /**
+     * Ask an AI to review some new questions, and store what it finds in the log.
+     * A review that fails does not stop the task, because the questions can still be used.
+     *
+     * @param object $log
+     * @param int[] $questionids
+     * @param string $word
+     * @param \context $context
+     * @param int $userid
+     * @param int $providerid one provider to use, or 0 for any.
+     */
+    protected function review_questions($log, $questionids, $word, $context, $userid, $providerid) {
+        $a = (object)['count' => count($questionids), 'word' => $word];
+        mtrace($this->tool->get_string('reviewingquestions', $a));
+
+        $sender = function ($text, $prompt) use ($context, $userid, $providerid) {
+            self::lift_time_limit();
+            return $this->send_prompt($text, $prompt, $context, $userid, $providerid);
+        };
+        $reviewer = new \vocabtool_questionbank\reviewer($sender, $context, $userid);
+
+        $results = json_decode((string) $log->aireviewresults, true) ?: [];
+        foreach ($questionids as $questionid) {
+            $results[$questionid] = $reviewer->review($questionid);
+            // Store each result as soon as we have it, in case the task is interrupted.
+            $this->tool->update_log($log->id, ['aireviewresults' => json_encode($results, JSON_UNESCAPED_UNICODE)]);
+        }
     }
 
     /**

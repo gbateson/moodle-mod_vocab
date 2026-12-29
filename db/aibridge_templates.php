@@ -20,6 +20,7 @@
  *
  * - for generating TOEIC-style questions with the question bank tool. They
  *   extend the bridge's own "Generate GIFT/XML questions" prompt.
+ * - for reviewing the questions that AI makes (see \vocabtool_questionbank\reviewer).
  * - for filling in the dictionary (see docs/plan-dictionary.md). They extend
  *   "dictionary-entry", and reply in JSON. They work for any language: the
  *   prompts are in English, and the vocabulary items in their own language.
@@ -221,6 +222,34 @@ The "feedback-for-correct-answer" item explains why the answer is correct. The "
 {{include:tool_aibridge:multilang-feedback}}
 EOD
 ,
+        'examples' => <<<'EOD'
+The following examples only show the quality that is needed. Do not copy their sentences, answers or feedback, not even for the same vocabulary item: write your own, in the language and at the level that are asked for above.
+
+Here are two good questions. Only one answer is possible, because the rest of the sentence rules out the others. In the first question, the clue is "from my friend". In the second, it is "so I bought a cheaper one". Every distractor is a real, easy word that a student who does not understand the clue might choose.
+
+::Forgotten-umbrella::I forgot my umbrella, so I had to _____ one from my friend. {
+    =borrow #<span lang="en" class="multilang">Correct! When you borrow something, you use it and give it back later.</span><span lang="ja" class="multilang">正解です！borrowは「借りる」という意味で、後で返します。</span>
+    ~lend #<span lang="en" class="multilang">Not quite. The friend lends the umbrella. What does the person who gets it do?</span><span lang="ja" class="multilang">惜しいです。lendは「貸す」という意味で、傘を貸すのは友達です。では、受け取る人は何をしますか。</span>
+    ~return #<span lang="en" class="multilang">Not quite. You return something after you use it. What do you do first?</span><span lang="ja" class="multilang">惜しいです。returnは「返す」という意味で、使った後にすることです。その前に何をしますか。</span>
+    ~give #<span lang="en" class="multilang">Not quite. You give something to a friend, not from a friend. Look at the word "from".</span><span lang="ja" class="multilang">惜しいです。giveは「あげる」という意味で、fromではなくtoと一緒に使います。fromに注目してください。</span>
+}
+
+::Buying-a-jacket::I liked the jacket, but it was too _____, so I bought a cheaper one. {
+    =expensive #<span lang="en" class="multilang">Correct! Something that is expensive costs a lot of money.</span><span lang="ja" class="multilang">正解です！expensiveは「値段が高い」という意味です。</span>
+    ~high #<span lang="en" class="multilang">Not quite. A price can be high, but we use a different word for the jacket itself.</span><span lang="ja" class="multilang">惜しいです。highは「価格(price)が高い」と言うときに使います。ジャケットそのものには別の単語を使います。</span>
+    ~rich #<span lang="en" class="multilang">Not quite. A person with a lot of money is rich. We need a word about the jacket.</span><span lang="ja" class="multilang">惜しいです。richは「お金持ちの」という意味で、人に使います。ジャケットを説明する単語が必要です。</span>
+    ~cheap #<span lang="en" class="multilang">Not quite. This is the opposite. The person bought a cheaper jacket instead.</span><span lang="ja" class="multilang">惜しいです。cheapは反対の意味です。この人は代わりに、もっと安いジャケットを買いました。</span>
+}
+
+Here are four bad questions. Never write questions like these.
+- Two or more correct answers: "The train was very _____ this morning." with the answers crowded, busy, full and empty. All of them are possible, because there is no clue in the sentence.
+- Distractors that mean almost the same: "I want to _____ a new phone." with the answers buy, get, order and choose. All of them are possible, even if "buy" is the most natural.
+- Invented words and wrong word forms: "We need to _____ the meeting." with the answers cancel, cancelful, canceled and cancellation. "Cancelful" is not a real word, and students can rule out the others by their form, without knowing what the vocabulary item means.
+- Distractors that only look similar: "She cooked dinner in the _____." with the answers kitchen, chicken, kitten and kitsch. Students can choose the word that they recognize without understanding the sentence, and "kitsch" is much more difficult than the vocabulary item.
+
+Before you reply, put each answer into the sentence in turn. If anyone could say the sentence with a distractor in it, the question is bad: add a clue to the sentence, or change the distractor.
+EOD
+,
     ],
 
     // Prompts.
@@ -286,11 +315,101 @@ The question text is a sample sentence containing a blank where the target word 
 There is only one blank in the sentence. It may be at the beginning, in the middle, or at the end of the sentence.
 There are four answers. The first answer is the target word. It is the correct answer.
 The other answers, i.e. answers two, three and four, are all incorrect.
-They are called distractors. The distractors are all similar in some way to the correct answer.
-For example, they might have a similar spelling to the target word or they might be the same part of speech.
-However all the distractors are clearly incorrect because they are grammatically incorrect, or have an incorrect meaning, or do not form an idiom or collocation.
+They are called distractors. They are real, common words that students at this level know, and are usually the same part of speech as the target word.
+The sentence contains a clue, i.e. words before or after the blank that make the target word the only possible answer. The clue rules out every distractor, because with the distractor the sentence contradicts itself, or makes no sense, or is not grammatical.
+A distractor is never a synonym or near-synonym of the target word, or a more general or more specific word, because it would also be correct. For example, "choose" is not a distractor for "select", and "run" is not a distractor for "move".
+It is not enough that the target word is the best answer, or the most natural one. The distractors must be impossible.
+No more than one distractor is chosen because its spelling is similar to the target word.
 EOD . '{{endblock}}',
         'formatlinks' => ['multichoice' => 'toeic-part5-format'],
+    ],
+
+    // Prompts to review questions. Teachers do not choose these, so they are not in the menus of prompts.
+    'review-answers' => [
+        'type' => 'prompt',
+        'name' => 'Review questions: plausible answers',
+        'description' => 'Asks the AI to try a question, without knowing the correct answer, and to judge which answers are plausible.',
+        'body' => <<<'EOD'
+You are an experienced language teacher. You are checking a question for language learners before they see it.
+
+In the question, [[IMAGE ...]] describes a picture that students see, and [[AUDIO ...]] is the text of a recording that they hear. A gap is shown as underscores or as [gap 1].
+
+--- Start of the question ---
+{{question-text}}
+--- End of the question ---
+
+{{answers}}
+
+Judge each option separately. Do not look for the best option. There may be one plausible option, several, or none.
+- If the question has a gap, put the option into the gap. The option is plausible if the completed text is grammatical, fits everything else in the question, and is something that a fluent speaker could naturally say in some ordinary situation, even if another option is more likely.
+- Otherwise, the option is plausible if a fluent speaker who understands the question, the picture and the recording could reasonably defend it as a correct answer.
+- An option is not plausible if it is ungrammatical, uses a word wrongly, contradicts the question, is not true, or makes no sense.
+
+For an open question, if there is one, list every short answer that would be correct and natural, up to five, with the most likely answer first. Do not list different spellings of the same answer.
+
+Follow these important instructions:
+[1] In your response, reply with JSON only. Do not include any greetings, explanations or platitudes.
+[2] In your response, do not use any markdown, such as code fences (backticks).
+[3] Use the JSON structure below, with the field names exactly as they are.
+[4] Copy each id from the list above, without its square brackets. Leave none of them out.
+
+{
+    "options": [
+        {"id": "id-of-option", "reason": "short-reason", "plausible": true-or-false}
+    ],
+    "open": [
+        {"id": "id-of-open-question", "reason": "short-reason", "answers": ["answer"]}
+    ]
+}
+
+If there are no options, or no open questions, leave that list empty.
+EOD
+,
+        'parameters' => [
+            ['name' => 'question-text', 'required' => true, 'description' => 'The text of the question.'],
+            ['name' => 'answers', 'required' => true, 'description' => 'The answers, each with an id.'],
+        ],
+    ],
+    'review-feedback' => [
+        'type' => 'prompt',
+        'name' => 'Review questions: feedback',
+        'description' => 'Asks the AI whether the feedback for each answer of a question matches the answer.',
+        'body' => <<<'EOD'
+You are an experienced language teacher. You are checking the feedback of a question for language learners before they see it. Students see the feedback after they choose the answer that it belongs to.
+
+In the question, [[IMAGE ...]] describes a picture that students see, and [[AUDIO ...]] is the text of a recording that they hear. A gap is shown as underscores or as [gap 1].
+
+--- Start of the question ---
+{{question-text}}
+--- End of the question ---
+
+{{answers}}
+
+Judge the feedback of each answer separately. The feedback matches its answer if all of these are true:
+- It agrees with the mark. Feedback for a correct answer does not say that the answer is wrong, and feedback for a wrong answer does not say that it is correct, or that it could be correct too.
+- It is about this answer, not about a different one. Feedback for a wrong answer may also give a hint about the correct answer.
+- What it says about the language and about the question is true.
+- If it is in two languages, both say the same thing.
+
+Do not judge the style. Short feedback, such as "Correct!", matches if it agrees with the mark.
+
+Follow these important instructions:
+[1] In your response, reply with JSON only. Do not include any greetings, explanations or platitudes.
+[2] In your response, do not use any markdown, such as code fences (backticks).
+[3] Use the JSON structure below, with the field names exactly as they are.
+[4] Copy each id from the list above, without its square brackets. Leave none of them out.
+
+{
+    "feedback": [
+        {"id": "id-of-answer", "reason": "short-reason", "matches": true-or-false}
+    ]
+}
+EOD
+,
+        'parameters' => [
+            ['name' => 'question-text', 'required' => true, 'description' => 'The text of the question.'],
+            ['name' => 'answers', 'required' => true, 'description' => 'The answers, with their marks and feedback, each with an id.'],
+        ],
     ],
 
     // Dictionary: fragments.

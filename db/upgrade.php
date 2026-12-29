@@ -343,6 +343,24 @@ function xmldb_vocab_upgrade($oldversion) {
         upgrade_mod_savepoint(true, "$newversion", 'vocab');
     }
 
+    $newversion = 2026122900;
+    if ($oldversion < $newversion) {
+        // The TOEIC Part 5 format has examples of good and bad questions.
+        if (\mod_vocab\aibridge_migration::is_bridge_ready()) {
+            \tool_aibridge\library::sync_component('mod_vocab');
+        }
+        upgrade_mod_savepoint(true, "$newversion", 'vocab');
+    }
+
+    $newversion = 2026122901;
+    if ($oldversion < $newversion) {
+        // The TOEIC Part 5 prompt asks for a clue in each sentence, and there are prompts to review questions.
+        if (\mod_vocab\aibridge_migration::is_bridge_ready()) {
+            \tool_aibridge\library::sync_component('mod_vocab');
+        }
+        upgrade_mod_savepoint(true, "$newversion", 'vocab');
+    }
+
     return true;
 }
 

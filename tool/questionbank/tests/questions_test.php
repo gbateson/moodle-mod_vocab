@@ -500,6 +500,120 @@ final class questions_test extends \advanced_testcase {
     }
 
     /**
+     * The good examples in the multiple-choice formats can be imported, and they follow their own advice.
+     *
+     * @dataProvider format_examples_provider
+     * @param string $promptname
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('format_examples_provider')]
+    public function test_format_examples(string $promptname): void {
+        global $CFG;
+        require_once($CFG->libdir . '/questionlib.php');
+        require_once($CFG->dirroot . '/question/format.php');
+        require_once($CFG->dirroot . '/question/format/gift/format.php');
+        $rendering = \tool_aibridge\library::render(
+            $promptname,
+            \context_system::instance(),
+            get_admin()->id,
+            ['vocabulary-item' => 'travel'],
+            'multichoice'
+        );
+        $this->assertSame([], $rendering->get_errors());
+        $this->assertSame([], $rendering->get_warnings());
+        [, $examples] = explode('Here are two good questions.', $rendering->get_text());
+        [$good, $bad] = preg_split('/Here are \w+ bad questions\./', $examples);
+        // The bad examples are not in GIFT format, so that the AI does not copy them.
+        $this->assertStringNotContainsString('::', $bad);
+
+        $gift = (new questions())->fix_gift('multichoice', $good);
+        $this->assertSame(2, preg_match_all('/^::.+?^\}/ums', $gift, $matches));
+        foreach ($matches[0] as $match) {
+            $question = (new \qformat_gift())->readquestion(explode("\n", $match));
+            $this->assertSame('multichoice', $question->qtype);
+            $this->assertCount(4, $question->answer);
+            $this->assertEquals([1, 0, 0, 0], $question->fraction);
+            $this->assertCount(4, array_filter(array_column($question->feedback, 'text')));
+            // The correct answer is not given away by its length.
+            $lengths = array_map('core_text::strlen', array_column($question->answer, 'text'));
+            if ($promptname === 'tool_aibridge:generate-questions') {
+                $this->assertLessThan(max($lengths), $lengths[0]);
+            }
+        }
+    }
+
+    /**
+     * The new questions are reviewed before their media is made, and a review that fails does not stop the task.
+     */
+    public function test_execute_aireview(): void {
+        global $CFG, $DB, $PAGE;
+        require_once($CFG->libdir . '/questionlib.php');
+        $this->resetAfterTest();
+        set_config('requirepolicy', 0, 'tool_aibridge');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        $vocab = $generator->create_module('vocab', ['course' => $course->id]);
+        $words = $generator->get_plugin_generator('mod_vocab')->add_words($vocab->id, ['decide']);
+        $category = \mod_vocab\question_banks::get_default_category($course);
+        $this->setUser($teacher);
+        $text = $generator->get_plugin_generator('tool_aibridge')
+            ->create_provider(['contextid' => \context_course::instance($course->id)->id]);
+        $logid = tool::insert_log([
+            'userid' => $teacher->id, 'vocabid' => $vocab->id, 'wordid' => key($words),
+            'qtype' => 'multichoice', 'qlevel' => 'A2', 'qcount' => 2, 'qformat' => '', 'maxtries' => 1,
+            'parentcatid' => $category->id, 'subcattype' => 0, 'subcatname' => '', 'tagtypes' => 0, 'tagnames' => '',
+            'textid' => $text->get_id(),
+            'promptid' => \tool_aibridge\library\template::find('tool_aibridge:generate-questions')->get_id(),
+            'status' => tool::TASKSTATUS_QUEUED, 'aireview' => 1,
+        ]);
+
+        // Replies are given last first: the reviews of the second and first questions, then the questions.
+        $reply = function (string $content): void {
+            \curl::mock_response(json_encode(['choices' => [['message' => ['content' => $content]]]]));
+        };
+        $reply('This is not JSON.');
+        $reply('{"options": [{"id": "1a", "reason": "It is natural.", "plausible": true}, {"id": "1b", "plausible": true}]}');
+        $reply("::Q1::I can't _____. {\n=decide\n~choose\n}\n\n::Q2::They _____ to go. {\n=decided\n~sang\n}");
+
+        $task = new questions();
+        $task->set_userid($teacher->id);
+        $task->set_custom_data(['logid' => $logid]);
+        ob_start();
+        $task->execute();
+        $output = ob_get_clean();
+
+        $log = tool::get_log($logid);
+        $this->assertEquals(tool::TASKSTATUS_COMPLETED, $log->status, $output . $log->error);
+        $questionids = array_map('intval', explode(',', $log->questionids));
+        $this->assertCount(2, $questionids);
+        $results = json_decode($log->aireviewresults, true);
+        $this->assertSame($questionids, array_keys($results));
+        $this->assertSame(['problems', 'error'], array_column($results, 'status'));
+        $this->assertSame('choose', $results[$questionids[0]]['problems'][0]['answer']);
+        $this->assertTrue($DB->record_exists('tool_aibridge_log', ['purpose' => 'mod_vocab:review-answers']));
+
+        // The teacher sees the results in the log, and the setting in the form.
+        $PAGE->set_url('/mod/vocab/tool/questionbank/index.php', ['id' => $vocab->cmid]);
+        $html = tool::create($vocab->id)->get_mform()->render();
+        $this->assertStringContainsString($questionids[0] . ': Please check this question', $html);
+        $this->assertStringContainsString('&quot;choose&quot; is also a plausible answer.', $html);
+        $this->assertStringContainsString($questionids[1] . ': Not reviewed', $html);
+        $this->assertStringContainsString('name="aireview"', $html);
+    }
+
+    /**
+     * Data for test_format_examples.
+     *
+     * @return array
+     */
+    public static function format_examples_provider(): array {
+        return [
+            'general' => ['tool_aibridge:generate-questions'],
+            'TOEIC Part 5' => ['mod_vocab:toeic-part5'],
+        ];
+    }
+
+    /**
      * Missing braces are added only where they are needed.
      *
      * @dataProvider fix_gift_braces_provider

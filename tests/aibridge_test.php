@@ -58,6 +58,7 @@ final class aibridge_test extends \advanced_testcase {
         // The activity's prompts are in the library, and the format menu starts with the prompt's own format.
         $prompts = aibridge::get_prompt_menu($context, $teacher->id);
         $this->assertArrayHasKey(template::find('mod_vocab:toeic-part1')->get_id(), $prompts);
+        $this->assertArrayNotHasKey(template::find('mod_vocab:review-answers')->get_id(), $prompts);
         $formats = aibridge::get_format_menu($context, $teacher->id);
         $this->assertSame(0, array_key_first($formats));
     }

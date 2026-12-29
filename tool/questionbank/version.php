@@ -30,5 +30,5 @@ $plugin->cron      = 0;
 $plugin->component = 'vocabtool_questionbank';
 $plugin->maturity  = MATURITY_STABLE;
 $plugin->requires  = 2021051700; // Moodle 3.11.
-$plugin->version   = 2026111536;
-$plugin->release   = '2026-11-15 (36)';
+$plugin->version   = 2026122937;
+$plugin->release   = '2026-12-29 (37)';

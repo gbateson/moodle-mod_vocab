@@ -108,10 +108,12 @@ class tool extends \mod_vocab\toolbase {
             'tries' => 0,
             'status' => 0,
             'review' => 0,
+            'aireview' => 0,
             'error' => '',
             'prompt' => '',
             'results' => '',
             'questionids' => '',
+            'aireviewresults' => '',
             'timecreated' => $time,
             'timemodified' => $time,
         ];

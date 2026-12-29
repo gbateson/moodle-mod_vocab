@@ -66,6 +66,7 @@ class provider implements metadata_provider, plugin_provider, preference_provide
             'wordid' => 'privacy:metadata:log:wordid',
             'prompt' => 'privacy:metadata:log:prompt',
             'results' => 'privacy:metadata:log:results',
+            'aireviewresults' => 'privacy:metadata:log:aireviewresults',
             'error' => 'privacy:metadata:log:error',
             'timecreated' => 'privacy:metadata:log:timecreated',
         ], 'privacy:metadata:log');
@@ -148,6 +149,7 @@ class provider implements metadata_provider, plugin_provider, preference_provide
                     'results' => $log->results,
                     'error' => $log->error,
                     'questionids' => $log->questionids,
+                    'aireviewresults' => $log->aireviewresults,
                     'timecreated' => transform::datetime($log->timecreated),
                     'timemodified' => transform::datetime($log->timemodified),
                 ];

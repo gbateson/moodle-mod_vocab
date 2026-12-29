@@ -502,6 +502,7 @@ class game extends \mod_vocab\gamebase {
                 'audioid' => \mod_vocab\aibridge::AUTOMATIC,
                 'videoid' => 0,
                 'review' => 0,
+                'aireview' => 1,
             ]);
             if ($taskid) {
                 $count++;
