@@ -27,6 +27,11 @@
     width: auto; /* override 100% */
 }
 
+/** align static text with its label, by using the same padding as .col-form-label */
+.path-mod-vocab .fitem:not(.femptylabel) > .felement[data-fieldtype="static"] > .form-control-static {
+    padding-top: calc(0.375rem + 1px);
+}
+
 /** don't force elements onto their own line */
 .path-mod-vocab .form-inline .form-check {
     width: auto; /* override 100% */
