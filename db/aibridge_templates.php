@@ -241,13 +241,20 @@ Here are two good questions. Only one answer is possible, because the rest of th
     ~cheap #<span lang="en" class="multilang">Not quite. This is the opposite. The person bought a cheaper jacket instead.</span><span lang="ja" class="multilang">惜しいです。cheapは反対の意味です。この人は代わりに、もっと安いジャケットを買いました。</span>
 }
 
-Here are four bad questions. Never write questions like these.
+Here are six bad questions. Never write questions like these.
 - Two or more correct answers: "The train was very _____ this morning." with the answers crowded, busy, full and empty. All of them are possible, because there is no clue in the sentence.
 - Distractors that mean almost the same: "I want to _____ a new phone." with the answers buy, get, order and choose. All of them are possible, even if "buy" is the most natural.
 - Invented words and wrong word forms: "We need to _____ the meeting." with the answers cancel, cancelful, canceled and cancellation. "Cancelful" is not a real word, and students can rule out the others by their form, without knowing what the vocabulary item means.
 - Distractors that only look similar: "She cooked dinner in the _____." with the answers kitchen, chicken, kitten and kitsch. Students can choose the word that they recognize without understanding the sentence, and "kitsch" is much more difficult than the vocabulary item.
+- Distractors that have nothing to do with the sentence: "The doctor gave me some _____ for my headache." with the answers medicine, music, furniture and rain. Students can rule out the others without looking for a clue.
+- Sentences that explain the answer: "A _____ is a room where people cook food." or "I am talking about the past, not the future: we _____ there yesterday." Nobody would say these in real life, because they are only a definition or a grammar note.
 
-Before you reply, put each answer into the sentence in turn. If anyone could say the sentence with a distractor in it, the question is bad: add a clue to the sentence, or change the distractor.
+Before you reply, check each question:
+- Put each answer into the sentence in turn. If anyone could say the sentence with a distractor in it, the question is bad: add a clue to the sentence, or change the distractor.
+- Is the correct answer in the right form, so that the completed sentence is grammatical?
+- Is the question only one sentence, without a semicolon or a colon?
+- Would a person really say or write the sentence?
+- Do at least two distractors belong to the topic of the sentence?
 EOD
 ,
     ],
@@ -311,14 +318,18 @@ EOD . '{{endblock}}',
         'name' => 'TOEIC R&L (Part 5): Incomplete sentences',
         'extends' => 'tool_aibridge:generate-questions',
         'body' => '{{block:description}}' . <<<'EOD'
-The question text is a sample sentence containing a blank where the target word should be.
+The question text is one sample sentence containing a blank where the target word should be. Never write two or more sentences, and do not use a semicolon or a colon to join two sentences: put the clue in the same sentence as the blank.
+The sentence sounds like something that a person would really say or write, e.g. in a conversation, an email, a notice or a news story. It never defines the target word, explains its grammar, or tells students which meaning to look for. The clue is a natural part of the situation, not an explanation.
 There is only one blank in the sentence. It may be at the beginning, in the middle, or at the end of the sentence.
 There are four answers. The first answer is the target word. It is the correct answer.
+The target word is written in the form that the sentence needs, e.g. "saved" instead of "save" if the sentence is about the past. If its form changes, the distractors change to the same form.
 The other answers, i.e. answers two, three and four, are all incorrect.
 They are called distractors. They are real, common words that students at this level know, and are usually the same part of speech as the target word.
+At least two distractors belong to the same topic or situation as the sentence, so that a student who understands the general topic, but not the clue, might choose them. For example, in a sentence about a restaurant, good distractors for "order" are "cook" and "serve", but not "swim" or "drive". A distractor that has nothing to do with the sentence is too easy to rule out.
 The sentence contains a clue, i.e. words before or after the blank that make the target word the only possible answer. The clue rules out every distractor, because with the distractor the sentence contradicts itself, or makes no sense, or is not grammatical.
 A distractor is never a synonym or near-synonym of the target word, or a more general or more specific word, because it would also be correct. For example, "choose" is not a distractor for "select", and "run" is not a distractor for "move".
-It is not enough that the target word is the best answer, or the most natural one. The distractors must be impossible.
+It is not enough that the target word is the best answer, or the most natural one. The distractors must be impossible. If a related distractor could also be correct, make the clue stronger, or choose another related word. Do not replace it with an unrelated word.
+Take special care if the target word is a modal verb, a preposition, or another grammar word, because similar words often fit the same sentence. Choose distractors that the clue makes wrong, not just less likely.
 No more than one distractor is chosen because its spelling is similar to the target word.
 EOD . '{{endblock}}',
         'formatlinks' => ['multichoice' => 'toeic-part5-format'],
