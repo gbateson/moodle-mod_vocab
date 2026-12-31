@@ -38,6 +38,37 @@
     overflow-y: auto;
 }
 
+/**
+ * The table of log records is much wider than the page, so on large screens it
+ * extends beyond both sides of the page's main column, almost to the edges of the
+ * window. The rest of the page keeps its usual width. The "outside" width is the
+ * space that the Boost theme leaves on each side of the main column, which depends
+ * on which drawers are open, plus a little for the window's scrollbar.
+ */
+@media (min-width: 992px) {
+    #vocabtool_questionbank_form #id_logrecords .table-responsive {
+        --outside: calc(3rem + 3rem + 1.25rem);
+        --tablewidth: max(100%, calc(100vw - var(--outside)));
+        width: var(--tablewidth);
+        margin-left: calc((100% - var(--tablewidth)) / 2);
+        margin-right: calc((100% - var(--tablewidth)) / 2);
+    }
+    #page.show-drawer-left #vocabtool_questionbank_form #id_logrecords .table-responsive {
+        --outside: calc(285px + 1rem + 3rem + 1.25rem);
+    }
+    #page.show-drawer-right #vocabtool_questionbank_form #id_logrecords .table-responsive {
+        --outside: calc(3rem + 1rem + 315px + 1.25rem);
+    }
+    #page.show-drawer-left.show-drawer-right #vocabtool_questionbank_form #id_logrecords .table-responsive {
+        --outside: calc(285px + 1rem + 1rem + 315px + 1.25rem);
+    }
+}
+
+/** Give the AI review results enough width to be readable. */
+#vocabtool_questionbank_form #questionbanklog_table .aireviewresults {
+    min-width: 300px;
+}
+
 #vocabtool_questionbank_form #questionbanklog_table thead {    
     background-color: #664d99; /* dark purple */
     color: #f8f9fa; /* text-light */

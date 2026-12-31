@@ -1770,6 +1770,11 @@ class form extends \mod_vocab\toolform {
             19 => 'nowrap', // Custom tags.
         ];
 
+        // Specify CSS classes for columns that are styled in "styles.css".
+        $table->colclasses = [
+            29 => 'aireviewresults', // AI review results.
+        ];
+
         // Define strings for column headings.
         $head = [
             'logids' => get_string('select'),
