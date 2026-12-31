@@ -46,10 +46,21 @@ export default class Answers {
      * Add an answer. It is sent by save().
      *
      * @param {Number} wordinstanceid
-     * @param {Boolean} known
+     * @param {*} answer usually whether the student knew the word (see exportAnswer()).
      */
-    add(wordinstanceid, known) {
-        this.unsaved.set(wordinstanceid, known);
+    add(wordinstanceid, answer) {
+        this.unsaved.set(wordinstanceid, answer);
+    }
+
+    /**
+     * Get an answer as the web service function wants it. Games with other answers can override this.
+     *
+     * @param {Number} wordinstanceid
+     * @param {*} answer
+     * @returns {Object}
+     */
+    exportAnswer(wordinstanceid, answer) {
+        return {wordinstanceid, known: answer};
     }
 
     /**
@@ -63,10 +74,15 @@ export default class Answers {
             if (sent.length) {
                 const args = {
                     attemptid: this.attemptid,
-                    answers: sent.map(([wordinstanceid, known]) => ({wordinstanceid, known})),
+                    answers: sent.map(([wordinstanceid, answer]) => this.exportAnswer(wordinstanceid, answer)),
                 };
                 await fetchMany([{methodname: this.methodname, args}])[0];
-                sent.forEach(([wordinstanceid]) => this.unsaved.delete(wordinstanceid));
+                sent.forEach(([wordinstanceid, answer]) => {
+                    // The student may have changed this answer while it was being sent.
+                    if (this.unsaved.get(wordinstanceid) === answer) {
+                        this.unsaved.delete(wordinstanceid);
+                    }
+                });
             }
             return true;
         }).catch(Notification.exception).then(() => !this.unsaved.size);

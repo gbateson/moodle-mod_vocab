@@ -63,7 +63,7 @@ abstract class save_round_answers extends external_api {
      */
     public static function execute(int $attemptid, array $answers): array {
         global $DB, $USER;
-        $params = self::validate_parameters(self::execute_parameters(), ['attemptid' => $attemptid, 'answers' => $answers]);
+        $params = self::validate_parameters(static::execute_parameters(), ['attemptid' => $attemptid, 'answers' => $answers]);
         $attempt = $DB->get_record('vocab_game_attempts', ['id' => $params['attemptid'], 'userid' => $USER->id], '*', MUST_EXIST);
         $instance = $DB->get_record('vocab_game_instances', ['id' => $attempt->gameinstanceid], '*', MUST_EXIST);
         $vocab = $DB->get_record('vocab', ['id' => $instance->vocabid], '*', MUST_EXIST);
@@ -79,7 +79,19 @@ abstract class save_round_answers extends external_api {
             // E.g. the round was finished in another window, or the reply to the last answer was lost.
             return ['finished' => true];
         }
-        return ['finished' => $game->save_answers($attempt, array_column($params['answers'], 'known', 'wordinstanceid'))];
+        return ['finished' => static::save($game, $attempt, $params['answers'])];
+    }
+
+    /**
+     * Save the answers. A game can override this, e.g. to work out from what the student did whether they knew a word.
+     *
+     * @param \mod_vocab\roundgame $game
+     * @param \stdClass $attempt
+     * @param array $answers as described by execute_parameters().
+     * @return bool whether the round is finished.
+     */
+    protected static function save(\mod_vocab\roundgame $game, \stdClass $attempt, array $answers): bool {
+        return $game->save_answers($attempt, array_column($answers, 'known', 'wordinstanceid'));
     }
 
     /**

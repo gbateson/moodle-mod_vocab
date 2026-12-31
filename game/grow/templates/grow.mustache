@@ -1,0 +1,67 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_grow/grow
+
+    A round of "Grow a Word". All the words are hidden; amd/src/grow.js shows them one at a time.
+
+    Context variables required for this template:
+    * regionid - the id of the region, for the JavaScript
+    * attemptid - the round
+    * playurl - the page that starts another round
+    * drops - a list with an item for each drop of water: a wrong letter or a clue uses one
+    * keys - the letters to choose from
+    * words - see vocabgame_grow/word
+    * wordlang, glosslang
+
+    Example context (json):
+    {
+        "regionid": "vocabgame-grow-1", "attemptid": 1, "playurl": "#", "words": [],
+        "drops": [true, true, true, true, true, true], "keys": ["a", "b", "c"], "wordlang": "en", "glosslang": "ja"
+    }
+}}
+<div id="{{regionid}}" class="vocabgame-grow mb-3" data-attemptid="{{attemptid}}">
+    <div data-region="game">
+        <div class="vocabgame-grow-scene" data-region="scene" data-state="playing">
+            {{> vocabgame_grow/seedling }}
+            <span class="vocabgame-grow-count" data-region="count"></span>
+            <div class="vocabgame-grow-drops" aria-hidden="true">
+                {{#drops}}<svg class="vocabgame-grow-drop" viewBox="0 0 20 26"><path d="M10 2 C14 9 18 13 18 17 A8 8 0 0 1 2 17 C2 13 6 9 10 2 Z"/></svg>{{/drops}}
+            </div>
+            <span class="sr-only visually-hidden" data-region="dropsleft"></span>
+        </div>
+        <span class="sr-only visually-hidden" role="status" data-region="status"></span>
+        {{#words}}
+        {{> vocabgame_grow/word }}
+        {{/words}}
+        <div class="vocabgame-grow-keys" lang="{{wordlang}}" data-region="keys" role="group" aria-label="{{#str}} letters, vocabgame_grow {{/str}}">
+            {{#keys}}<button type="button" class="btn btn-outline-primary" data-action="guess" data-key="{{.}}">{{.}}</button>{{/keys}}
+        </div>
+    </div>
+    <div class="card" data-region="summary" tabindex="-1" hidden>
+        <div class="card-body text-center">
+            <h4>{{#str}} roundfinished, vocabgame_grow {{/str}}</h4>
+            <p class="lead" data-region="score"></p>
+            {{! What the student added to the class's forest will be shown here (see docs/plan-knowledge-forest.md). }}
+            <div data-region="missed" hidden>
+                <h5>{{#str}} wordstorevise, vocabgame_grow {{/str}}</h5>
+                <ul class="list-unstyled" lang="{{wordlang}}"></ul>
+            </div>
+            <a class="btn btn-primary" href="{{playurl}}" data-action="newround">{{#str}} newround, vocabgame_grow {{/str}}</a>
+        </div>
+    </div>
+</div>

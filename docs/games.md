@@ -22,7 +22,7 @@ Learning a word goes through four stages, in this order:
 |---|---|---|
 | Learn | Meets it: its meaning, sound, picture and use | Flashcards (image, audio, definition, example sentence) |
 | Recognize | Picks it out from choices | Quiz (multiple choice), matching, space invaders |
-| Recall | Brings it to mind without choices | Hangman, Wordle, jumbled letters, cloze, crossword |
+| Recall | Brings it to mind without choices | "Grow a Word", Wordle, jumbled letters, cloze, crossword |
 | Produce | Uses it to communicate | Jumbled sentences, writing, speaking (SpeakUp), chat with an AI |
 
 Teachers choose which stages an activity uses. Every stage is optional, but
@@ -117,8 +117,8 @@ Games can be made in different ways, and the activity does not mind which:
 - As Moodle questions, using the question engine: e.g. the quiz, matching,
   cloze, ordering and SpeakUp. Questions with several parts (e.g. matching)
   give a score for each part, so each part's word gets its own score.
-- As games in the browser (JavaScript): e.g. Hangman, Wordle and space
-  invaders. Each round is set up by the server, and the scores that are sent
+- As games in the browser (JavaScript): e.g. "Grow a Word", Wordle and
+  space invaders. Each round is set up by the server, and the scores that are sent
   back are checked against it, e.g. only words in the round can be scored.
 - With AI, through the AI bridge (tool_aibridge): e.g. a monologue or a chat
   with an AI. The AI is asked to return a score for each target word.
@@ -285,16 +285,44 @@ the pairs.
   collocations and the word family. Like other items, they are drafts until
   they are approved in the dictionary tool.
 
+### "Grow a Word"
+
+"Grow a Word" (`vocabgame_grow`) is a game for the recall stage. Students guess a
+word one letter at a time, to help a seedling grow into a tree.
+
+- **Growing, not losing.** Each right letter makes the seedling grow, and the land
+  turn green. A wrong letter does the seedling no harm: it only uses one of six
+  drops of water. If the water runs out, a rain cloud comes, and the word comes
+  back in a later round.
+- **Clues.** The definition, a sample sentence with a gap, the gloss and the
+  audio, in that order. Teachers choose which of these are used. None is shown at
+  first. Each one that a student asks for uses a drop of water, but a clue cannot
+  use the last drop. The audio is not used unless a teacher chooses it, because
+  then students only have to spell the word. The word, and longer forms of it, are
+  hidden in the definition and sentence.
+- **Letters.** The alphabets that the activity's words use, and any other letters
+  in them, e.g. "é". Spaces, hyphens and apostrophes are always shown. Words with
+  Chinese characters (kanji) are not ready for this game.
+- **Scores.** A word scores 1 if it was found, or 0. The browser sends the
+  letters that were guessed, and the number of clues, and the server works out the
+  score (`game::get_result()`).
+- **A round is an attempt**, as for the flashcards, but the game closes when all
+  the words are completed. Each guess and clue is saved straight away, in the
+  attempt's data (`current`), so loading the page again gives no water back.
+- **The picture** is an SVG (`templates/seedling.mustache`), which the styles
+  change as letters are found. It is low, so that the drops, clues, letters and
+  keys are on the screen together.
+
 ### Games that use the dictionary
 
-The glossary, flashcards and memory game extend `\mod_vocab\dictionarygame`,
-which has their shared settings (levels, audio and AI), and makes their
+The glossary, flashcards, memory game and "Grow a Word" extend
+`\mod_vocab\dictionarygame`, which has their shared settings (levels, audio and AI), and makes their
 materials. Because the text and audio belong to the dictionary, games share
 them. Other shared parts:
 
 - `\mod_vocab\roundgame`, `\mod_vocab\external\save_round_answers` and
   `amd/src/answers.js`: rounds in which each word gets one answer, for the
-  flashcards and the memory game.
+  flashcards, the memory game and "Grow a Word".
 - `\mod_vocab\glossary`, `\mod_vocab\pronunciation` and
   `\mod_vocab\word_marks`: the entries, the audio files and the marks.
 - `templates/speak_button.mustache` and `amd/src/speaker.js`: the audio buttons.
@@ -380,5 +408,5 @@ New and changed tables:
    stage (done).
 6. **Reports**, in which teachers can also change scores, mark words as
    completed and delete attempts (done, see "Reports").
-7. Then more games, one at a time, e.g. Hangman (recall) and a chat with an AI
-   (produce).
+7. Then more games, one at a time (see [plan-knowledge-forest.md](docs/plan-knowledge-forest.md)),
+   and later a chat with an AI (produce).

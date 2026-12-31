@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
+    <!-- Tile of the "Grow a Word" game (vocabgame_grow): a seedling, and letters to find. See docs/games.md. -->
+    <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#eaf4ff"/>
+            <stop offset="1" stop-color="#bbddff"/>
+        </linearGradient>
+    </defs>
+    <rect width="300" height="180" fill="url(#sky)"/>
+    <g fill="#1144ff">
+        <path d="M46 62 C52 73 58 79 58 86 A12 12 0 0 1 34 86 C34 79 40 73 46 62 Z"/>
+        <path d="M78 40 C84 51 90 57 90 64 A12 12 0 0 1 66 64 C66 57 72 51 78 40 Z"/>
+    </g>
+    <path d="M150 112 Q147 90 150 70" fill="none" stroke="#3a9a00" stroke-width="7" stroke-linecap="round"/>
+    <path d="M150 74 C136 46 112 46 100 56 C110 80 134 86 150 74 Z" fill="#3a9a00"/>
+    <path d="M150 74 C164 46 188 46 200 56 C190 80 166 86 150 74 Z" fill="#3a9a00"/>
+    <ellipse cx="150" cy="126" rx="30" ry="26" fill="#ffcb2e"/>
+    <path d="M0 138 Q75 128 150 136 T300 134 V180 H0 Z" fill="#8a6a4a"/>
+    <g fill="#3b2a18">
+        <circle cx="140" cy="118" r="3.5"/>
+        <circle cx="160" cy="118" r="3.5"/>
+    </g>
+    <path d="M142 125 q8 7 16 0" fill="none" stroke="#3b2a18" stroke-width="3" stroke-linecap="round"/>
+    <g fill="#ffffff">
+        <rect x="71" y="160" width="26" height="6" rx="3"/>
+        <rect x="104" y="160" width="26" height="6" rx="3"/>
+        <rect x="137" y="160" width="26" height="6" rx="3"/>
+        <rect x="170" y="160" width="26" height="6" rx="3"/>
+        <rect x="203" y="160" width="26" height="6" rx="3"/>
+    </g>
+</svg>

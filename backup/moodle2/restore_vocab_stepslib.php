@@ -327,12 +327,17 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
      */
     protected function map_attempt_data(string $json): string {
         $data = json_decode($json, true);
-        if (is_array($data) && !empty($data['answers']) && is_array($data['answers'])) {
+        if (is_array($data) && isset($data['answers']) && is_array($data['answers'])) {
             $answers = [];
             foreach ($data['answers'] as $wordinstanceid => $answer) {
                 $answers[(int) $this->get_mappingid('vocab_word_instance', $wordinstanceid)] = $answer;
             }
             $data['answers'] = $answers;
+            if (isset($data['current']['wordinstanceid'])) {
+                // The word that the student is guessing in "Grow a Word".
+                $id = $data['current']['wordinstanceid'];
+                $data['current']['wordinstanceid'] = (int) $this->get_mappingid('vocab_word_instance', $id);
+            }
             return json_encode($data);
         }
         if (!is_array($data) || empty($data['slots']) || !is_array($data['slots'])) {

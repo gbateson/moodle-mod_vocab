@@ -257,6 +257,27 @@ final class backup_restore_test extends \advanced_testcase {
     }
 
     /**
+     * The word that a student is guessing in "Grow a Word" is still the same word.
+     */
+    public function test_restore_grow_round(): void {
+        $id = progress::add_game_instance($this->vocab->id, 'grow', progress::STAGE_RECOGNIZE, []);
+        $progress = progress::create($this->vocab->id);
+        $wordids = array_keys($progress->get_words());
+        $current = ['wordinstanceid' => $wordids[1], 'guesses' => ['a'], 'clues' => 1];
+        $data = ['answers' => [], 'current' => $current];
+        $progress->start_attempt($progress->get_game_instances()[$id], (int) $this->student->id, $wordids, 0, $data);
+
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->enrol_user($this->student->id, $course->id, 'student');
+        $progress = progress::create($this->backup_and_restore($course, true)->id);
+        $instances = array_column($progress->get_game_instances(), 'id', 'name');
+        $attempt = progress::get_unfinished_attempt((int) $instances['grow'], (int) $this->student->id);
+        $current['wordinstanceid'] = array_keys($progress->get_words())[1];
+        $this->assertNotEquals($wordids[1], $current['wordinstanceid']);
+        $this->assertSame(['answers' => [], 'current' => $current], json_decode($attempt->data, true));
+    }
+
+    /**
      * Restored from a backup of the whole course, into a new course: the quiz uses the
      * restored copy of its category in the new course, and has questions.
      */

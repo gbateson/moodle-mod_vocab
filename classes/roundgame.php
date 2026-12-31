@@ -17,7 +17,7 @@
 namespace mod_vocab;
 
 /**
- * A game for the learn stage that students play in rounds, e.g. flashcards.
+ * A game that students play in rounds, e.g. flashcards. Most are for the learn stage, but a game can support others.
  *
  * A round has some words, and each word gets one answer: whether the student knew it. Only the first
  * answer for each word is scored: 1 if they knew it, or 0. The answers are kept in the attempt's data
@@ -64,7 +64,7 @@ abstract class roundgame extends dictionarygame {
 
     /**
      * Choose the words for a round: the words to learn, most urgent first (see progress::choose_words()).
-     * If there are not enough, the rest are completed words, least recently played first.
+     * If there are not enough, and the game is always open, the rest are completed words, least recently played first.
      *
      * @param int $userid
      * @return int[] word instance ids.
@@ -78,7 +78,7 @@ abstract class roundgame extends dictionarygame {
             return [];
         }
         $chosen = $progress->choose_words($userid, $stage, $count, $ready);
-        if (count($chosen) < $count) {
+        if (static::is_always_open() && count($chosen) < $count) {
             $records = $progress->get_progress($userid);
             $completed = [];
             foreach (array_diff($ready, $chosen) as $id) {
@@ -140,7 +140,8 @@ abstract class roundgame extends dictionarygame {
             throw new \invalid_parameter_exception('Words that are not in this round: ' . implode(', ', $unknown));
         }
         $answers = self::get_answers($attempt) + array_map('intval', $answers);
-        $attempt->data = json_encode(['answers' => $answers]);
+        $data = (array) json_decode((string) $attempt->data, true);
+        $attempt->data = json_encode(['answers' => $answers] + $data);
         $attempt->timemodified = time();
         $DB->update_record('vocab_game_attempts', $attempt);
         return $this->finish_round($attempt);

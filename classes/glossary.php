@@ -117,7 +117,7 @@ class glossary {
      * @param int[] $wordids
      * @param bool $approvedonly false to include drafts too. Rejected items are never included.
      * @return array word id => senses, for the words that have any. Each sense has id, pos, meaning, level,
-     *      definition, definitiontranslation, gloss, samples: level => [id, text, translation][], and
+     *      definition, definitiontranslation, gloss, samples: level => [id, text, form, translation][], and
      *      synonyms and antonyms (string[]).
      */
     public function get_entries(array $wordids, bool $approvedonly = true): array {
@@ -142,6 +142,7 @@ class glossary {
                         $samples[$sample['level']][] = [
                             'id' => $sample['id'],
                             'text' => $sample['text'],
+                            'form' => $sample['form'],
                             'translation' => $translated ? self::get_text($translations, $this->glosslang) : '',
                         ];
                     }
