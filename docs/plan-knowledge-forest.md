@@ -1,6 +1,7 @@
 # Plan: the Knowledge Forest, new games and reminders
 
-Status: 2026-12-31. Step 1 has been started.
+Status: 2026-12-31. Step 1 has been started: "Grow a Word" can be played, with one
+theme.
 
 ## Goal
 
@@ -12,7 +13,8 @@ collaboration.
 2. **The Knowledge Tree and Forest.** Each student grows a tree, and the class
    grows a forest on bare, grey land.
 3. **Word Builder**, a game of jumbled words and sentences (recall, produce).
-4. **Reminders**, to help students keep on track.
+4. **Crossword**, made from the words of the activity (recall).
+5. **Reminders**, to help students keep on track.
 
 The game comes before the forest because the forest is worked out from progress
 that is recorded already: words passed before it is built will still count.
@@ -41,6 +43,10 @@ called "ignorance", because weaker students might think that it means them.
 | Class forest | One picture for the whole class. It does not have a tree for each student, because small trees would be a ranking. |
 | Student's tree | Private: seen by the student, and by teachers in the report about that student. |
 | Hangman | Replaced by "Grow a Word". Students choose what to grow. |
+| Crosswords | Each student does a crossword alone. An activity can have several, and students choose one by its number of words. |
+| Making crosswords | In the teacher's browser, not on the server. Teachers see each crossword before students can use it. |
+| Size of crosswords | At least 4 words. |
+| Hints in crosswords | No limit, but each one lowers the score. More than two for a word gives it 0 in that attempt. |
 | Rankings | Not now. |
 | Other players | Only through the forest. No live play, because standard Moodle has no real-time channel. |
 
@@ -57,6 +63,16 @@ Each has a suggested answer, which the steps below assume.
    students do not suddenly get messages, and on for new ones.
 4. **With separate groups, does each group have its own forest?** Not at first:
    there is one forest for the activity.
+5. **What does a word in a crossword score after one or two hints?** 0.9 and 0.8.
+   A word only counts as a success if it reaches the activity's "Minimum attempt
+   score", which is 80% by default. With lower scores, e.g. 0.75 and 0.5, even one
+   hint would mean that the word does not count.
+6. **What if a crossword has words that a student has not reached yet?** They can
+   do the crossword if at least one of its words is available to them at the recall
+   stage. Words that have not passed the earlier stages are for practice: they are
+   in the crossword, but are not scored.
+7. **Are students told about mistakes before they finish?** When the crossword is
+   full, they are told how many words are wrong, but not which.
 
 ## What existed before
 
@@ -220,7 +236,88 @@ Students tap jumbled tiles to put them in order.
 - PHPUnit tests: jumbling (never already in order), repeated tiles, scores,
   sentences that cannot be used. Behat: one round at each stage.
 
-### 4. Reminders
+### 4. Crossword (`game/crossword`, recall)
+
+Students do a crossword made from the words of the activity. Each student works
+alone, although two students can of course look at one screen together.
+
+**Making crosswords (teachers):**
+
+- On a page of the game, a teacher chooses how many crosswords to make, and how
+  many words are in each, e.g. 6, 8 or 10. The words are shared out so that each
+  word is in at least one crossword, if possible.
+- The crosswords are made by JavaScript in the teacher's browser, and shown to
+  the teacher, who can keep, remake or delete each one. A slow or failed attempt
+  cannot affect the server.
+- It must not run for ever in the browser either. It places the longest word, adds
+  each other word where it crosses a letter, and tries again with the words in
+  another order. Every loop has a limit: at most e.g. 200 tries or 2 seconds for
+  each crossword. Then the best one is used: the most words, the most crossings,
+  and the smallest grid.
+- A word that does not fit is left out, and the teacher is told which.
+- A crossword has at least 4 words. One with only 1, 2 or 3 is ignored: it is not
+  shown to the teacher or saved. If no crossword with 4 words can be made, e.g.
+  because the word list is too short, the teacher is told why.
+- The grid has at most 10 columns, so that it fits on a phone.
+- The server checks each crossword before it is saved: there are at least 4 words, they
+  belong to the activity, the letters agree where words cross, all the words are connected, and
+  no words touch by accident.
+
+**Words that can be used.** At least 3 letters, no longer than the grid, spelled
+with an alphabet or kana, not kanji. Spaces and hyphens are left out of the grid,
+and the clue gives the lengths, e.g. "(3, 5)". Accented letters are different
+letters: "é" only crosses "é".
+
+**Playing (students):**
+
+- Students choose a crossword from a list, by its number of words. The list shows
+  which ones they have done, and their best score.
+- The clue of the chosen word is shown beside or below the grid: its definition,
+  gloss, or a sample sentence with a gap. The list of all the clues can be opened.
+- Letters are typed, or chosen on the screen, as in "Grow a Word". The arrow keys
+  move around the grid. Choosing a square where two words cross again changes the
+  direction.
+- Each letter is saved, so a crossword can be continued later.
+- Screen readers get the clues as a list, each with its number, direction, length
+  and the letters so far.
+- When the student finishes, all the words are shown, with their meanings.
+
+**Hints and scores:**
+
+- A hint shows one letter of the chosen word. There is no limit, and students see
+  the cost before they ask. It only lowers the score of the chosen word, even if
+  the letter is also in another word.
+
+| Hints for the word | Score, if the word is right |
+|---|---|
+| 0 | 1 |
+| 1 | 0.9 |
+| 2 | 0.8 |
+| 3 or more | 0 |
+
+- A word that is wrong or not finished scores 0. The score of the crossword is the
+  average of its words, so every hint lowers it.
+- The answers are not in the page. The server gives the letters of the hints, and
+  works out the scores.
+
+**How it is made:**
+
+- A new table in mod_vocab, `vocab_crosswords`: the game instance, the number of
+  words, and the grid as JSON (each word with its place and direction). It must be
+  added to backup and restore, with the ids of the words mapped.
+- An attempt keeps its own copy of the grid, so that it can still be finished, and
+  shown in reports, if the teacher deletes the crossword.
+- If a word is removed from the activity, its crosswords still work, but the word
+  is not scored, and the teacher is told that a crossword needs attention.
+- The game extends `dictionarygame`, not `roundgame`, because its words come from
+  the crossword, and its scores are not only 0 or 1.
+- The method is our own. The generator that Very Good Ventures made for Google
+  (github.com/VGVentures/io_crossword) has no licence, so its code cannot be used,
+  and it is meant for much larger lists of words.
+- PHPUnit tests: checking grids, too few words, hints, scores, words not reached yet, removed
+  words, backup. Behat: make crosswords; do one with hints; continue one.
+
+### 5. Reminders
 
 A daily scheduled task sends students a message when it would help.
 
@@ -275,7 +372,7 @@ Ideas to keep, in no fixed order:
 | Group forests | Each group has its own forest. |
 | Rankings | Optional, anonymous, and led by personal bests, effort and improvement. Not for small classes. |
 | Wordle | Similar to "Grow a Word", and a word list may have few words of the chosen length. |
-| Crossword | Making the grid is complicated, and it is awkward on phones. |
+| Crosswords from words that are due | A new crossword for each student. It would have to be made in the student's browser or on the server. |
 | Branching story | Needs the most content. |
 
 Not planned:
