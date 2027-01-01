@@ -456,6 +456,7 @@ class report {
                 'word' => $record->word,
                 'score' => $score,
                 'success' => ($score === null) ? null : (int) ($score >= $minscore),
+                'waiting' => ($score === null && $record->wordattemptid),
                 'changes' => $changes[$record->wordattemptid] ?? [],
             ];
         }
@@ -474,7 +475,7 @@ class report {
         }
         $section = $this->export_table($columns, $rows, $url, function ($row) use ($teachers) {
             $row['word'] = s($row['word']);
-            $row['score'] = $this->percent($row['score']);
+            $row['score'] = $row['waiting'] ? $this->str('reportwaiting') : $this->percent($row['score']);
             $row['success'] = ($row['success'] === null) ? '-' : get_string($row['success'] ? 'yes' : 'no');
             $row['changes'] = $this->changes_cell($row['changes'], $teachers);
             return $row;
@@ -502,7 +503,7 @@ class report {
         ];
         if ($finished) {
             $summary[] = ['label' => $this->str('reportduration'), 'value' => $this->duration($attempt)];
-            $summary[] = ['label' => $this->str('reportscore'), 'value' => $this->percent((float) $attempt->score)];
+            $summary[] = ['label' => $this->str('reportscore'), 'value' => $this->attempt_score($attempt)];
         }
         return [
             'title' => $title,
@@ -783,7 +784,7 @@ class report {
         }
         if (!$teachers) {
             $a = (object) [
-                'old' => $this->percent((float) reset($changes)->oldscore),
+                'old' => $this->old_score(reset($changes)),
                 'time' => $this->time((int) end($changes)->timecreated),
             ];
             return html_writer::div(s($this->str('reportchangedfrom', $a)), 'small');
@@ -791,7 +792,7 @@ class report {
         $html = '';
         foreach ($changes as $change) {
             $html .= html_writer::div(s($this->str('reportchangedby', (object) [
-                'old' => $this->percent((float) $change->oldscore),
+                'old' => $this->old_score($change),
                 'new' => $this->percent((float) $change->newscore),
                 'name' => $teachers[$change->userid] ?? get_string('unknownuser'),
                 'time' => $this->time((int) $change->timecreated),
@@ -912,7 +913,7 @@ class report {
                 'stage' => progress::get_stage_name($attempt->stage),
                 'started' => $this->time((int) $attempt->timestarted),
                 'duration' => $finished ? $this->duration($attempt) : $this->str('reportnotfinished'),
-                'score' => $finished ? $this->percent((float) $attempt->score) : '-',
+                'score' => $finished ? $this->attempt_score($attempt) : '-',
             ];
         }, $this->str('reportnoattempts'), array_keys($columns));
         if ($candelete) {
@@ -1241,6 +1242,26 @@ class report {
      */
     protected function percent(?float $value): string {
         return ($value === null) ? '-' : format_float($value, 0) . '%';
+    }
+
+    /**
+     * Show the score of a finished attempt.
+     *
+     * @param \stdClass $attempt
+     * @return string
+     */
+    protected function attempt_score(\stdClass $attempt): string {
+        return ($attempt->score === null) ? $this->str('reportwaiting') : $this->percent((float) $attempt->score);
+    }
+
+    /**
+     * Show the score that a word had before a teacher changed it.
+     *
+     * @param \stdClass $change from vocab_score_changes.
+     * @return string
+     */
+    protected function old_score(\stdClass $change): string {
+        return ($change->oldscore === null) ? $this->str('reportwaiting') : $this->percent((float) $change->oldscore);
     }
 
     /**

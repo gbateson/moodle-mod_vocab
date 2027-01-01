@@ -158,6 +158,25 @@ abstract class gamebase {
     }
 
     /**
+     * Get the attempt that has some questions, and its game.
+     *
+     * @param int $usageid the question usage.
+     * @return array|null [gamebase, \stdClass the attempt], or null if there is no such attempt.
+     */
+    public static function get_from_usage(int $usageid): ?array {
+        global $DB;
+        $attempt = $usageid ? $DB->get_record('vocab_game_attempts', ['uniqueid' => $usageid]) : false;
+        if (!$attempt) {
+            return null;
+        }
+        $instance = $DB->get_record('vocab_game_instances', ['id' => $attempt->gameinstanceid], '*', MUST_EXIST);
+        $vocab = $DB->get_record('vocab', ['id' => $instance->vocabid], '*', MUST_EXIST);
+        $cm = get_coursemodule_from_instance('vocab', $vocab->id, $vocab->course, false, MUST_EXIST);
+        $game = self::create($vocab, $cm, $instance);
+        return $game ? [$game, $attempt] : null;
+    }
+
+    /**
      * Does the game use questions from the question bank? If so, it is told
      * when questions and question categories are deleted (see observer).
      *
@@ -385,6 +404,24 @@ abstract class gamebase {
      */
     public function get_ready_words(array $wordinstanceids): array {
         return $wordinstanceids;
+    }
+
+    /**
+     * Which words can a student not play again yet, because their last answers are waiting to be marked?
+     *
+     * @param int $userid
+     * @return int[] word instance ids.
+     */
+    public function get_waiting_words(int $userid): array {
+        return [];
+    }
+
+    /**
+     * A question of a finished attempt has been marked later, e.g. by AI. The game may give its word a score.
+     *
+     * @param \stdClass $attempt
+     */
+    public function question_marked(\stdClass $attempt): void {
     }
 
     /**

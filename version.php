@@ -30,6 +30,6 @@ $plugin->cron      = 0;
 $plugin->component = 'mod_vocab';
 $plugin->maturity  = MATURITY_STABLE;
 $plugin->requires  = 2021051700; // Moodle 3.11.
-$plugin->version   = 2027010104;
-$plugin->release   = '2027-01-01 (04)';
+$plugin->version   = 2027010105;
+$plugin->release   = '2027-01-01 (05)';
 $plugin->dependencies = ['tool_aibridge' => 2026111410];

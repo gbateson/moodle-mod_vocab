@@ -23,7 +23,7 @@ require_once($CFG->libdir . '/formslib.php');
 /**
  * The form in which a teacher changes the scores of the words in a student's attempt.
  *
- * Its custom data are "words": word attempt id => object with word and score (0 to 100).
+ * Its custom data are "words": word attempt id => object with word and score (0 to 100, or null if it is waiting to be marked).
  *
  * @package    mod_vocab
  * @copyright  2026 Gordon Bateson
@@ -45,7 +45,7 @@ class scores extends \moodleform {
             ];
             $mform->addGroup($group, "group$id", s($word->word), ' ', false);
             $mform->setType($name, PARAM_RAW_TRIMMED);
-            $mform->setDefault($name, format_float((float) $word->score, 2, true, true));
+            $mform->setDefault($name, ($word->score === null) ? '' : format_float((float) $word->score, 2, true, true));
         }
         $this->add_action_buttons(true, get_string('savechanges'));
     }
@@ -59,8 +59,12 @@ class scores extends \moodleform {
      */
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
-        foreach (array_keys($this->_customdata['words']) as $id) {
-            $score = self::to_number((string) ($data['score'][$id] ?? ''));
+        foreach ($this->_customdata['words'] as $id => $word) {
+            $value = trim((string) ($data['score'][$id] ?? ''));
+            if ($value === '' && $word->score === null) {
+                continue; // It is still waiting to be marked.
+            }
+            $score = self::to_number($value);
             if ($score === null || $score < 0 || $score > 100) {
                 $errors["group$id"] = get_string('invalidscore', 'mod_vocab');
             }
@@ -71,7 +75,8 @@ class scores extends \moodleform {
     /**
      * Get the new scores.
      *
-     * @return float[]|null word attempt id => score, or null if the form was not submitted, or not valid.
+     * @return array|null word attempt id => score (null if it is still waiting to be marked),
+     *     or null if the form was not submitted, or not valid.
      */
     public function get_scores(): ?array {
         if (!$data = $this->get_data()) {

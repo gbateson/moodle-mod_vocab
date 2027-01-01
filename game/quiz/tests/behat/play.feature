@@ -6,14 +6,16 @@ Feature: Answer a quiz of questions about the words of a Vocabulary activity
 
   Background:
     Given the following "users" exist:
-      | username |
-      | student1 |
+      | username | firstname |
+      | student1 | Sam       |
+      | teacher1 | Terry     |
     And the following "courses" exist:
       | fullname | shortname |
       | Course 1 | C1        |
     And the following "course enrolments" exist:
-      | user     | course | role    |
-      | student1 | C1     | student |
+      | user     | course | role           |
+      | student1 | C1     | student        |
+      | teacher1 | C1     | editingteacher |
     And the following "activity" exists:
       | activity        | vocab   |
       | course          | C1      |
@@ -111,3 +113,33 @@ Feature: Answer a quiz of questions about the words of a Vocabulary activity
       | pi    | 100%  |
       | right | 0%    |
     And the whole game should be shown in the Moodle app
+
+  @javascript
+  Scenario: A word has no score until a teacher marks the answer
+    Given the following "questions" exist:
+      | questioncategory | qtype | name | template |
+      | Test questions   | essay | ES   | plain    |
+    And the following "mod_vocab > words" exist:
+      | vocab  | word |
+      | vocab1 | frog |
+    And the following "mod_vocab > word questions" exist:
+      | word | question |
+      | frog | ES       |
+    And I am on the "vocab1" "Activity" page logged in as "student1"
+    And I click on "Quiz (Recognize)" "link"
+    When I set the field with xpath "//div[contains(@class, 'essay')]//textarea" to "It is green."
+    And I press "Finish"
+    Then I should see "Waiting to be marked" in the "frog" "table_row"
+    And I should see "Some of your answers are waiting to be marked."
+    When I press "Return to the activity"
+    Then I should see "Your answers are waiting to be marked"
+    And I log out
+    And I am on the "vocab1" "Activity" page logged in as "teacher1"
+    And I click on "Reports" "link" in the "region-main" "region"
+    And I click on "Sam" "link" in the "region-main" "region"
+    And I click on "Quiz (Recognize)" "link" in the "region-main" "region"
+    And I should see "Waiting to be marked" in the "frog" "table_row"
+    When I press "Change scores"
+    And I set the field "Score for frog" to "90"
+    And I press "Save changes"
+    Then I should see "90%" in the "frog" "table_row"

@@ -50,5 +50,6 @@ $string['resultsscore'] = 'Score';
 $string['resultsword'] = 'Word';
 $string['returntoactivity'] = 'Return to the activity';
 $string['saveandleave'] = 'Save and continue later';
+$string['waitingnote'] = 'Some of your answers are waiting to be marked. The scores of their words are added when they have been marked.';
 $string['wordcount'] = 'Quiz: questions in each attempt';
 $string['wordcount_help'] = 'How many questions, i.e. how many words, each attempt at the quiz has.';

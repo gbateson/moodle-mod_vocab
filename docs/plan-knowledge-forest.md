@@ -383,10 +383,9 @@ We use the third, because our games are mostly JavaScript. SpeakUp questions
 3. Crossword, which has several pages — made.
 4. Quiz, in three steps:
    1. The types of question that are ordinary forms: true/false, multiple choice, short answer,
-      numerical, matching, cloze, and choosing or dragging missing words — made, to be tried
-      on phones.
-   2. SpeakUp questions in the app. See below.
-   3. Marks that arrive later. See below.
+      numerical, matching, cloze, and choosing or dragging missing words — made.
+   2. Marks that arrive later, on the website too — made. See below.
+   3. SpeakUp questions in the app. See below.
 
 **The quiz in the app.** It shows Moodle's own questions in the same frame as the other games:
 
@@ -411,17 +410,18 @@ a frame already, so the recorder can be put straight in it, without a second fra
 - Question sets (`questionset`) with SpeakUp parts come after that.
 - Recording in the app must be tried on real phones, both iPhone and Android.
 
-**Marks that arrive later.** This is needed on the website too. SpeakUp questions that AI
-assesses, and essays that a teacher marks, have no mark when the quiz is finished. The quiz
-counts that as 0 for the word. Also, SpeakUp only asks AI to assess the attempts of Moodle's own
-quiz, so a response in our quiz is never assessed.
+**Marks that arrive later.** SpeakUp questions that AI assesses, and essays that a teacher
+marks, have no mark when the quiz is finished.
 
-- SpeakUp: assess the attempts of other activities too, and tell them when a mark is ready.
-- Vocabulary: a word whose question has no mark yet is "waiting to be marked". It has no
-  score, and does not change the student's progress until the mark arrives. Then the word,
-  the attempt and the grade are updated, and the results page shows the mark and feedback.
-- SpeakUp questions that are marked at once, from the live transcript, do not need this. But
-  phones may not make a live transcript in the app, so most will need AI.
+- Their words are "waiting to be marked". They have no score (`vocab_word_attempts.score` is
+  null), and do not change the student's progress or grade. An answer that was left empty gets 0.
+- The quiz does not choose a waiting word again for a day, or until it has a score.
+- The quiz asks SpeakUp to assess its answers (`\qtype_speakup\ai_queue::queue_attempt()`). When
+  a mark arrives, SpeakUp calls `mod_vocab_qtype_speakup_assessed()`, and the word, the attempt and
+  the grade are updated. SpeakUp tells the student, or tells the teachers if it failed.
+- Teachers give a score to a waiting word with "Change scores" on the attempt's report. A mark
+  that comes later does not replace it.
+- SpeakUp parts of question sets are not assessed in our quiz yet. A teacher can give a score.
 
 **To check on real phones**, both Android and iPhone:
 

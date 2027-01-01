@@ -32,6 +32,9 @@ use mod_vocab\question_banks;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class game extends \mod_vocab\gamebase {
+    /** How long an answer that is waiting to be marked stops its word from being chosen again, in seconds. */
+    const WAITING_TIME = DAYSECS;
+
     /** The most questions in an attempt. */
     const MAX_WORD_COUNT = 20;
 
@@ -546,8 +549,8 @@ class game extends \mod_vocab\gamebase {
         if ($attempt = progress::get_unfinished_attempt((int) $this->instance->id, $userid)) {
             return self::works_in_app($attempt);
         }
-        $words = $this->get_progress()->get_available_words($userid, $this->instance->stage);
-        return (bool) $this->get_questions(array_keys($words), true);
+        $words = array_keys($this->get_progress()->get_available_words($userid, $this->instance->stage));
+        return (bool) $this->get_questions(array_diff($words, $this->get_waiting_words($userid)), true);
     }
 
     /**
@@ -675,11 +678,16 @@ class game extends \mod_vocab\gamebase {
                   FROM {vocab_word_usages} vwu
                   JOIN {vocab_word_attempts} vwa ON vwa.wordusageid = vwu.id
                  WHERE vwu.gameattemptid = ?";
+        $waiting = false;
         foreach ($DB->get_records_sql_menu($sql, [$attempt->id]) as $wordinstanceid => $score) {
-            $table->data[] = [s($words[$wordinstanceid]->word ?? ''), format_float($score, 0) . '%'];
+            $waiting = $waiting || ($score === null);
+            $score = ($score === null) ? get_string('reportwaiting', 'mod_vocab') : format_float($score, 0) . '%';
+            $table->data[] = [s($words[$wordinstanceid]->word ?? ''), $score];
         }
+        $note = $waiting ? \html_writer::tag('p', get_string('waitingnote', $plugin)) : '';
         return $OUTPUT->heading(get_string('results', $plugin), 3)
             . \html_writer::table($table)
+            . $note
             . $this->render_attempt($attempt);
     }
 
@@ -716,7 +724,7 @@ class game extends \mod_vocab\gamebase {
         require_once($CFG->libdir . '/questionlib.php');
         $progress = $this->get_progress();
         $available = array_keys($progress->get_available_words($userid, $this->instance->stage));
-        $questions = $this->get_questions($available);
+        $questions = $this->get_questions(array_diff($available, $this->get_waiting_words($userid)));
         $words = $progress->choose_words($userid, $this->instance->stage, $this->get_word_count(), array_keys($questions));
         if (empty($words)) {
             return null;
@@ -786,7 +794,7 @@ class game extends \mod_vocab\gamebase {
      * @param \stdClass $attempt
      * @param bool $finish
      * @param array|null $postdata the answers, or null to read them from the request.
-     * @return float[] word instance id => score from 0 to 1, if the attempt was finished.
+     * @return array word instance id => score from 0 to 1, or null if it is waiting to be marked, if the attempt was finished.
      */
     public function process_attempt(\stdClass $attempt, bool $finish, ?array $postdata = null): array {
         global $CFG;
@@ -801,17 +809,63 @@ class game extends \mod_vocab\gamebase {
         $quba->finish_all_questions($time);
         \question_engine::save_questions_usage_by_activity($quba);
 
-        // A word's score is the score of its question, or the average, if it has more than one.
+        $scores = self::get_word_scores($quba, $attempt);
+        $this->get_progress()->finish_attempt($attempt, $scores, $time);
+        if (method_exists('\\qtype_speakup\\ai_queue', 'queue_attempt')) {
+            // Ask for the SpeakUp answers to be assessed in the background. Then question_marked() is called.
+            \qtype_speakup\ai_queue::queue_attempt((int) $attempt->uniqueid, (int) $attempt->userid, (int) $this->context->id);
+        }
+        return $scores;
+    }
+
+    /**
+     * Get the score of each word in a finished attempt: the score of its question, or the average, if it has more than one.
+     *
+     * @param \question_usage_by_activity $quba
+     * @param \stdClass $attempt
+     * @return array word instance id => score from 0 to 1, or null if a question is waiting to be marked.
+     */
+    protected static function get_word_scores(\question_usage_by_activity $quba, \stdClass $attempt): array {
         $totals = [];
+        $waiting = [];
         foreach (self::get_slots($attempt) as $slot => $wordinstanceid) {
             $fraction = $quba->get_question_fraction($slot);
-            $totals[$wordinstanceid][] = ($fraction === null) ? 0 : (float) $fraction;
+            // The second state means that there is a comment, but no mark yet. Questions without an answer get 0.
+            $states = [\question_state::$needsgrading, \question_state::$manfinished];
+            if ($fraction === null && in_array($quba->get_question_state($slot), $states, true)) {
+                $waiting[$wordinstanceid] = null;
+            }
+            $totals[$wordinstanceid][] = (float) $fraction;
         }
-        $scores = [];
-        foreach ($totals as $wordinstanceid => $fractions) {
-            $scores[$wordinstanceid] = array_sum($fractions) / count($fractions);
-        }
-        $this->get_progress()->finish_attempt($attempt, $scores, $time);
-        return $scores;
+        return $waiting + array_map(fn($fractions) => array_sum($fractions) / count($fractions), $totals);
+    }
+
+    /**
+     * Get the words whose answers in this quiz are waiting to be marked. They are not chosen again for a day, so that
+     * students do not answer the same question again before they know how they did.
+     *
+     * @param int $userid
+     * @return int[] word instance ids.
+     */
+    public function get_waiting_words(int $userid): array {
+        global $DB;
+        $sql = "SELECT DISTINCT vwu.wordinstanceid
+                  FROM {vocab_word_attempts} vwa
+                  JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                  JOIN {vocab_game_attempts} vga ON vga.id = vwu.gameattemptid
+                 WHERE vga.gameinstanceid = ? AND vga.userid = ? AND vwa.score IS NULL AND vwa.timecreated > ?";
+        return $DB->get_fieldset_sql($sql, [$this->instance->id, $userid, time() - self::WAITING_TIME]);
+    }
+
+    /**
+     * A question has been marked later, so give its word a score.
+     *
+     * @param \stdClass $attempt
+     */
+    public function question_marked(\stdClass $attempt): void {
+        global $CFG;
+        require_once($CFG->libdir . '/questionlib.php');
+        $quba = \question_engine::load_questions_usage_by_activity($attempt->uniqueid);
+        $this->get_progress()->add_late_scores($attempt, self::get_word_scores($quba, $attempt));
     }
 }

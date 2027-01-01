@@ -289,4 +289,189 @@ final class game_test extends \advanced_testcase {
         $this->expectException(\dml_missing_record_exception::class);
         $send([], true);
     }
+
+    /**
+     * Make a quiz with a true/false question about "apple", and another question about "banana".
+     *
+     * @param string $qtype the type of the other question.
+     * @param string|null $which
+     * @return array [the game, the student, the teacher, word => word instance id, the id of the other question]
+     */
+    protected function create_late_quiz(string $qtype, ?string $which = null): array {
+        global $DB;
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $vocab = $generator->create_module('vocab', ['course' => $course->id, 'name' => 'Words']);
+        $generator->get_plugin_generator('mod_vocab')->add_words($vocab->id, ['apple', 'banana']);
+        progress::save_stages($vocab->id, [progress::STAGE_PRODUCE => [1, 1]]);
+        $questions = $generator->get_plugin_generator('core_question');
+        $contextid = $generator->get_plugin_generator('mod_vocab')->get_question_context($course)->id;
+        $category = $questions->create_question_category(['contextid' => $contextid])->id;
+        $words = $DB->get_records_menu('vocab_words', null, '', 'word, id');
+        $question = $questions->create_question('truefalse', null, ['category' => $category]);
+        progress::link_questions((int) $words['apple'], [$question->id]);
+        $question = $questions->create_question($qtype, $which, ['category' => $category, 'name' => 'Late']);
+        progress::link_questions((int) $words['banana'], [$question->id]);
+        progress::add_game_instance($vocab->id, 'quiz', progress::STAGE_PRODUCE);
+        $progress = progress::create($vocab->id);
+        $instances = $progress->get_game_instances();
+        $cm = get_coursemodule_from_instance('vocab', $vocab->id);
+        $game = \mod_vocab\gamebase::create($progress->get_vocab(), $cm, reset($instances));
+        $ids = array_flip(array_map(fn($word) => $word->word, $progress->get_words()));
+        $student = $generator->create_and_enrol($course, 'student', ['firstname' => 'Sam']);
+        return [$game, $student, $generator->create_and_enrol($course, 'editingteacher'), $ids, (int) $question->id];
+    }
+
+    /**
+     * Answer both questions, the first one correctly, and finish.
+     *
+     * @param game $game
+     * @param int $userid
+     * @param int $late the word instance id of the other question's word.
+     * @param array $response the answer to it.
+     * @return \stdClass the attempt.
+     */
+    protected function finish_late_quiz(game $game, int $userid, int $late, array $response): \stdClass {
+        $attempt = $game->start_attempt($userid);
+        $quba = \question_engine::load_questions_usage_by_activity($attempt->uniqueid);
+        $post = [];
+        foreach (game::get_slots($attempt) as $slot => $wordinstanceid) {
+            $post[$quba->get_field_prefix($slot) . ':sequencecheck'] = 1;
+            foreach (($wordinstanceid == $late) ? $response : ['answer' => 1] as $name => $value) {
+                $post[$quba->get_field_prefix($slot) . $name] = $value;
+            }
+        }
+        $game->process_attempt($attempt, true, $post);
+        return $attempt;
+    }
+
+    /**
+     * A word whose answer a teacher must mark has no score, and does not change the student's progress, until the teacher
+     * gives it one. An answer that was left empty gets 0.
+     */
+    public function test_waiting_for_teacher(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/questionlib.php');
+        $this->resetAfterTest();
+        [$game, $student, $teacher, $ids] = $this->create_late_quiz('essay', 'plain');
+        $userid = (int) $student->id;
+        $progress = $game->get_progress();
+        $this->setUser($student);
+        $response = ['answer' => 'I eat one.', 'answerformat' => FORMAT_PLAIN];
+        $attempt = $this->finish_late_quiz($game, $userid, $ids['banana'], $response);
+
+        // The apple is done. The banana is not started, and does not count in the attempt's score.
+        $this->assertEquals(100, $attempt->score);
+        $this->assertSame([2, 1, 0, 1], $progress->get_counts($userid));
+        $waiting = progress::get_waiting_words((int) $attempt->id);
+        $this->assertEquals([$ids['banana']], array_values($waiting));
+        $this->assertSame([false, 'waiting'], $progress->get_game_state($game, $userid));
+        $this->assertNull($game->start_attempt($userid));
+        $statistics = $progress->get_score_statistics('userid', (string) $userid, []);
+        $this->assertSame(1, $statistics[$userid]->scores);
+
+        // After a day, the student can answer it again.
+        $DB->set_field('vocab_word_attempts', 'timecreated', time() - DAYSECS - 1, ['id' => key($waiting)]);
+        $this->assertSame([true, ''], $progress->get_game_state($game, $userid));
+
+        // The teacher leaves it, and then gives it a score.
+        $this->assertSame([], $progress->change_scores($attempt, [key($waiting) => null], (int) $teacher->id));
+        $changes = $progress->change_scores($attempt, [key($waiting) => 70], (int) $teacher->id);
+        $this->assertCount(1, $changes);
+        $this->assertNull($changes[0]->oldscore);
+        $this->assertEquals(85, $DB->get_field('vocab_game_attempts', 'score', ['id' => $attempt->id]));
+        $this->assertSame([], progress::get_waiting_words((int) $attempt->id));
+        $this->assertSame([2, 1, 1, 0], $progress->get_counts($userid));
+
+        // A mark that comes later does not replace the teacher's score.
+        $this->assertSame(0, $progress->add_late_scores($attempt, [$ids['banana'] => 1]));
+
+        // Another student does not answer, so there is nothing to mark.
+        $other = $this->getDataGenerator()->create_and_enrol(get_course($progress->get_vocab()->course), 'student');
+        $this->setUser($other);
+        $response['answer'] = '';
+        $attempt = $this->finish_late_quiz($game, (int) $other->id, $ids['banana'], $response);
+        $this->assertSame([], progress::get_waiting_words((int) $attempt->id));
+        $this->assertEquals(50, $attempt->score);
+    }
+
+    /**
+     * A SpeakUp answer is assessed by AI in the background, and then its word gets a score, and the student is told. If it
+     * cannot be assessed, the teachers are told.
+     */
+    public function test_speakup(): void {
+        global $CFG, $DB;
+        if (!method_exists('\\qtype_speakup\\ai_queue', 'queue_attempt')) {
+            $this->markTestSkipped('This needs qtype_speakup.');
+        }
+        require_once($CFG->libdir . '/questionlib.php');
+        require_once($CFG->dirroot . '/question/type/speakup/tests/helper.php');
+        $this->resetAfterTest();
+        $this->preventResetByRollback(); // Needed to send messages.
+        $this->setAdminUser();
+        \qtype_speakup_test_helper::allow_any_curl_url();
+        [$game, $student, $teacher, $ids, $questionid] = $this->create_late_quiz('speakup', 'basic');
+        $provider = \qtype_speakup_test_helper::create_provider();
+        $DB->set_field('qtype_speakup_options', 'aiproviderid', $provider->id, ['questionid' => $questionid]);
+        $DB->set_field('qtype_speakup_options', 'aiweighting', 100, ['questionid' => $questionid]);
+        $DB->set_field('qtype_speakup_options', 'aiassessment', 1, ['questionid' => $questionid]);
+        \question_bank::notify_question_edited($questionid);
+
+        $play = function (\stdClass $user) use ($game, $ids): \stdClass {
+            $this->setUser($user);
+            $draftid = file_get_unused_draft_itemid();
+            get_file_storage()->create_file_from_string([
+                'contextid' => \context_user::instance($user->id)->id, 'component' => 'user', 'filearea' => 'draft',
+                'itemid' => $draftid, 'filepath' => '/', 'filename' => 'recording.mp3',
+            ], "ID3\x04\x00\x00\x00\x00\x00\x00audio");
+            $response = ['recording' => $draftid, 'browsertranscript' => 'I eat a banana'];
+            $attempt = $this->finish_late_quiz($game, (int) $user->id, $ids['banana'], $response);
+            $this->setAdminUser();
+            return $attempt;
+        };
+        $assess = function (array $reply): array {
+            $tasks = \core\task\manager::get_adhoc_tasks(\qtype_speakup\task\assess_response::class);
+            $this->assertCount(1, $tasks);
+            $task = reset($tasks);
+            $task->set_attempts_available(1);
+            \curl::mock_response(json_encode($reply));
+            $sink = $this->redirectMessages();
+            ob_start();
+            try {
+                $task->execute();
+            } finally {
+                ob_end_clean();
+            }
+            \core\task\manager::clear_static_caches();
+            $GLOBALS['DB']->delete_records('task_adhoc', ['id' => $task->get_id()]);
+            return $sink->get_messages();
+        };
+
+        $attempt = $play($student);
+        $this->assertEquals([$ids['banana']], array_values(progress::get_waiting_words((int) $attempt->id)));
+        $content = "Good.\nSCORE: 80";
+        $messages = $assess(['choices' => [['message' => ['content' => $content]]]]);
+        $this->assertSame([], progress::get_waiting_words((int) $attempt->id));
+        // The question's mark combines the AI's score with its target phrases.
+        $quba = \question_engine::load_questions_usage_by_activity($attempt->uniqueid);
+        $fraction = $quba->get_question_fraction(array_search($ids['banana'], game::get_slots($attempt)));
+        $this->assertGreaterThan(0.5, $fraction);
+        $score = $DB->get_field('vocab_game_attempts', 'score', ['id' => $attempt->id]);
+        $this->assertEqualsWithDelta(50 * (1 + $fraction), $score, 0.01);
+        $this->assertCount(1, $messages);
+        $this->assertEquals($student->id, $messages[0]->useridto);
+        $this->assertStringContainsString("review=$attempt->id", $messages[0]->contexturl);
+        $this->assertStringContainsString('Words', $messages[0]->fullmessage);
+
+        // The AI gives no answer, so the word still waits, and the teacher is asked to give a score.
+        $course = get_course($game->get_cm()->course);
+        $other = $this->getDataGenerator()->create_and_enrol($course, 'student', ['firstname' => 'Olly']);
+        $attempt = $play($other);
+        $messages = $assess(['error' => ['message' => 'No']]);
+        $this->assertCount(1, progress::get_waiting_words((int) $attempt->id));
+        $this->assertCount(1, $messages);
+        $this->assertEquals($teacher->id, $messages[0]->useridto);
+        $this->assertStringContainsString('/mod/vocab/report.php', $messages[0]->contexturl);
+        $this->assertStringContainsString('Olly', $messages[0]->fullmessage);
+    }
 }

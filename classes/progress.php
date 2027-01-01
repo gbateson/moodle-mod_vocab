@@ -390,7 +390,7 @@ class progress {
     public function get_word_statistics(\context $context): array {
         global $DB;
 
-        $sql = "SELECT vwi.id, COUNT(DISTINCT vwu.id) AS usagecount, COUNT(vwa.id) AS scorecount,
+        $sql = "SELECT vwi.id, COUNT(DISTINCT vwu.id) AS usagecount, COUNT(vwa.score) AS scorecount,
                        SUM(CASE WHEN vwa.score >= :minscore THEN 1 ELSE 0 END) AS successcount
                   FROM {vocab_word_instances} vwi
                   JOIN {vocab_word_usages} vwu ON vwu.wordinstanceid = vwi.id
@@ -589,7 +589,7 @@ class progress {
                   JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
                   JOIN {vocab_game_attempts} vga ON vga.id = vwu.gameattemptid
                   JOIN {vocab_word_instances} vwi ON vwi.id = vwu.wordinstanceid
-                 WHERE vwi.vocabid = :scoredvocabid $wordsql AND vga.userid IN ($usersql)
+                 WHERE vwi.vocabid = :scoredvocabid $wordsql AND vwa.score IS NOT NULL AND vga.userid IN ($usersql)
               GROUP BY $field";
         $params += ['minscore' => $this->get_success_score(), 'scoredvocabid' => $this->vocab->id];
         return array_map(fn($record) => (object) [
@@ -822,8 +822,8 @@ class progress {
      * student's progress and grade.
      *
      * @param \stdClass $attempt
-     * @param float[] $scores word instance id => score, from 0 to 1. Words of the
-     *      attempt that have no score get 0.
+     * @param array $scores word instance id => score, from 0 to 1, or null if it is not known yet, e.g. because a teacher
+     *      or AI must mark the answer (see add_late_scores()). Words of the attempt that are left out get 0.
      * @param int|null $time when the words were scored.
      * @param int $outcome OUTCOME_xxx, what a success does for a word.
      */
@@ -847,7 +847,20 @@ class progress {
             }
         }
         $total = 0;
+        $count = 0;
+        $waiting = [];
         foreach ($usages as $usageid => $wordinstanceid) {
+            if (array_key_exists($wordinstanceid, $scores) && $scores[$wordinstanceid] === null) {
+                $waiting[] = $wordinstanceid;
+                $DB->insert_record('vocab_word_attempts', (object) [
+                    'wordusageid' => $usageid,
+                    'score' => null,
+                    'timecreated' => $time,
+                    'outcome' => $outcome,
+                ]);
+                continue;
+            }
+            $count++;
             $score = isset($scores[$wordinstanceid]) ? max(0, min(1, (float) $scores[$wordinstanceid])) : 0;
             $total += $score;
             $DB->insert_record('vocab_word_attempts', (object) [
@@ -858,15 +871,71 @@ class progress {
             ]);
         }
         $attempt->status = self::ATTEMPT_FINISHED;
-        $attempt->score = $usages ? round(100 * $total / count($usages), 2) : 0;
+        $attempt->score = $count ? round(100 * $total / $count, 2) : ($waiting ? null : 0);
         $attempt->timecompleted = $time;
         $attempt->timemodified = $time;
         $DB->update_record('vocab_game_attempts', $attempt);
 
-        foreach (array_unique($usages) as $wordinstanceid) {
+        foreach (array_diff(array_unique($usages), $waiting) as $wordinstanceid) {
             $this->recalculate((int) $attempt->userid, (int) $wordinstanceid, $attempt->stage);
         }
         $this->update_grade((int) $attempt->userid);
+    }
+
+    /**
+     * Get the words of a finished attempt that are waiting to be marked.
+     *
+     * @param int $attemptid
+     * @return int[] word attempt id => word instance id.
+     */
+    public static function get_waiting_words(int $attemptid): array {
+        global $DB;
+        $sql = "SELECT vwa.id, vwu.wordinstanceid
+                  FROM {vocab_word_attempts} vwa
+                  JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                 WHERE vwu.gameattemptid = ? AND vwa.score IS NULL";
+        return $DB->get_records_sql_menu($sql, [$attemptid]);
+    }
+
+    /**
+     * Add the scores of words that were waiting to be marked when the attempt was finished, and update the student's
+     * progress and grade. Words that have a score, e.g. from a teacher, keep it. A score counts from when the word was
+     * played, not from when it was marked.
+     *
+     * @param \stdClass $attempt
+     * @param float[] $scores word instance id => score, from 0 to 1.
+     * @return int how many words were given a score.
+     */
+    public function add_late_scores(\stdClass $attempt, array $scores): int {
+        global $DB;
+        $added = [];
+        $transaction = $DB->start_delegated_transaction();
+        foreach (self::get_waiting_words((int) $attempt->id) as $id => $wordinstanceid) {
+            if (isset($scores[$wordinstanceid])) {
+                $score = round(100 * max(0, min(1, (float) $scores[$wordinstanceid])), 2);
+                $DB->set_field('vocab_word_attempts', 'score', $score, ['id' => $id]);
+                $added[] = (int) $wordinstanceid;
+            }
+        }
+        if ($added) {
+            $sql = "SELECT AVG(vwa.score)
+                      FROM {vocab_word_attempts} vwa
+                      JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                     WHERE vwu.gameattemptid = ?";
+            $attempt->score = round((float) $DB->get_field_sql($sql, [$attempt->id]), 2);
+            $attempt->timemodified = time();
+            $DB->update_record('vocab_game_attempts', (object) [
+                'id' => $attempt->id,
+                'score' => $attempt->score,
+                'timemodified' => $attempt->timemodified,
+            ]);
+            foreach (array_unique($added) as $wordinstanceid) {
+                $this->recalculate((int) $attempt->userid, $wordinstanceid, $attempt->stage);
+            }
+            $this->update_grade((int) $attempt->userid);
+        }
+        $transaction->allow_commit();
+        return count($added);
     }
 
     /**
@@ -982,6 +1051,7 @@ class progress {
                   JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
                   JOIN {vocab_game_attempts} vga ON vga.id = vwu.gameattemptid
                  WHERE vga.userid = :userid AND vwu.wordinstanceid = :wordinstanceid AND vga.stage = :stage
+                       AND vwa.score IS NOT NULL
               ORDER BY vwa.timecreated, vwa.id";
         $history = $DB->get_records_sql($sql, ['userid' => $userid, 'wordinstanceid' => $wordinstanceid, 'stage' => $stage]);
         $result = $this->count_successes(array_values($history), $stages[$stage]);
@@ -1169,11 +1239,17 @@ class progress {
                  WHERE vwu.gameattemptid = ?';
         $records = $DB->get_records_sql($sql, [$attempt->id]);
         $total = 0;
+        $count = 0;
         foreach ($records as $id => $record) {
-            $old = (float) $record->score;
+            // A word that is waiting to be marked has no score yet.
+            $old = ($record->score === null) ? null : (float) $record->score;
             $new = isset($scores[$id]) ? round(max(0, min(100, (float) $scores[$id])), 2) : $old;
+            if ($new === null) {
+                continue;
+            }
             $total += $new;
-            if (abs($new - $old) < 0.005) {
+            $count++;
+            if ($old !== null && abs($new - $old) < 0.005) {
                 continue;
             }
             $DB->set_field('vocab_word_attempts', 'score', $new, ['id' => $id]);
@@ -1189,7 +1265,7 @@ class progress {
             $changes[] = $change;
         }
         if ($changes) {
-            $attempt->score = round($total / count($records), 2);
+            $attempt->score = round($total / $count, 2);
             $attempt->timemodified = time();
             $DB->update_record('vocab_game_attempts', (object) [
                 'id' => $attempt->id,
@@ -1626,8 +1702,9 @@ class progress {
             }
             return [false, 'completed'];
         }
-        if (!$game->get_ready_words(array_keys($words))) {
-            return [false, 'notready'];
+        $waiting = $game->get_waiting_words($userid);
+        if (!$game->get_ready_words(array_diff(array_keys($words), $waiting))) {
+            return [false, $waiting ? 'waiting' : 'notready'];
         }
         return [true, ''];
     }

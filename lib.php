@@ -640,3 +640,39 @@ function mod_vocab_question_pluginfile(
     }
     send_stored_file($file, 0, 0, $forcedownload, $options);
 }
+
+/**
+ * Tell SpeakUp about an attempt at a game, so that it can send messages about the SpeakUp questions in it.
+ *
+ * @param int $usageid the question usage of the attempt.
+ * @return stdClass|null with userid, cm, reviewurl (for the student), gradeurl and gradecapability (for teachers), or null
+ *     if there is no such attempt.
+ */
+function mod_vocab_qtype_speakup_attempt(int $usageid): ?stdClass {
+    if (!$found = \mod_vocab\gamebase::get_from_usage($usageid)) {
+        return null;
+    }
+    [$game, $attempt] = $found;
+    $cm = $game->get_cm();
+    return (object) [
+        'userid' => (int) $attempt->userid,
+        'cm' => $cm,
+        'reviewurl' => new moodle_url($game->get_url(), ['review' => $attempt->id]),
+        'gradeurl' => new moodle_url('/mod/vocab/report.php', [
+            'id' => $cm->id, 'attemptid' => $attempt->id, 'action' => 'scores',
+        ]),
+        'gradecapability' => 'mod/vocab:changescores',
+    ];
+}
+
+/**
+ * SpeakUp has marked an answer in the background, so the game can give its word a score.
+ *
+ * @param int $usageid the question usage of the attempt.
+ */
+function mod_vocab_qtype_speakup_assessed(int $usageid): void {
+    if ($found = \mod_vocab\gamebase::get_from_usage($usageid)) {
+        [$game, $attempt] = $found;
+        $game->question_marked($attempt);
+    }
+}

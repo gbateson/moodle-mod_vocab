@@ -50,5 +50,6 @@ $string['resultsscore'] = '得点';
 $string['resultsword'] = '単語';
 $string['returntoactivity'] = 'アクティビティに戻る';
 $string['saveandleave'] = '保存して後で続ける';
+$string['waitingnote'] = '採点待ちの解答があります。採点が終わると、その単語の得点が追加されます。';
 $string['wordcount'] = 'クイズ: 1回の問題数';
 $string['wordcount_help'] = 'クイズの1回の受験での問題数、つまり単語の数です。';
