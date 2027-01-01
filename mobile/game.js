@@ -51,7 +51,7 @@ function showMessage(container, text) {
 }
 
 /**
- * Receive messages from the frame: it is ready, or its height has changed.
+ * Receive messages from the frame: it is ready, its height has changed, or a link to another page was clicked.
  *
  * @param {MessageEvent} e
  */
@@ -74,6 +74,9 @@ function receive(e) {
     if (data.height) {
         iframe.style.height = (Math.ceil(data.height) + 16) + 'px';
     }
+    if (data.open && String(data.open).indexOf(siteurl + '/') === 0) {
+        site.openInBrowserWithAutoLogin(String(data.open));
+    }
 }
 
 /**
@@ -90,7 +93,9 @@ function openGame(container, key) {
     iframe.style.minWidth = '100%';
     iframe.style.border = '0';
     iframe.setAttribute('scrolling', 'no');
-    iframe.setAttribute('allow', 'autoplay *');
+    // SpeakUp questions record audio and video. Not all browsers allow it when the site is named, so allow it for any address:
+    // the frame only shows the site.
+    iframe.setAttribute('allow', 'microphone *; camera *; autoplay *; fullscreen *');
     if (!window.cordova) {
         // This is the version of the app for browsers, not the one for phones. It only allows frames from other sites if they
         // say that they need no cookies. This must be set before the frame is added to the page.

@@ -1,8 +1,8 @@
 # Plan: the Knowledge Forest, new games, the mobile app and reminders
 
 Status: 2027-01-01. "Grow a Word" can be played, with one theme (step 1). Teachers can
-make crosswords, and students can do them (step 4). The next step is the mobile app
-(step 5), before more games are made.
+make crosswords, and students can do them (step 4). All the games work in the mobile app
+(step 5). The next step is Word Invaders, before the Knowledge Tree and Forest (step 2).
 
 ## Goal
 
@@ -334,7 +334,7 @@ letters: "é" only crosses "é".
 - PHPUnit tests: checking grids, too few words, hints, scores, words not reached yet, removed
   words, backup. Behat: make crosswords; do one with hints; continue one.
 
-### 5. The mobile app — next
+### 5. The mobile app — made, but not yet tried on all phones
 
 Students can open the activity in the Moodle app, and play all its games, without
 leaving the app or logging in again. This comes before more games, so that each new
@@ -385,7 +385,7 @@ We use the third, because our games are mostly JavaScript. SpeakUp questions
    1. The types of question that are ordinary forms: true/false, multiple choice, short answer,
       numerical, matching, cloze, and choosing or dragging missing words — made.
    2. Marks that arrive later, on the website too — made. See below.
-   3. SpeakUp questions in the app. See below.
+   3. SpeakUp questions in the app — made. See below.
 
 **The quiz in the app.** It shows Moodle's own questions in the same frame as the other games:
 
@@ -393,22 +393,24 @@ We use the third, because our games are mostly JavaScript. SpeakUp questions
   as the student goes.
 - The pictures and audio of questions load with the user's key for files, as the pictures in
   Moodle's emails do.
-- Only the types in `\vocabgame_quiz\game::APP_QTYPES` are used in the app. Each type must be
+- Only the types in `\vocabgame_quiz\game::get_app_qtypes()` are used in the app. Each type must be
   tried there before it is added. If a student has no words with such questions, or has started
   a quiz with another type on the website, the app opens the quiz in the browser.
 
-**SpeakUp in the app.** SpeakUp already works in the app in Moodle's own quiz. There, the app
-shows the recorder in its own frame (`respond.php`), which has no session. Our quiz is in such
-a frame already, so the recorder can be put straight in it, without a second frame:
+**SpeakUp in the app.** In Moodle's own quiz, the app shows the recorder in its own frame
+(`respond.php`), which has no session. Our quiz is in such a frame already, so the recorder is
+put straight in it, without a second frame:
 
-- SpeakUp: use the app's token in our frame too. `qtype_speakup/draftfiles` already does this
-  on `respond.php`. Say when it is recording or saving, as `qtype_speakup/uploadguard` does
-  there, so that our quiz stops the recording and waits for the file before it sends the answers.
-- Vocabulary: pass the token to SpeakUp, let our frame use the microphone and camera
-  (`mobile/game.js`), and add `speakup` to the types that work, if SpeakUp's own conditions for
-  the app are met.
-- Question sets (`questionset`) with SpeakUp parts come after that.
-- Recording in the app must be tried on real phones, both iPhone and Android.
+- SpeakUp uses the app's token in our frame too (`qtype_speakup/appframe`), to save and play
+  recordings, and to check whether an answer has been marked.
+- `speakup` is one of the types that work in the app if SpeakUp's own setting allows it
+  (`\qtype_speakup\mobile_support::works_in_frames()`).
+- The quiz does not send the answers while something is being recorded or saved. If a student
+  presses "Finish" while recording, they are asked whether to stop, and the recording is saved
+  first. Each recording is also saved as soon as it is made.
+- Links to the site's other pages, e.g. the AI policy, open in the browser.
+- Question sets (`questionset`) with SpeakUp parts come later.
+- Recording must still be tried on real phones, both iPhone and Android.
 
 **Marks that arrive later.** SpeakUp questions that AI assesses, and essays that a teacher
 marks, have no mark when the quiz is finished.

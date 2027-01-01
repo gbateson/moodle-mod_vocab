@@ -143,3 +143,40 @@ Feature: Answer a quiz of questions about the words of a Vocabulary activity
     And I set the field "Score for frog" to "90"
     And I press "Save changes"
     Then I should see "90%" in the "frog" "table_row"
+
+  @javascript @qtype_speakup
+  Scenario: A student records answers to SpeakUp questions in the Moodle app
+    Given the "qtype_speakup" plugin is installed
+    And the following "questions" exist:
+      | questioncategory | qtype   | name | template |
+      | Test questions   | speakup | SU   | manual   |
+    And the following "mod_vocab > words" exist:
+      | vocab  | word |
+      | vocab1 | frog |
+    And the following "mod_vocab > word questions" exist:
+      | word | question |
+      | frog | SU       |
+    When I open the "quiz" game of "vocab1" in the Moodle app as "student1"
+    And I click on "button.qtype_speakup-main-button" "css_element"
+    And the SpeakUp recorder should be "recording"
+    And I wait "2" seconds
+    And I click on "button.qtype_speakup-main-button" "css_element"
+    And I wait until the SpeakUp recording is uploaded
+    # The recording is saved without a click.
+    And I wait "4" seconds
+    And I open the "quiz" game of "vocab1" in the Moodle app as "student1"
+    Then the SpeakUp recorder should be "recorded"
+    And the whole game should be shown in the Moodle app
+    # Finish while recording again.
+    When I click on "button.qtype_speakup-main-button" "css_element"
+    And the SpeakUp recorder should be "recording"
+    And I wait "2" seconds
+    And I press "Finish"
+    And I click on "Keep recording" "button" in the "You are recording" "dialogue"
+    Then the SpeakUp recorder should be "recording"
+    When I press "Finish"
+    And I click on "Stop recording and go on" "button" in the "You are recording" "dialogue"
+    Then I should see "Your results"
+    And I should see "Waiting to be marked" in the "frog" "table_row"
+    And the browser should load 1 recording
+    And the whole game should be shown in the Moodle app

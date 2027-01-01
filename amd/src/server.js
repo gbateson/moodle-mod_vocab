@@ -55,6 +55,13 @@ export const setToken = (value) => {
 };
 
 /**
+ * Wait for the app's token, e.g. to give it to another plugin. In a browser, there is none.
+ *
+ * @returns {Promise<String>}
+ */
+export const getToken = () => tokenPromise;
+
+/**
  * Call a web service function with the app's token.
  *
  * @param {String} methodname

@@ -291,6 +291,65 @@ final class game_test extends \advanced_testcase {
     }
 
     /**
+     * A recording for a SpeakUp question is saved in the app, each time that the answers are sent, if SpeakUp can be used
+     * there.
+     */
+    public function test_speakup_in_app(): void {
+        global $CFG, $DB;
+        if (!method_exists('\\qtype_speakup\\mobile_support', 'works_in_frames')) {
+            $this->markTestSkipped('This needs qtype_speakup.');
+        }
+        require_once($CFG->libdir . '/questionlib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$game, $student, , $ids] = $this->create_late_quiz('speakup', 'manual');
+        $userid = (int) $student->id;
+        $this->setUser($student);
+        $game->set_in_app();
+
+        set_config('enablewebservices', 1);
+        set_config('enablemobilewebservice', 1);
+        set_config('mobileapp', 0, 'qtype_speakup');
+        $this->assertNotContains('speakup', game::get_app_qtypes());
+        $this->assertArrayNotHasKey($ids['banana'], $game->get_questions(array_values($ids)));
+        set_config('mobileapp', 1, 'qtype_speakup');
+        $this->assertContains('speakup', game::get_app_qtypes());
+        $this->assertArrayHasKey($ids['banana'], $game->get_questions(array_values($ids)));
+
+        $GLOBALS['PAGE']->set_url('/mod/vocab/game/frame.php');
+        [$html, $reason] = $game->render_game($userid);
+        $this->assertSame('', $reason);
+        $this->assertStringContainsString('id="qtype_speakup-mobile"', $html);
+        $attempt = progress::get_unfinished_attempt((int) $game->get_instance()->id, $userid);
+        $slot = array_search($ids['banana'], game::get_slots($attempt));
+        $quba = \question_engine::load_questions_usage_by_activity($attempt->uniqueid);
+        $name = $quba->get_field_prefix($slot) . 'recording';
+        $this->assertSame(1, preg_match('/name="' . preg_quote($name, '/') . '" value="(\d+)"/', $html, $matches));
+
+        $getfiles = function () use ($attempt, $slot, $game): array {
+            $quba = \question_engine::load_questions_usage_by_activity($attempt->uniqueid);
+            $files = $quba->get_question_attempt($slot)->get_last_qt_files('recording', $game->get_context()->id);
+            return array_values(array_map(fn($file) => $file->get_content(), $files));
+        };
+        $record = [
+            'contextid' => \context_user::instance($userid)->id, 'component' => 'user', 'filearea' => 'draft',
+            'itemid' => (int) $matches[1], 'filepath' => '/', 'filename' => 'recording.ogg',
+        ];
+        $fs = get_file_storage();
+        $file = $fs->create_file_from_string($record, 'First');
+        $game->save_app_answers($attempt, [$name => $matches[1]], false);
+        $this->assertSame(['First'], $getfiles());
+        // The student records it again. The field is the same, but the file is not.
+        $file->delete();
+        $fs->create_file_from_string($record, 'Second');
+        $game->save_app_answers($attempt, [$name => $matches[1]], false);
+        $this->assertSame(['Second'], $getfiles());
+        $game->save_app_answers($attempt, [$name => $matches[1]], true);
+        $this->assertSame(['Second'], $getfiles());
+        $this->assertCount(1, progress::get_waiting_words((int) $attempt->id));
+    }
+
+    /**
      * Make a quiz with a true/false question about "apple", and another question about "banana".
      *
      * @param string $qtype the type of the other question.

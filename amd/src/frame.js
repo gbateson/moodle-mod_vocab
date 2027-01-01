@@ -50,13 +50,15 @@ const showOnScreen = (popup) => {
 };
 
 /**
- * Links to other pages of the same game, e.g. to another crossword, need a new key, because the frame has no session.
+ * Links to other pages of the same game, e.g. to another crossword, need a new key, because the frame has no session. The
+ * app opens links to the site's other pages in the browser, where the student is logged in.
  *
  * @param {MouseEvent} e
+ * @param {Function} send sends a message to the app.
  */
-const followLink = (e) => {
+const followLink = (e, send) => {
     const link = e.target.closest('a[href]');
-    if (!link || e.defaultPrevented) {
+    if (!link || e.defaultPrevented || link.getAttribute('href').startsWith('#')) {
         return;
     }
     const url = new URL(link.href);
@@ -64,6 +66,9 @@ const followLink = (e) => {
     if (isgame && url.searchParams.get('instanceid') === getFrame().dataset.instanceid) {
         e.preventDefault();
         goTo(link.href).catch(Notification.exception);
+    } else if (link.href.startsWith(`${M.cfg.wwwroot}/`)) {
+        e.preventDefault();
+        send({open: link.href});
     }
 };
 
@@ -94,7 +99,7 @@ export const init = (instanceid) => {
             send({height});
         }
     };
-    document.addEventListener('click', followLink);
+    document.addEventListener('click', (e) => followLink(e, send));
     // Follow the link that was clicked before this was ready, if any (see game/frame.php).
     frame.dataset.ready = 1;
     frame.querySelector('a[data-clicked]')?.click();

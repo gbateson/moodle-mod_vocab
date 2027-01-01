@@ -380,7 +380,7 @@ frames. To make a game work in the app:
   student can open it in the app now.
 - Files in the HTML, e.g. the pictures of questions, need `mobile_support::add_file_keys()`.
 
-In the app, the quiz only uses the types of question in `\vocabgame_quiz\game::APP_QTYPES`, and
+In the app, the quiz only uses the types of question in `\vocabgame_quiz\game::get_app_qtypes()`, and
 `vocabgame_quiz/app` sends its answers. A word whose questions are all of other types cannot be
 practised in the app.
 

@@ -109,6 +109,10 @@ class behat_mod_vocab extends behat_base {
             return $this->evaluate_script('return document.body.dataset.opened ? 1 : 0') > 0;
         }, [], 20, new ExpectationException('The game was not opened.', $this->getSession()));
         $this->getSession()->switchToIFrame($this->evaluate_script('return document.querySelector("iframe").name'));
+        // Nothing is pending before the page has loaded, so wait for that first.
+        $this->spin(function () {
+            return $this->evaluate_script('return document.querySelector("#mod_vocab-frame[data-ready]") ? 1 : 0') > 0;
+        }, [], 20, new ExpectationException('The game did not start.', $this->getSession()));
         $this->wait_for_pending_js();
     }
 
@@ -125,6 +129,23 @@ class behat_mod_vocab extends behat_base {
             [],
             10,
             new ExpectationException('The frame is smaller than the game.', $this->getSession())
+        );
+    }
+
+    /**
+     * Check that the browser can load every recording on the page.
+     *
+     * @Then /^the browser should load (?P<count>\d+) recordings?$/
+     * @param int $count how many there should be.
+     */
+    public function the_browser_should_load_recordings(int $count): void {
+        $script = 'return [...document.querySelectorAll("#mod_vocab-frame audio, #mod_vocab-frame video")]
+            .filter((media) => media.readyState >= 1).length';
+        $this->spin(
+            fn() => (int) $this->evaluate_script($script) === $count,
+            [],
+            15,
+            new ExpectationException('The recordings did not load.', $this->getSession())
         );
     }
 

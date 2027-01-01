@@ -40,7 +40,7 @@ class game extends \mod_vocab\gamebase {
 
     /**
      * The types of question that work in the Moodle app's frame, which has no session. Other types may need one, e.g. to
-     * upload files, so they must be tried in the app before they are added here.
+     * upload files, so they must be tried in the app before they are added here. See also get_app_qtypes().
      */
     const APP_QTYPES = [
         'ddwtos', 'gapselect', 'match', 'multianswer', 'multichoice', 'numerical', 'shortanswer', 'truefalse',
@@ -51,6 +51,25 @@ class game extends \mod_vocab\gamebase {
 
     /** @var \context[]|null the contexts of the course's questions, see get_question_contexts(). */
     protected $questioncontexts = null;
+
+    /**
+     * Get the types of question that work in the Moodle app on this site: also SpeakUp, if it is installed and can be used.
+     *
+     * @return string[]
+     */
+    public static function get_app_qtypes(): array {
+        return array_merge(self::APP_QTYPES, self::has_speakup_in_app() ? ['speakup'] : []);
+    }
+
+    /**
+     * Do SpeakUp questions work in the app's frame? They use the app's token to save recordings.
+     *
+     * @return bool
+     */
+    protected static function has_speakup_in_app(): bool {
+        return method_exists('\\qtype_speakup\\mobile_support', 'works_in_frames')
+            && \qtype_speakup\mobile_support::works_in_frames();
+    }
 
     /**
      * Questions can recognize, recall or produce words.
@@ -287,7 +306,7 @@ class game extends \mod_vocab\gamebase {
         }
         $params += $catparams;
         if ($apponly || $this->inapp) {
-            [$typesql, $typeparams] = $DB->get_in_or_equal(self::APP_QTYPES, SQL_PARAMS_NAMED, 'qtype');
+            [$typesql, $typeparams] = $DB->get_in_or_equal(self::get_app_qtypes(), SQL_PARAMS_NAMED, 'qtype');
             $where .= " AND q.qtype $typesql";
             $params += $typeparams;
         }
@@ -561,7 +580,7 @@ class game extends \mod_vocab\gamebase {
      */
     protected static function works_in_app(\stdClass $attempt): bool {
         global $DB;
-        [$typesql, $params] = $DB->get_in_or_equal(self::APP_QTYPES, SQL_PARAMS_QM, '', false);
+        [$typesql, $params] = $DB->get_in_or_equal(self::get_app_qtypes(), SQL_PARAMS_QM, '', false);
         $sql = "SELECT 1
                   FROM {question_attempts} qa
                   JOIN {question} q ON q.id = qa.questionid
@@ -582,7 +601,7 @@ class game extends \mod_vocab\gamebase {
         if ($reviewid = optional_param('review', 0, PARAM_INT)) {
             $params = ['id' => $reviewid, 'gameinstanceid' => $this->instance->id, 'userid' => $userid];
             $attempt = $DB->get_record('vocab_game_attempts', $params + ['status' => progress::ATTEMPT_FINISHED], '*', MUST_EXIST);
-            return [$this->add_file_keys($this->render_results($attempt), $userid), ''];
+            return [$this->prepare_for_app($this->render_results($attempt), $userid), ''];
         }
         $attempt = progress::get_unfinished_attempt((int) $this->instance->id, $userid);
         if (!$attempt) {
@@ -594,18 +613,22 @@ class game extends \mod_vocab\gamebase {
         } else if ($this->inapp && !self::works_in_app($attempt)) {
             return ['', get_string('mobilecontinueonsite', $plugin)];
         }
-        return [$this->add_file_keys($this->render_questions($attempt), $userid), ''];
+        return [$this->prepare_for_app($this->render_questions($attempt), $userid), ''];
     }
 
     /**
-     * Let the files of the questions load in the app.
+     * In the app, let the files of the questions load, and tell SpeakUp to use the app's token.
      *
      * @param string $html
      * @param int $userid
      * @return string
      */
-    protected function add_file_keys(string $html, int $userid): string {
-        return $this->inapp ? mobile_support::add_file_keys($html, $userid) : $html;
+    protected function prepare_for_app(string $html, int $userid): string {
+        if (!$this->inapp) {
+            return $html;
+        }
+        $html = mobile_support::add_file_keys($html, $userid);
+        return self::has_speakup_in_app() ? \qtype_speakup\mobile_support::get_frame_html($userid) . $html : $html;
     }
 
     /**
@@ -650,7 +673,7 @@ class game extends \mod_vocab\gamebase {
         if ($this->inapp) {
             $html .= \html_writer::div('', '', ['data-region' => 'status', 'role' => 'status']);
             $form += ['onsubmit' => 'return false;', 'data-attemptid' => $attempt->id];
-            $form['data-resulturl'] = (new \moodle_url($this->get_url(), ['review' => $attempt->id]))->out(false);
+            $form['data-resulturl'] = $this->get_results_url($attempt)->out(false);
             $PAGE->requires->js_call_amd("$plugin/app", 'init', [$form['id']]);
         } else {
             $form += ['method' => 'post', 'action' => $this->get_url()->out(false), 'enctype' => 'multipart/form-data'];
@@ -662,14 +685,27 @@ class game extends \mod_vocab\gamebase {
     }
 
     /**
+     * Get the address of the results of an attempt.
+     *
+     * @param \stdClass $attempt
+     * @return \moodle_url
+     */
+    protected function get_results_url(\stdClass $attempt): \moodle_url {
+        return new \moodle_url($this->get_url(), ['review' => $attempt->id]);
+    }
+
+    /**
      * Show the results of a finished attempt: the score of each word, and the questions.
      *
      * @param \stdClass $attempt
      * @return string HTML
      */
     protected function render_results(\stdClass $attempt): string {
-        global $DB, $OUTPUT;
+        global $DB, $OUTPUT, $PAGE;
         $plugin = static::get_component();
+        if ($this->inapp) {
+            $PAGE->requires->js_call_amd("$plugin/app", 'initResults', [$this->get_results_url($attempt)->out(false)]);
+        }
         $words = $this->get_progress()->get_words(true);
         $table = new \html_table();
         $table->head = [get_string('resultsword', $plugin), get_string('resultsscore', $plugin)];

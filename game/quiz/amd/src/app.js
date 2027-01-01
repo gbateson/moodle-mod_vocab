@@ -18,6 +18,9 @@
  *
  * The answers are also saved as the student goes, because it is easy to leave a page of the app.
  *
+ * SpeakUp questions save their recordings themselves, with the app's token (see qtype_speakup/appframe). The answers are not
+ * sent while one is being recorded or saved.
+ *
  * @module     vocabgame_quiz/app
  * @copyright  2027 Gordon Bateson
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -26,7 +29,7 @@
 import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {getString} from 'core/str';
-import {call, goTo} from 'mod_vocab/server';
+import {call, getToken, goTo} from 'mod_vocab/server';
 
 const COMPONENT = 'vocabgame_quiz';
 
@@ -42,6 +45,31 @@ const SAVE_DELAY = 2000;
 const getAnswers = (form) => [...new FormData(form)].map(([name, value]) => ({name, value}));
 
 /**
+ * If there are SpeakUp questions on the page, let them use the app's token.
+ *
+ * @param {Function} [reload] shows the page again, when an answer has been marked.
+ * @returns {Promise<Object|null>} the module qtype_speakup/appframe, or null if it is not needed.
+ */
+const startSpeakUp = async(reload) => {
+    if (!document.getElementById('qtype_speakup-mobile') || !document.querySelector('.que.speakup')) {
+        return null;
+    }
+    // SpeakUp may not be installed, so it is only loaded here.
+    const speakup = await import('qtype_speakup/appframe');
+    speakup.start(await getToken(), reload);
+    return speakup;
+};
+
+/**
+ * Start the results page, which is shown again when a SpeakUp answer has been marked.
+ *
+ * @param {String} url the address of the page.
+ */
+export const initResults = (url) => {
+    startSpeakUp(() => goTo(url).catch(Notification.exception)).catch(Notification.exception);
+};
+
+/**
  * Start sending the answers.
  *
  * @param {String} formid
@@ -53,6 +81,12 @@ export const init = (formid) => {
     let saved = JSON.stringify(getAnswers(form));
     let sending = Promise.resolve();
     let timer = 0;
+    let speakup = null;
+    const speakupStarted = startSpeakUp().then((module) => {
+        speakup = module;
+        return module;
+    });
+    speakupStarted.catch(Notification.exception);
 
     // Each request waits for the one before, so that an old answer never replaces a new one.
     const send = (finish) => {
@@ -67,22 +101,34 @@ export const init = (formid) => {
         return request;
     };
 
-    const press = async(finish) => {
+    const sendAndGoOn = async(finish) => {
         const pending = new Pending('vocabgame_quiz/send');
+        try {
+            if (await send(finish)) {
+                await goTo(form.dataset.resulturl);
+                return true;
+            }
+            status.textContent = await getString('mobileanswerssaved', COMPONENT);
+            status.className = 'alert alert-success';
+            return false;
+        } finally {
+            pending.resolve();
+        }
+    };
+
+    const press = async(finish) => {
         buttons.forEach((button) => {
             button.disabled = true;
         });
         try {
-            if (await send(finish)) {
-                await goTo(form.dataset.resulturl);
+            await speakupStarted;
+            // If something is being recorded, this asks the student whether to stop, and then waits until it is saved.
+            const ready = !speakup || await speakup.prepareToLeave();
+            if (ready && await sendAndGoOn(finish)) {
                 return;
             }
-            status.textContent = await getString('mobileanswerssaved', COMPONENT);
-            status.className = 'alert alert-success';
         } catch (error) {
             Notification.exception(error);
-        } finally {
-            pending.resolve();
         }
         buttons.forEach((button) => {
             button.disabled = false;
@@ -94,7 +140,9 @@ export const init = (formid) => {
     const check = () => {
         clearTimeout(timer);
         timer = setTimeout(() => {
-            if (!buttons[0].disabled && JSON.stringify(getAnswers(form)) !== saved) {
+            if (speakup?.isWorking()) {
+                check();
+            } else if (!buttons[0].disabled && JSON.stringify(getAnswers(form)) !== saved) {
                 status.textContent = '';
                 status.className = '';
                 // If this fails, e.g. because there is no connection, the answers are sent the next time.
@@ -103,4 +151,9 @@ export const init = (formid) => {
         }, SAVE_DELAY);
     };
     ['change', 'input', 'click', 'pointerup', 'touchend', 'keyup'].forEach((type) => document.addEventListener(type, check));
+    // A recording does not change the fields of its question, which only have the number of its file area.
+    document.addEventListener('qtype_speakup/fileschanged', () => {
+        saved = '';
+        check();
+    });
 };
