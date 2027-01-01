@@ -304,6 +304,32 @@ final class backup_restore_test extends \advanced_testcase {
     }
 
     /**
+     * A student's unfinished crossword still has the same crossword and words.
+     */
+    public function test_restore_crossword_attempt(): void {
+        global $DB;
+        $id = progress::add_game_instance($this->vocab->id, 'crossword', progress::STAGE_RECALL, []);
+        $progress = progress::create($this->vocab->id);
+        $wordids = array_keys($progress->get_words());
+        $word = ['wordinstanceid' => $wordids[1], 'word' => 'banana', 'x' => 0, 'y' => 1, 'down' => 0, 'clue' => 'gloss'];
+        $crosswordid = $DB->insert_record('vocab_crosswords', (object) [
+            'gameinstanceid' => $id, 'wordcount' => 1, 'layout' => json_encode([$word]), 'timecreated' => 1000,
+        ]);
+        $data = ['crosswordid' => $crosswordid, 'words' => [$word], 'letters' => ['0,1' => 'b'], 'fixed' => []];
+        $progress->start_attempt($progress->get_game_instances()[$id], (int) $this->student->id, [$wordids[1]], 0, $data);
+
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->enrol_user($this->student->id, $course->id, 'student');
+        $progress = progress::create($this->backup_and_restore($course, true)->id);
+        $instances = array_column($progress->get_game_instances(), 'id', 'name');
+        $attempt = progress::get_unfinished_attempt((int) $instances['crossword'], (int) $this->student->id);
+        $data['crosswordid'] = (int) $DB->get_field('vocab_crosswords', 'id', ['gameinstanceid' => $instances['crossword']]);
+        $data['words'][0]['wordinstanceid'] = array_keys($progress->get_words())[1];
+        $this->assertNotEquals($crosswordid, $data['crosswordid']);
+        $this->assertSame($data, json_decode($attempt->data, true));
+    }
+
+    /**
      * Restored from a backup of the whole course, into a new course: the quiz uses the
      * restored copy of its category in the new course, and has questions.
      */

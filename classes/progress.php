@@ -244,6 +244,26 @@ class progress {
     }
 
     /**
+     * Get the words that a student has reached at a stage: those passed at every earlier stage. They may be completed.
+     *
+     * @param int $userid
+     * @param string $stage
+     * @return int[] word instance ids.
+     */
+    public function get_reached_words(int $userid, string $stage): array {
+        $stages = array_keys($this->get_stages());
+        if (!in_array($stage, $stages, true)) {
+            return [];
+        }
+        $earlier = array_slice($stages, 0, array_search($stage, $stages));
+        $progress = $this->get_progress($userid);
+        return array_values(array_filter(
+            array_keys($this->get_words()),
+            fn($id) => !array_filter($earlier, fn($previous) => !self::is_passed($progress, $id, $previous))
+        ));
+    }
+
+    /**
      * Get the words that are available to a student at a stage: those passed at
      * every earlier stage, and not completed at this stage, most urgent first:
      * words that are due, words in progress (least recently played first), then
@@ -260,16 +280,11 @@ class progress {
             return [];
         }
         $time = $time ?? time();
-        $earlier = array_slice(array_keys($stages), 0, array_search($stage, array_keys($stages)));
+        $reached = array_flip($this->get_reached_words($userid, $stage));
         $progress = $this->get_progress($userid);
         $groups = ['due' => [], 'inprogress' => [], 'new' => [], 'notdue' => []];
         foreach ($this->get_words() as $id => $word) {
-            foreach ($earlier as $previous) {
-                if (!self::is_passed($progress, $id, $previous)) {
-                    continue 2;
-                }
-            }
-            if (self::is_completed($progress, $id, $stage)) {
+            if (!isset($reached[$id]) || self::is_completed($progress, $id, $stage)) {
                 continue;
             }
             $record = $progress[$id][$stage] ?? null;

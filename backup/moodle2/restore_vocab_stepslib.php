@@ -212,6 +212,7 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
     protected function process_vocab_crossword($data) {
         global $DB;
         $data = (object) $data;
+        $oldid = $data->id;
         $data->gameinstanceid = $this->get_new_parentid('vocab_game_instance');
         if (!$data->gameinstanceid) {
             return; // The crossword game is not installed on this site.
@@ -221,7 +222,7 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
             $layout[$i]['wordinstanceid'] = (int) $this->get_mappingid('vocab_word_instance', $word['wordinstanceid']);
         }
         $data->layout = json_encode($layout);
-        $DB->insert_record('vocab_crosswords', $data);
+        $this->set_mapping('vocab_crossword', $oldid, $DB->insert_record('vocab_crosswords', $data));
     }
 
     /**
@@ -341,7 +342,7 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
 
     /**
      * Map the ids in an attempt's data: the word of each question (slot) of a quiz attempt, or
-     * of each answer in a round of flashcards.
+     * of each answer in a round of flashcards, or the crossword and its words.
      *
      * @param string $json
      * @return string JSON
@@ -358,6 +359,14 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
                 // The word that the student is guessing in "Grow a Word".
                 $id = $data['current']['wordinstanceid'];
                 $data['current']['wordinstanceid'] = (int) $this->get_mappingid('vocab_word_instance', $id);
+            }
+            return json_encode($data);
+        }
+        if (is_array($data) && isset($data['crosswordid'])) {
+            // If a teacher deleted the crossword, the attempt's own copy of it is enough.
+            $data['crosswordid'] = (int) $this->get_mappingid('vocab_crossword', $data['crosswordid'], 0);
+            foreach ($data['words'] as $i => $word) {
+                $data['words'][$i]['wordinstanceid'] = (int) $this->get_mappingid('vocab_word_instance', $word['wordinstanceid']);
             }
             return json_encode($data);
         }

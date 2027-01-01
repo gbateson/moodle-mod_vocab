@@ -1,0 +1,69 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_crossword/result
+
+    A finished crossword, with its answers, for the student and for the attempt's report.
+
+    Context variables required for this template:
+    * regionid - the id of the region, for the JavaScript
+    * score
+    * rows - each with its squares: used, letter, number, and missed (the student did not find this letter)
+    * directions - name, and words: number, word, audio, text (the clue), lang, gloss, definition, score, hints
+    * wordlang, glosslang
+
+    Example context (json):
+    {
+        "regionid": "vocabgame-crossword-1", "score": "Score: 90%", "wordlang": "en", "glosslang": "ja",
+        "rows": [{"squares": [{"used": true, "letter": "t", "number": 1, "missed": false}]}],
+        "directions": [
+            {"name": "Across", "words": [
+                {"number": 1, "word": "tea", "audio": null, "text": "A hot drink.", "lang": "en", "gloss": "お茶",
+                    "definition": "", "score": "90%", "hints": "Hints: 1"}
+            ]}
+        ]
+    }
+}}
+<div id="{{regionid}}" class="vocabgame-crossword vocabgame-crossword-play mb-3">
+    <div class="vocabgame-crossword-grid" lang="{{wordlang}}" aria-hidden="true">
+        {{#rows}}
+        <div class="vocabgame-crossword-row">
+            {{#squares}}<span class="vocabgame-crossword-square{{#used}} vocabgame-crossword-used{{/used}}{{#missed}} vocabgame-crossword-missed{{/missed}}">{{#number}}<span class="vocabgame-crossword-number">{{number}}</span>{{/number}}{{letter}}</span>{{/squares}}
+        </div>
+        {{/rows}}
+    </div>
+    <div class="vocabgame-crossword-controls">
+        <p class="lead">{{score}}</p>
+        {{! What the student added to the class's forest will be shown here (see docs/plan-knowledge-forest.md). }}
+        {{#directions}}
+        <h4 class="h6 mb-1">{{name}}</h4>
+        <ul class="list-unstyled mb-2">
+            {{#words}}
+            <li class="mb-1">
+                {{number}}. <strong lang="{{wordlang}}">{{word}}</strong>{{#audio}}{{> mod_vocab/speak_button }}{{/audio}}
+                <span class="text-muted small">{{score}}{{#hints}} &middot; {{hints}}{{/hints}}</span>
+                <div class="small">
+                    <span lang="{{lang}}">{{text}}</span>
+                    {{#definition}}<span lang="{{wordlang}}">{{definition}}</span>{{/definition}}
+                    {{#gloss}}<span lang="{{glosslang}}">{{gloss}}</span>{{/gloss}}
+                </div>
+            </li>
+            {{/words}}
+        </ul>
+        {{/directions}}
+    </div>
+</div>

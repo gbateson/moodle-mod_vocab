@@ -19,18 +19,21 @@ namespace vocabgame_crossword;
 use mod_vocab\dictionary;
 use mod_vocab\progress;
 use vocabgame_crossword\external\delete_crossword;
+use vocabgame_crossword\external\play;
 use vocabgame_crossword\external\save_crossword;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\vocabgame_crossword\game::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\vocabgame_crossword\external\play::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\vocabgame_crossword\external\save_crossword::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\vocabgame_crossword\external\delete_crossword::class)]
 /**
- * Tests for the crosswords of a game, and the page where teachers make them.
+ * Tests for the crosswords of a game: making them, and doing them.
  *
  * @package    vocabgame_crossword
  * @copyright  2026 Gordon Bateson
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \vocabgame_crossword\game
+ * @covers     \vocabgame_crossword\external\play
  * @covers     \vocabgame_crossword\external\save_crossword
  * @covers     \vocabgame_crossword\external\delete_crossword
  */
@@ -204,7 +207,7 @@ final class game_test extends \advanced_testcase {
         global $DB;
         $game = $this->make_game();
         $game->save_crossword($this->get_words());
-        $DB->delete_records('vocab_word_instances', ['id' => $this->ids['cake']]);
+        $DB->set_field('vocab_word_instances', 'enabled', 0, ['id' => $this->ids['cake']]);
         $game = $this->load_game((int) $game->get_instance()->id);
         $this->assertCount(1, preg_grep('/manage\.php/', $game->get_problems()));
         $words = json_decode($game->export_manage()['data'])->crosswords[0]->words;
@@ -223,5 +226,202 @@ final class game_test extends \advanced_testcase {
         progress::delete_game_instance((int) $game->get_instance()->id);
         $this->assertCount(0, $game->get_crosswords());
         $this->assertCount(1, $other->get_crosswords());
+    }
+
+    /**
+     * Make a game with a crossword, and log in as a student.
+     *
+     * @return array [game, crossword id, student id]
+     */
+    protected function make_player(): array {
+        $game = $this->make_game();
+        $crosswordid = $game->save_crossword($this->get_words());
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $this->setUser($student);
+        return [$game, $crosswordid, (int) $student->id];
+    }
+
+    /**
+     * Get the right letters as the browser sends them.
+     *
+     * @param \stdClass $attempt
+     * @param string[] $changes "x,y" => another letter.
+     * @return array
+     */
+    protected function get_letters(\stdClass $attempt, array $changes = []): array {
+        $letters = [];
+        foreach ($changes + sheet::load($attempt)->get_squares() as $square => $letter) {
+            [$x, $y] = array_map('intval', explode(',', $square));
+            $letters[] = ['x' => $x, 'y' => $y, 'letter' => $letter];
+        }
+        return $letters;
+    }
+
+    /**
+     * Call the web service function.
+     *
+     * @param mixed ...$args
+     * @return array
+     */
+    protected function play(...$args): array {
+        return \core_external\external_api::clean_returnvalue(play::execute_returns(), play::execute(...$args));
+    }
+
+    /**
+     * A student does a crossword, with a hint and a correction. It can be continued, and is scored when it is right.
+     */
+    public function test_play(): void {
+        global $DB;
+        [$game, $crosswordid, $userid] = $this->make_player();
+        $attempt = $game->start_crossword($crosswordid, $userid);
+        $id = (int) $attempt->id;
+        $this->assertEquals($attempt->id, $game->start_crossword($crosswordid, $userid)->id, 'It is continued.');
+
+        // The page does not have the answers.
+        $json = json_encode($game->export_play($attempt));
+        foreach (['tiger', 'rice', 'cake'] as $word) {
+            $this->assertStringNotContainsString('"' . $word . '"', $json);
+            $this->assertStringNotContainsString("About $word", $json);
+        }
+
+        $result = $this->play($id, [['x' => 0, 'y' => 1, 'letter' => 'e']], [['word' => 0, 'x' => 2, 'y' => 0]]);
+        $this->assertFalse($result['finished']);
+        $this->assertSame([1, 0, 0, 0], $result['hints']);
+        $letters = array_filter(array_column($result['squares'], 'letter'));
+        $this->assertEqualsCanonicalizing(['g', 'e'], $letters);
+
+        $result = $this->play($id, $this->get_letters($attempt, ['2,3' => 'o']));
+        $this->assertFalse($result['finished']);
+        $this->assertTrue($result['corrected']);
+        $this->assertSame([1, 0, 0, 1], $result['hints']);
+        $this->assertSame(0, $DB->count_records('vocab_word_attempts'));
+
+        $result = $this->play($id, [['x' => 2, 'y' => 3, 'letter' => 'a']]);
+        $this->assertTrue($result['finished']);
+        $attempt = $DB->get_record('vocab_game_attempts', ['id' => $id]);
+        $this->assertEquals(95, $attempt->score);
+        $progress = progress::create($this->vocab->id)->get_progress($userid);
+        $this->assertCount(4, $progress);
+        $this->assertNotEmpty($progress[$this->ids['tiger']][progress::STAGE_RECALL]->timecompleted);
+
+        // Anything that arrives later is ignored, and the result can be shown.
+        $this->assertTrue($this->play($id, [['x' => 2, 'y' => 3, 'letter' => 'x']])['finished']);
+        $html = $game->render_attempt($attempt);
+        foreach (['tiger', 'Tea', 'rice', 'cake', 'Score: 95%'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+    }
+
+    /**
+     * If a student stops, the words that are not finished score 0.
+     */
+    public function test_finish_early(): void {
+        global $DB;
+        [$game, $crosswordid, $userid] = $this->make_player();
+        $attempt = $game->start_crossword($crosswordid, $userid);
+        $letters = array_values(array_filter($this->get_letters($attempt), fn($letter) => $letter['x'] == 0));
+        $this->assertTrue($this->play((int) $attempt->id, $letters, [], true)['finished']);
+        $this->assertEquals(25, $DB->get_field('vocab_game_attempts', 'score', ['id' => $attempt->id]));
+    }
+
+    /**
+     * A crossword cannot be done again until a day after it was finished. Another one can.
+     */
+    public function test_repeat(): void {
+        global $DB;
+        [$game, $crosswordid, $userid] = $this->make_player();
+        $other = $game->save_crossword($this->get_words());
+        $attempt = $game->start_crossword($crosswordid, $userid);
+        $this->play((int) $attempt->id, $this->get_letters($attempt));
+        $this->assertNull($game->start_crossword($crosswordid, $userid));
+        $this->assertNotNull($game->start_crossword($other, $userid));
+        $choices = array_column($game->get_choices($userid), null, 'crosswordid');
+        $this->assertEquals(100, $choices[$crosswordid]['best']);
+        $this->assertGreaterThan(time(), $choices[$crosswordid]['timeopen']);
+        $this->assertSame(0, $choices[$other]['timeopen']);
+
+        $DB->set_field('vocab_game_attempts', 'timecompleted', time() - DAYSECS - 1, ['id' => $attempt->id]);
+        $again = $game->start_crossword($crosswordid, $userid);
+        $this->assertNotNull($again);
+        $this->assertNotEquals($attempt->id, $again->id);
+    }
+
+    /**
+     * Words that a student has not reached are in the crossword, but are not scored. At least one must be reached.
+     */
+    public function test_words_not_reached(): void {
+        global $DB;
+        [$game, $crosswordid, $userid] = $this->make_player();
+        progress::save_stages($this->vocab->id, [progress::STAGE_RECOGNIZE => [1, 1], progress::STAGE_RECALL => [1, 1]]);
+        $game = $this->load_game((int) $game->get_instance()->id);
+        $this->assertTrue($game->get_choices($userid)[0]['locked']);
+        $this->assertNull($game->start_crossword($crosswordid, $userid));
+
+        $DB->insert_record('vocab_word_stages', (object) [
+            'userid' => $userid, 'wordinstanceid' => $this->ids['rice'], 'stage' => progress::STAGE_RECOGNIZE,
+            'timepassed' => time(), 'timecompleted' => time(), 'timemodified' => time(),
+        ]);
+        $attempt = $game->start_crossword($crosswordid, $userid);
+        $words = array_merge([], ...array_column($game->export_play($attempt)['directions'], 'words'));
+        $this->assertCount(4, $words);
+        $this->assertSame(1, array_sum(array_column($words, 'scored')));
+        $hints = array_fill(0, 2, ['word' => 2, 'x' => 4, 'y' => 1]);
+        $this->play((int) $attempt->id, $this->get_letters($attempt), $hints);
+        $this->assertSame(1, $DB->count_records('vocab_word_attempts'));
+        $this->assertEquals(80, $DB->get_field('vocab_game_attempts', 'score', ['id' => $attempt->id]));
+    }
+
+    /**
+     * A student can finish a crossword that the teacher has deleted. A word that was removed is not scored.
+     */
+    public function test_deleted_crossword(): void {
+        global $DB;
+        [$game, $crosswordid, $userid] = $this->make_player();
+        $attempt = $game->start_crossword($crosswordid, $userid);
+        $game->delete_crossword($crosswordid);
+        $DB->set_field('vocab_word_instances', 'enabled', 0, ['id' => $this->ids['cake']]);
+        $choices = $game->get_choices($userid);
+        $this->assertSame([(int) $attempt->id], array_column($choices, 'attemptid'));
+        $letters = array_values(array_filter($this->get_letters($attempt), fn($letter) => $letter['y'] < 3));
+        $letters[] = ['x' => 4, 'y' => 3, 'letter' => 'e'];
+        $this->play((int) $attempt->id, $letters, [], true);
+        $this->assertSame(3, $DB->count_records('vocab_word_attempts'));
+        $this->assertEquals(100, $DB->get_field('vocab_game_attempts', 'score', ['id' => $attempt->id]));
+        $this->assertSame([], $game->get_choices($userid));
+    }
+
+    /**
+     * The clue is of the type that the teacher chose, if the word has it. Without any clue, a crossword is closed.
+     */
+    public function test_clues(): void {
+        global $DB;
+        $game = $this->load_game(
+            progress::add_game_instance($this->vocab->id, 'crossword', progress::STAGE_RECALL, ['clue' => game::CLUE_SENTENCE])
+        );
+        $crosswordid = $game->save_crossword($this->get_words());
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $attempt = $game->start_crossword($crosswordid, (int) $student->id);
+        $clues = array_column(sheet::load($attempt)->get_words(), 'clue', 'word');
+        $expected = ['tiger' => 'definition', 'Tea' => 'definition', 'rice' => 'sentence', 'cake' => 'definition'];
+        $this->assertSame($expected, $clues);
+
+        foreach (dictionary::get_item_tables() as $table) {
+            $DB->set_field($table, 'status', dictionary::STATUS_DRAFT);
+        }
+        $other = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $this->assertSame([], $game->get_choices((int) $other->id));
+        $this->assertNull($game->start_crossword($crosswordid, (int) $other->id));
+        $this->assertCount(1, preg_grep('/no longer have/', $game->get_problems()));
+    }
+
+    /**
+     * Students can only play their own attempts.
+     */
+    public function test_play_other_student(): void {
+        [$game, $crosswordid, $userid] = $this->make_player();
+        $attempt = $game->start_crossword($crosswordid, $userid);
+        $this->setUser($this->getDataGenerator()->create_and_enrol($this->course, 'student'));
+        $this->expectException(\dml_missing_record_exception::class);
+        play::execute((int) $attempt->id, []);
     }
 }

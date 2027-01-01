@@ -1,7 +1,8 @@
-# Plan: the Knowledge Forest, new games and reminders
+# Plan: the Knowledge Forest, new games, the mobile app and reminders
 
-Status: 2026-12-31. Step 1 has been started: "Grow a Word" can be played, with one
-theme.
+Status: 2027-01-01. "Grow a Word" can be played, with one theme (step 1). Teachers can
+make crosswords, and students can do them (step 4). The next step is the mobile app
+(step 5), before more games are made.
 
 ## Goal
 
@@ -14,7 +15,9 @@ collaboration.
    grows a forest on bare, grey land.
 3. **Word Builder**, a game of jumbled words and sentences (recall, produce).
 4. **Crossword**, made from the words of the activity (recall).
-5. **Reminders**, to help students keep on track.
+5. **The mobile app**: all the games work in the Moodle app, because students use it
+   more and more.
+6. **Reminders**, to help students keep on track.
 
 The game comes before the forest because the forest is worked out from progress
 that is recorded already: words passed before it is built will still count.
@@ -50,6 +53,7 @@ called "ignorance", because weaker students might think that it means them.
 | Repeating a crossword | Not until a day after finishing it. Students can do a different one at any time. |
 | Clues in crosswords | One for each word. Teachers choose one type for all the words, or a random mixture. |
 | Hints in crosswords | No limit, but each one lowers the score. More than two for a word gives it 0 in that attempt. |
+| Mobile app | All the games must work in the Moodle app. The app shows the normal web pages in a frame, so each game is only made once. |
 | Rankings | Not now. |
 | Other players | Only through the forest. No live play, because standard Moodle has no real-time channel. |
 
@@ -237,9 +241,7 @@ Students tap jumbled tiles to put them in order.
 - PHPUnit tests: jumbling (never already in order), repeated tiles, scores,
   sentences that cannot be used. Behat: one round at each stage.
 
-### 4. Crossword (`game/crossword`, recall) — in progress
-
-First the teacher's page, to try with real word lists. Then the students' game.
+### 4. Crossword (`game/crossword`, recall) — done
 
 Students do a crossword made from the words of the activity. Each student works
 alone, although two students can of course look at one screen together.
@@ -332,7 +334,60 @@ letters: "é" only crosses "é".
 - PHPUnit tests: checking grids, too few words, hints, scores, words not reached yet, removed
   words, backup. Behat: make crosswords; do one with hints; continue one.
 
-### 5. Reminders
+### 5. The mobile app — next
+
+Students can open the activity in the Moodle app, and play all its games, without
+leaving the app or logging in again. This comes before more games, so that each new
+game is designed for the app from the start.
+
+**What there is now.** `db/mobile.php` and `classes/output/mobile.php` send the HTML of
+the activity's page to the app, without its JavaScript and styles. The games have
+nothing for the app.
+
+**What other plugins do:**
+
+| Approach | Used by |
+|---|---|
+| Screens in the app's own code | The main core activities, e.g. quiz and forum. Only Moodle HQ can add these. |
+| Templates with the app's own components | Choicegroup, Custom certificate. Good for simple screens, but each game would have to be made and maintained twice. |
+| The normal web page, in a frame in the app | Poodll ReadAloud, MiniLesson, Solo and Wordcards, EnglishCentral, and the older H5P plugin. Core SCORM also plays its packages in a frame. |
+
+We use the third, because our games are mostly JavaScript.
+
+**How it is made:**
+
+- `\mod_vocab\output\mobile` returns a short template with the app's own frame,
+  `<core-iframe>`, which opens `view.php`. The app's frame can log the student in, so
+  we do not write our own login code. (EnglishCentral has its own: a code that works
+  once, for a minute.) That is only needed if the app's login does not work for us.
+- In the app, the activity's page and the games leave out Moodle's header, menus and
+  blocks. `core_useragent::is_moodle_app()` says whether a page is in the app. Moodle
+  lets the app show its pages in a frame, whatever the site's settings are.
+- This is done once, in code that the activity's page and all the games share, so that
+  new games need very little extra.
+- Links between our pages stay in the frame. Other links, e.g. to the dictionary's
+  sources, open as the app decides.
+- Teachers' pages, e.g. "Make crosswords", can wait: teachers can use a browser.
+
+**To check on real phones**, both Android and iPhone:
+
+- Logging in, and staying logged in. iPhones are strict about cookies in frames. The
+  app has a fix, but it must be tried. By default, Moodle lets the app log a student
+  in automatically only once every 6 minutes.
+- Audio. The speech that is built into browsers may not work in the app on some
+  phones. AI audio files should be safer.
+- The size of the screen, the Back button, and turning the phone.
+- Each game: the quiz, glossary, flashcards, memory game, "Grow a Word" and crossword.
+
+**Limits.** The games need an internet connection, as Poodll's activities do.
+
+**Needed for testing.** A site that the phone can reach over https. The development site
+on localhost cannot be used.
+
+Tests: PHPUnit for the template, and for who can see it. Behat for a page without its
+header and menus, if Behat can act as the app. The rest is checked by hand.
+
+### 6. Reminders
 
 A daily scheduled task sends students a message when it would help.
 

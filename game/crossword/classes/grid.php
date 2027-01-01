@@ -77,6 +77,32 @@ class grid {
     }
 
     /**
+     * Get the squares of a word.
+     *
+     * @param array $word word, x, y and down.
+     * @return string[] "x,y" => letter.
+     */
+    public static function get_squares(array $word): array {
+        $squares = [];
+        foreach (self::get_letters($word['word']) as $i => $letter) {
+            $squares[($word['x'] + ($word['down'] ? 0 : $i)) . ',' . ($word['y'] + ($word['down'] ? $i : 0))] = $letter;
+        }
+        return $squares;
+    }
+
+    /**
+     * Number the squares where words start, from left to right, and from top to bottom.
+     *
+     * @param array $words each with x and y.
+     * @return int[] "x,y" => number.
+     */
+    public static function get_numbers(array $words): array {
+        usort($words, fn($a, $b) => [$a['y'], $a['x']] <=> [$b['y'], $b['x']]);
+        $starts = array_values(array_unique(array_map(fn($word) => $word['x'] . ',' . $word['y'], $words)));
+        return array_combine($starts, range(1, count($starts)));
+    }
+
+    /**
      * Is this a crossword? Its words must all be connected, and may only touch where they cross. The browser
      * makes crosswords like that, but what it sends cannot be trusted.
      *

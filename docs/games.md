@@ -317,8 +317,9 @@ word one letter at a time, to help a seedling grow into a tree.
 
 The crossword (`vocabgame_crossword`) is a game for the recall stage. Teachers make
 the crosswords, on the page "Make crosswords" (`manage.php`), which is linked from
-the game's menu. **The students' part is not ready yet** (see
-[plan-knowledge-forest.md](plan-knowledge-forest.md)).
+the game's menu. Students choose one from a list, and do it alone (`play.php`).
+
+Making crosswords:
 
 - **Made in the teacher's browser** (`amd/src/generator.js`), so that the server
   does no long calculations. The number of tries and the time are limited. Words
@@ -337,6 +338,25 @@ the game's menu. **The students' part is not ready yet** (see
   gets one of the others.
 - **Saved** in the table `vocab_crosswords`. A crossword keeps a word that is
   removed from the activity, but teachers are told about it.
+
+Doing a crossword:
+
+- **An attempt has its own copy** of the words and clues (`classes/sheet.php`), so it
+  can be finished if the teacher deletes the crossword. Each letter is saved, so it
+  can be continued later.
+- **Hints.** A hint shows one letter of the chosen word. When the grid is full, wrong
+  letters are removed, which counts as one hint for each word that had any. Letters
+  that are known to be right are green, and cannot be changed.
+- **Scores.** A word that is right scores 1, or 0.9 after one hint, 0.8 after two and
+  0 after more. Words that are not finished score 0.
+- **Words that the student has not reached**, because they have not passed the earlier
+  stages, are only for practice. They are not scored. A crossword is closed if
+  the student has reached none of its words.
+- **Repeating.** A crossword is closed for a day after it is finished
+  (`game::REPEAT_DELAY`). Students can do another one at any time.
+- **The answers are not in the page.** The web service function
+  `vocabgame_crossword_play` gives the letters of the hints, checks the full grid,
+  and works out the scores.
 
 ### Games that use the dictionary
 

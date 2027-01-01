@@ -41,4 +41,11 @@ if (class_exists('\\core_external\\external_api')) {
         'ajax' => true,
         'capabilities' => 'mod/vocab:manage',
     ];
+    $functions['vocabgame_crossword_play'] = [
+        'classname' => \vocabgame_crossword\external\play::class,
+        'description' => 'Save what a student did in a crossword, give a hint, or finish.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/vocab:attempt',
+    ];
 }

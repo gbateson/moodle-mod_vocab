@@ -37,3 +37,85 @@
     font-weight: 400;
     line-height: 1;
 }
+
+/* The students' page. The grid is beside the clue and the keys, or above them on a phone. */
+.vocabgame-crossword-choices {
+    max-width: 640px;
+}
+.vocabgame-crossword-play {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem 1.5rem;
+    --square: 34px;
+}
+/* Ten columns fit on the narrowest phones. */
+@media (max-width: 400px) {
+    .vocabgame-crossword-play {
+        --square: calc((100vw - 2rem) / 10);
+    }
+}
+.vocabgame-crossword-play .vocabgame-crossword-square {
+    width: var(--square);
+    height: var(--square);
+    font-size: 1.1rem;
+    line-height: calc(var(--square) + 2px);
+    user-select: none;
+}
+.vocabgame-crossword-play [data-x] {
+    cursor: pointer;
+}
+.vocabgame-crossword-controls {
+    flex: 1 1 300px;
+    max-width: 560px;
+}
+.vocabgame-crossword-current {
+    margin-bottom: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    background: #e7f1ff;
+    color: #1d2125;
+}
+.vocabgame-crossword-current .btn:not(:hover) {
+    background: #fff;
+}
+.vocabgame-crossword-keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-bottom: 0.75rem;
+}
+.vocabgame-crossword-keys .btn {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0.2rem;
+    font-size: 1.1rem;
+}
+.vocabgame-crossword-clue {
+    width: 100%;
+    padding: 0.15rem 0.4rem;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    text-align: left;
+}
+.vocabgame-crossword-clue:hover {
+    background: #f0f2f4;
+}
+.vocabgame-crossword-clue[aria-current="true"] {
+    background: #cfe2ff;
+    color: #1d2125;
+}
+.vocabgame-crossword-square.vocabgame-crossword-fixed {
+    color: #2e7d1f;
+}
+.vocabgame-crossword-square.vocabgame-crossword-missed {
+    color: #b3541e;
+}
+.vocabgame-crossword-square.vocabgame-crossword-inword {
+    background: #cfe2ff;
+}
+.vocabgame-crossword-square.vocabgame-crossword-chosen {
+    background: #ffdf7e;
+}

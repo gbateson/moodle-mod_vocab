@@ -96,6 +96,35 @@ class mod_vocab_generator extends testing_module_generator {
     }
 
     /**
+     * Add a crossword to the first crossword game of an activity. It is not checked.
+     *
+     * @param array|stdClass $record with vocabid, and words of the activity, each with its column, row (from 0) and
+     *     direction, e.g. "tiger 0 0 across, tea 0 0 down".
+     * @return int the id of the crossword.
+     */
+    public function create_crossword($record): int {
+        global $DB;
+        $record = (array) $record;
+        $progress = \mod_vocab\progress::create((int) $record['vocabid']);
+        $instances = array_column($progress->get_game_instances(false), 'id', 'name');
+        $ids = array_column($progress->get_words(), 'id', 'word');
+        $layout = [];
+        foreach (explode(',', $record['words']) as $text) {
+            [$word, $x, $y, $direction] = explode(' ', trim($text));
+            $layout[] = [
+                'wordinstanceid' => (int) $ids[$word], 'word' => $word, 'x' => (int) $x, 'y' => (int) $y,
+                'down' => (int) ($direction === 'down'), 'clue' => 'definition',
+            ];
+        }
+        return $DB->insert_record('vocab_crosswords', (object) [
+            'gameinstanceid' => $instances['crossword'],
+            'wordcount' => count($layout),
+            'layout' => json_encode($layout),
+            'timecreated' => time(),
+        ]);
+    }
+
+    /**
      * Add an attempt at a game, which is finished unless it has no scores.
      *
      * @param array|stdClass $record with vocabid, userid, game (the title of a game in the activity, or

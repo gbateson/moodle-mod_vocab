@@ -1,0 +1,79 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_crossword/play
+
+    A crossword that a student is doing (see amd/src/play.js). The grid is hidden from screen readers, which use the list
+    of clues instead: each says which letters its word has so far.
+
+    Context variables required for this template:
+    * regionid - the id of the region, for the JavaScript
+    * attemptid
+    * resulturl - the page that shows the result
+    * scores - the score of a word after each number of hints, as percentages, in JSON
+    * rows - each with its squares: used, x, y, letter, number and fixed
+    * directions - name, and words: index, number, text, lang, lengths, x, y, down, length, hints, scored
+    * keys - the letters to choose from
+    * wordlang
+
+    Example context (json):
+    {
+        "regionid": "vocabgame-crossword-1", "attemptid": 1, "resulturl": "#", "scores": "[100,90,80]", "wordlang": "en",
+        "keys": ["a", "b", "c"],
+        "rows": [{"squares": [{"used": true, "x": 0, "y": 0, "letter": "t", "number": 1, "fixed": true}]}],
+        "directions": [
+            {"name": "Across", "words": [
+                {"index": 0, "number": 1, "text": "A hot drink.", "lang": "en", "lengths": "3", "x": 0, "y": 0, "down": 0,
+                    "length": 3, "hints": 0, "scored": 1}
+            ]}
+        ]
+    }
+}}
+<div id="{{regionid}}" class="vocabgame-crossword vocabgame-crossword-play mb-3" data-attemptid="{{attemptid}}" data-resulturl="{{resulturl}}" data-scores="{{scores}}">
+    <div class="vocabgame-crossword-grid" lang="{{wordlang}}" aria-hidden="true">
+        {{#rows}}
+        <div class="vocabgame-crossword-row">
+            {{#squares}}<span class="vocabgame-crossword-square{{#used}} vocabgame-crossword-used{{/used}}{{#fixed}} vocabgame-crossword-fixed{{/fixed}}"{{#used}} data-x="{{x}}" data-y="{{y}}"{{/used}}>{{#number}}<span class="vocabgame-crossword-number">{{number}}</span>{{/number}}<span data-region="letter">{{letter}}</span></span>{{/squares}}
+        </div>
+        {{/rows}}
+    </div>
+    <div class="vocabgame-crossword-controls">
+        <div class="vocabgame-crossword-current">
+            <div data-region="clue"></div>
+            <button type="button" class="btn btn-outline-primary btn-sm mt-1" data-action="hint"></button>
+        </div>
+        <div role="status" data-region="status"></div>
+        <div class="vocabgame-crossword-keys" lang="{{wordlang}}" role="group" aria-label="{{#str}} letters, vocabgame_crossword {{/str}}">
+            {{#keys}}<button type="button" class="btn btn-outline-primary" data-action="letter" data-letter="{{.}}">{{.}}</button>{{/keys}}
+            <button type="button" class="btn btn-outline-secondary" data-action="erase" aria-label="{{#str}} erase, vocabgame_crossword {{/str}}">&#9003;</button>
+        </div>
+        {{#directions}}
+        <h4 class="h6 mb-1">{{name}}</h4>
+        <ul class="list-unstyled mb-2">
+            {{#words}}
+            <li>
+                <button type="button" class="vocabgame-crossword-clue" data-action="word" data-index="{{index}}" data-number="{{number}}" data-direction="{{name}}" data-x="{{x}}" data-y="{{y}}" data-down="{{down}}" data-length="{{length}}" data-hints="{{hints}}" data-scored="{{scored}}">
+                    {{number}}. <span data-region="text"><span lang="{{lang}}">{{text}}</span> ({{lengths}})</span>
+                    <span class="sr-only visually-hidden" data-region="letters"></span>
+                </button>
+            </li>
+            {{/words}}
+        </ul>
+        {{/directions}}
+        <button type="button" class="btn btn-link btn-sm p-0" data-action="finish">{{#str}} finish, vocabgame_crossword {{/str}}</button>
+    </div>
+</div>
