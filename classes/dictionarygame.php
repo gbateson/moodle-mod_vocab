@@ -409,6 +409,30 @@ abstract class dictionarygame extends gamebase {
     ////////////////////////////////////////*/
 
     /**
+     * Get the texts that can be clues to a word, with the word hidden in them.
+     *
+     * @param string $word
+     * @param array $sense from glossary::get_entries().
+     * @return string[] definition, sentence and gloss => text, only for those that the word has.
+     */
+    protected function get_clue_texts(string $word, array $sense): array {
+        $samples = array_merge([], ...array_values($sense['samples']));
+        $texts = [
+            'definition' => letters::hide_word($sense['definition'], array_merge([$word], array_column($samples, 'form'))),
+            'sentence' => '',
+            'gloss' => $sense['gloss'],
+        ];
+        foreach ($samples as $sample) {
+            $text = letters::hide_word($sample['text'], [$word, $sample['form']]);
+            if ($text !== $sample['text']) {
+                $texts['sentence'] = $text;
+                break;
+            }
+        }
+        return array_filter($texts, 'strlen');
+    }
+
+    /**
      * Check that a user can use this game: students cannot use hidden games,
      * or games at stages that the activity does not use.
      */

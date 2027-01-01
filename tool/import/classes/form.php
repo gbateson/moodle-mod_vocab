@@ -1427,6 +1427,7 @@ class form extends \mod_vocab\toolform {
         // vocab_word_(attempts|instances|questions|stages|states|usages).
         $usertables = [
             'vocab',
+            'vocab_crosswords',
             'vocab_games', // Not needed?
             'vocab_game_attempts',
             'vocab_game_instances',

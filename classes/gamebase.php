@@ -455,6 +455,16 @@ abstract class gamebase {
     }
 
     /**
+     * Get the page where teachers prepare the game, e.g. make crosswords, if it has one. The page is in the menu
+     * of the game's tile.
+     *
+     * @return array|null [\moodle_url, the text of the link]
+     */
+    public function get_prepare_link(): ?array {
+        return null;
+    }
+
+    /**
      * Show what the student did in a finished attempt, e.g. the questions and answers of a quiz, for the
      * attempt's report, which shows the score of each word already. This must be called before the page's
      * header is output, as it may need JavaScript and CSS.

@@ -63,6 +63,7 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
             new restore_path_element('vocab_word_instance', "$root/wordinstances/wordinstance"),
             new restore_path_element('vocab_word_question', "$root/wordinstances/wordinstance/wordquestions/wordquestion"),
             new restore_path_element('vocab_game_instance', "$root/gameinstances/gameinstance"),
+            new restore_path_element('vocab_crossword', "$root/gameinstances/gameinstance/crosswords/crossword"),
         ];
         if ($userinfo) {
             $attempt = new restore_path_element('vocab_game_attempt', "$root/gameinstances/gameinstance/gameattempts/gameattempt");
@@ -201,6 +202,26 @@ class restore_vocab_activity_structure_step extends restore_questions_activity_s
         $newitemid = $DB->insert_record('vocab_game_instances', $data); // The "configdata" is mapped in after_restore().
         $this->set_mapping('vocab_game_instance', $oldid, $newitemid);
         $this->gameinstanceids[$newitemid] = $newitemid;
+    }
+
+    /**
+     * Restore a crossword, with its words.
+     *
+     * @param array $data
+     */
+    protected function process_vocab_crossword($data) {
+        global $DB;
+        $data = (object) $data;
+        $data->gameinstanceid = $this->get_new_parentid('vocab_game_instance');
+        if (!$data->gameinstanceid) {
+            return; // The crossword game is not installed on this site.
+        }
+        $layout = (array) json_decode((string) $data->layout, true);
+        foreach ($layout as $i => $word) {
+            $layout[$i]['wordinstanceid'] = (int) $this->get_mappingid('vocab_word_instance', $word['wordinstanceid']);
+        }
+        $data->layout = json_encode($layout);
+        $DB->insert_record('vocab_crosswords', $data);
     }
 
     /**

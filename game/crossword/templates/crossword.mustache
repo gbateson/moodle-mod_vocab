@@ -1,0 +1,79 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_crossword/crossword
+
+    A crossword with its answers, for teachers. It is made by amd/src/manage.js.
+
+    Context variables required for this template:
+    * key - identifies the crossword on the page
+    * title - e.g. "8 words"
+    * saved - whether it has been saved
+    * rows - each with its squares: letter ("" if the square is not used) and number ("" if no word starts there)
+    * directions - name, and words: number, word, lengths, clue, lang, removed
+    * wordlang
+
+    Example context (json):
+    {
+        "key": "new-1", "title": "2 words", "saved": false, "wordlang": "en",
+        "rows": [
+            {"squares": [{"letter": "t", "number": 1}, {"letter": "e", "number": ""}, {"letter": "a", "number": ""}]},
+            {"squares": [{"letter": "o", "number": ""}, {"letter": "", "number": ""}, {"letter": "", "number": ""}]}
+        ],
+        "directions": [
+            {"name": "Across", "words": [
+                {"number": 1, "word": "tea", "lengths": "3", "clue": "A hot drink.", "lang": "en", "removed": false}
+            ]}
+        ]
+    }
+}}
+<div class="card" data-crossword="{{key}}">
+    <div class="card-body p-2">
+        <div class="d-flex flex-wrap align-items-center justify-content-between mb-2">
+            <h5 class="mb-0">{{title}}</h5>
+            <div>
+                {{^saved}}
+                <button type="button" class="btn btn-primary btn-sm" data-action="keep">{{#str}} keep, vocabgame_crossword {{/str}}</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="remake">{{#str}} remake, vocabgame_crossword {{/str}}</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-action="discard">{{#str}} discard, vocabgame_crossword {{/str}}</button>
+                {{/saved}}
+                {{#saved}}
+                <button type="button" class="btn btn-outline-danger btn-sm" data-action="delete">{{#str}} delete, core {{/str}}</button>
+                {{/saved}}
+            </div>
+        </div>
+        <div class="vocabgame-crossword-grid mb-2" lang="{{wordlang}}" aria-hidden="true">
+            {{#rows}}
+            <div class="vocabgame-crossword-row">
+                {{#squares}}<span class="vocabgame-crossword-square{{#letter}} vocabgame-crossword-used{{/letter}}">{{#number}}<span class="vocabgame-crossword-number">{{number}}</span>{{/number}}{{letter}}</span>{{/squares}}
+            </div>
+            {{/rows}}
+        </div>
+        {{#directions}}
+        <h6 class="mb-1">{{name}}</h6>
+        <ul class="list-unstyled small mb-2">
+            {{#words}}
+            <li>
+                {{number}}. <strong lang="{{wordlang}}">{{word}}</strong>:
+                <span lang="{{lang}}">{{clue}}</span> ({{lengths}})
+                {{#removed}}<span class="badge badge-warning bg-warning text-dark">{{#str}} removed, vocabgame_crossword {{/str}}</span>{{/removed}}
+            </li>
+            {{/words}}
+        </ul>
+        {{/directions}}
+    </div>
+</div>

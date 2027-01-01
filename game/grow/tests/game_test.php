@@ -18,6 +18,7 @@ namespace vocabgame_grow;
 
 use mod_vocab\aibridge;
 use mod_vocab\dictionary;
+use mod_vocab\letters;
 use mod_vocab\progress;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\vocabgame_grow\game::class)]
@@ -81,26 +82,6 @@ final class game_test extends \advanced_testcase {
     }
 
     /**
-     * Words are split into letters, whatever their language. Other characters are not guessed.
-     */
-    public function test_letters(): void {
-        $this->assertSame(['i', 'c', 'e', 'r', 'a', 'm'], game::get_letters('Ice cream'));
-        $this->assertSame(['c', 'a', 'f', 'é'], game::get_letters("cafe\u{301}"));
-        $this->assertSame(['ば', 'な'], game::get_letters('ばなな'));
-        $this->assertTrue(game::can_guess("o'clock"));
-        $this->assertFalse(game::can_guess('食べる'));
-        $this->assertFalse(game::can_guess('24'));
-        $this->assertFalse(game::can_guess('a'));
-
-        $this->assertSame(range('a', 'z'), game::get_keyboard(['dog', 'ice cream']));
-        $this->assertSame(array_merge(range('a', 'z'), ['é']), game::get_keyboard(['café']));
-        $keys = game::get_keyboard(['ばなな']);
-        $this->assertContains('あ', $keys);
-        $this->assertContains('ば', $keys);
-        $this->assertNotContains('a', $keys);
-    }
-
-    /**
      * A word is found if all its letters are guessed before the water runs out.
      */
     public function test_get_result(): void {
@@ -119,18 +100,6 @@ final class game_test extends \advanced_testcase {
     }
 
     /**
-     * The word is hidden in the clues, but other words that contain it are not.
-     */
-    public function test_hide_word(): void {
-        $gap = game::GAP;
-        $this->assertSame("My $gap is kind.", game::hide_word('My doctor is kind.', ['doctor']));
-        $this->assertSame("$gap help people.", game::hide_word('Doctors help people.', ['doctor']));
-        $this->assertSame("We $gap, not gone.", game::hide_word('We went, not gone.', ['go', 'went']));
-        $this->assertSame("Start your $gap.", game::hide_word('Start your art.', ['art', '']));
-        $this->assertSame("私は{$gap}を食べる。", game::hide_word('私はばななを食べる。', ['ばなな']));
-    }
-
-    /**
      * Only words that can be guessed are used, with the clues that the teacher chose.
      */
     public function test_export_round(): void {
@@ -144,7 +113,7 @@ final class game_test extends \advanced_testcase {
         $this->assertSame(range('a', 'z'), $data['keys'], 'Words that cannot be guessed add no letters.');
         $this->assertCount(2, $words['ice cream']['parts']);
         $this->assertSame(['Sentence', 'Audio'], array_column($words['go']['clues'], 'name'));
-        $this->assertSame('We ' . game::GAP . ' home.', $words['go']['clues'][0]['text']);
+        $this->assertSame('We ' . letters::GAP . ' home.', $words['go']['clues'][0]['text']);
         // There is no sentence, and some browsers have no audio, so there is a definition too.
         $this->assertSame(['Audio', 'Definition'], array_column($words['ice cream']['clues'], 'name'));
 

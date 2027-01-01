@@ -74,6 +74,10 @@ class backup_vocab_activity_structure_step extends backup_questions_activity_str
             $this->get_fieldnames('vocab_game_instances', ['vocabid', 'gameid'])
         ));
 
+        // The crosswords that teachers made for a crossword game.
+        $crosswords = new backup_nested_element('crosswords');
+        $crossword = new backup_nested_element('crossword', ['id'], $this->get_fieldnames('vocab_crosswords', ['gameinstanceid']));
+
         // Build the tree, in the order needed to restore it: words before games,
         // because attempts refer to words.
         $vocab->add_child($stages);
@@ -86,6 +90,8 @@ class backup_vocab_activity_structure_step extends backup_questions_activity_str
 
         $vocab->add_child($gameinstances);
         $gameinstances->add_child($gameinstance);
+        $gameinstance->add_child($crosswords);
+        $crosswords->add_child($crossword);
 
         // Sources.
         $vocab->set_source_table('vocab', ['id' => backup::VAR_ACTIVITYID]);
@@ -112,6 +118,8 @@ class backup_vocab_activity_structure_step extends backup_questions_activity_str
            ORDER BY vgi.sortorder, vgi.id',
             [backup::VAR_PARENTID]
         );
+
+        $crossword->set_source_table('vocab_crosswords', ['gameinstanceid' => backup::VAR_PARENTID], 'id ASC');
 
         // The questions about the words are included with the activity. Moodle 4.x includes the
         // question banks of annotated questions; Moodle 5.x includes annotated question bank entries.

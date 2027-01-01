@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="mod/vocab/db" VERSION="20261220" COMMENT="XMLDB file for Moodle mod/vocab"
+<XMLDB PATH="mod/vocab/db" VERSION="20261231" COMMENT="XMLDB file for Moodle mod/vocab"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -177,6 +177,19 @@
       <INDEXES>
         <INDEX NAME="vocabid-sortorder" UNIQUE="true" FIELDS="vocabid, sortorder"/>
       </INDEXES>
+    </TABLE>
+    <TABLE NAME="vocab_crosswords" COMMENT="The crosswords that teachers made for the crossword games in Vocabulary activities">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="gameinstanceid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="wordcount" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="How many words are in the crossword"/>
+        <FIELD NAME="layout" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="The words, with their places, directions and clues, as JSON"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="gameinstanceid" TYPE="foreign" FIELDS="gameinstanceid" REFTABLE="vocab_game_instances" REFFIELDS="id"/>
+      </KEYS>
     </TABLE>
     <TABLE NAME="vocab_langs" COMMENT="Languages used in Vocabulary activities on this Moodle site">
       <FIELDS>

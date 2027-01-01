@@ -313,9 +313,34 @@ word one letter at a time, to help a seedling grow into a tree.
   change as letters are found. It is low, so that the drops, clues, letters and
   keys are on the screen together.
 
+### Crossword
+
+The crossword (`vocabgame_crossword`) is a game for the recall stage. Teachers make
+the crosswords, on the page "Make crosswords" (`manage.php`), which is linked from
+the game's menu. **The students' part is not ready yet** (see
+[plan-knowledge-forest.md](plan-knowledge-forest.md)).
+
+- **Made in the teacher's browser** (`amd/src/generator.js`), so that the server
+  does no long calculations. The number of tries and the time are limited. Words
+  that are in the fewest crosswords are used first.
+- **Teachers choose** how many crosswords to make, and how many words each has.
+  They look at each new one, with its answers and clues, and keep, remake or
+  discard it. Only those that they keep are saved.
+- **The server checks** what the browser sends (`classes/grid.php`): at least 4
+  words of the activity, in at most 10 columns and 12 rows, which are all connected
+  and only touch where they cross.
+- **Words** need 3 to 12 letters and an approved definition or gloss. Spaces,
+  hyphens and apostrophes are left out. Words with Chinese characters (kanji) cannot
+  be used. The page shows the words that cannot be used, and why.
+- **Clues.** Each word has one: its definition, a sentence with a gap, its gloss, or
+  a random one of these. If a word does not have the type that the teacher chose, it
+  gets one of the others.
+- **Saved** in the table `vocab_crosswords`. A crossword keeps a word that is
+  removed from the activity, but teachers are told about it.
+
 ### Games that use the dictionary
 
-The glossary, flashcards, memory game and "Grow a Word" extend
+The glossary, flashcards, memory game, "Grow a Word" and crossword extend
 `\mod_vocab\dictionarygame`, which has their shared settings (levels, audio and AI), and makes their
 materials. Because the text and audio belong to the dictionary, games share
 them. Other shared parts:

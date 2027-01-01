@@ -278,6 +278,32 @@ final class backup_restore_test extends \advanced_testcase {
     }
 
     /**
+     * Crosswords are restored without user data too, with their words.
+     */
+    public function test_restore_crosswords(): void {
+        global $DB;
+        $id = progress::add_game_instance($this->vocab->id, 'crossword', progress::STAGE_RECALL, []);
+        $wordids = array_keys(progress::create($this->vocab->id)->get_words());
+        $layout = [
+            ['wordinstanceid' => $wordids[1], 'word' => 'banana', 'x' => 0, 'y' => 1, 'down' => 0, 'clue' => 'gloss'],
+            ['wordinstanceid' => $wordids[0], 'word' => 'apple', 'x' => 1, 'y' => 1, 'down' => 1, 'clue' => 'definition'],
+        ];
+        $DB->insert_record('vocab_crosswords', (object) [
+            'gameinstanceid' => $id, 'wordcount' => 2, 'layout' => json_encode($layout), 'timecreated' => 1000,
+        ]);
+
+        $progress = progress::create($this->backup_and_restore($this->getDataGenerator()->create_course(), false)->id);
+        $instances = array_column($progress->get_game_instances(), 'id', 'name');
+        $record = $DB->get_record('vocab_crosswords', ['gameinstanceid' => $instances['crossword']], '*', MUST_EXIST);
+        $newids = array_keys($progress->get_words());
+        $this->assertNotEquals($wordids, $newids);
+        $layout[0]['wordinstanceid'] = $newids[1];
+        $layout[1]['wordinstanceid'] = $newids[0];
+        $this->assertEquals($layout, json_decode($record->layout, true));
+        $this->assertEquals(2, $record->wordcount);
+    }
+
+    /**
      * Restored from a backup of the whole course, into a new course: the quiz uses the
      * restored copy of its category in the new course, and has questions.
      */

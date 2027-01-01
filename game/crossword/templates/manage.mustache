@@ -1,0 +1,83 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_crossword/manage
+
+    The page where teachers make crosswords. amd/src/manage.js makes them, and shows them with vocabgame_crossword/crossword.
+
+    Context variables required for this template:
+    * regionid - the id of the region, for the JavaScript
+    * canmake - whether there are enough words
+    * minwords, usablecount
+    * crosswordcounts, wordcounts - the choices: number, selected
+    * unusable - the words that cannot be used: reason, words
+    * wordlang
+    * data - the words and crosswords, as JSON
+
+    Example context (json):
+    {
+        "regionid": "vocabgame-crossword-1", "canmake": true, "minwords": 4, "usablecount": 24, "wordlang": "en", "data": "{}",
+        "crosswordcounts": [{"number": 3, "selected": true}], "wordcounts": [{"number": 8, "selected": true}],
+        "unusable": [{"reason": "Too short", "words": "go, up"}]
+    }
+}}
+<div id="{{regionid}}" class="vocabgame-crossword mb-3" data-crosswords="{{data}}">
+    <p>{{#str}} usablewords, vocabgame_crossword, {{usablecount}} {{/str}}</p>
+    {{#unusable.0}}
+    <details class="mb-3">
+        <summary>{{#str}} unusablewords, vocabgame_crossword {{/str}}</summary>
+        <ul class="mt-2">
+            {{#unusable}}<li>{{reason}}: <span lang="{{wordlang}}">{{words}}</span></li>{{/unusable}}
+        </ul>
+    </details>
+    {{/unusable.0}}
+    {{^canmake}}
+    <div class="alert alert-warning">{{#str}} toofewwords, vocabgame_crossword, {{minwords}} {{/str}}</div>
+    {{/canmake}}
+    {{#canmake}}
+    <div class="d-flex flex-wrap align-items-center bg-light border rounded p-2 mb-3">
+        <label class="mb-0 mr-3 me-3">
+            {{#str}} crosswordcount, vocabgame_crossword {{/str}}
+            <select class="custom-select form-select d-inline-block w-auto" data-region="crosswordcount" autocomplete="off">
+                {{#crosswordcounts}}<option value="{{number}}"{{#selected}} selected{{/selected}}>{{number}}</option>{{/crosswordcounts}}
+            </select>
+        </label>
+        <label class="mb-0 mr-3 me-3">
+            {{#str}} wordcount, vocabgame_crossword {{/str}}
+            <select class="custom-select form-select d-inline-block w-auto" data-region="wordcount" autocomplete="off">
+                {{#wordcounts}}<option value="{{number}}"{{#selected}} selected{{/selected}}>{{number}}</option>{{/wordcounts}}
+            </select>
+        </label>
+        <button type="button" class="btn btn-primary" data-action="make">{{#str}} make, vocabgame_crossword {{/str}}</button>
+    </div>
+    {{/canmake}}
+    <div role="status" data-region="status"></div>
+    <section data-region="newsection" hidden>
+        <h4>{{#str}} newcrosswords, vocabgame_crossword {{/str}}</h4>
+        <p>
+            {{#str}} newcrosswordshelp, vocabgame_crossword {{/str}}
+            <button type="button" class="btn btn-secondary btn-sm" data-action="keepall">{{#str}} keepall, vocabgame_crossword {{/str}}</button>
+        </p>
+        <div class="vocabgame-crossword-list" data-region="new"></div>
+    </section>
+    <section>
+        <h4>{{#str}} savedcrosswords, vocabgame_crossword {{/str}}</h4>
+        <p data-region="none" hidden>{{#str}} nocrosswords, vocabgame_crossword {{/str}}</p>
+        <p data-region="unusedwords" hidden></p>
+        <div class="vocabgame-crossword-list" data-region="saved"></div>
+    </section>
+</div>

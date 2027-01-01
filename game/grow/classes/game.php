@@ -16,9 +16,9 @@
 
 namespace vocabgame_grow;
 
-use core_text;
 use mod_vocab\aibridge;
 use mod_vocab\glossary;
+use mod_vocab\letters;
 use mod_vocab\progress;
 use mod_vocab\pronunciation;
 
@@ -65,18 +65,6 @@ class game extends \mod_vocab\roundgame {
 
     /** The default levels of the sample sentences. */
     const DEFAULT_SAMPLE_LEVELS = ['A1', 'A2'];
-
-    /** What is shown instead of the word in a clue. */
-    const GAP = '_____';
-
-    /** The letters that are always offered, for each script that the words use. */
-    const ALPHABETS = [
-        'Latin' => 'abcdefghijklmnopqrstuvwxyz',
-        'Greek' => 'αβγδεζηθικλμνξοπρσςτυφχψω',
-        'Cyrillic' => 'абвгдежзийклмнопрстуфхцчшщъыьэюя',
-        'Hiragana' => 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん',
-        'Katakana' => 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン',
-    ];
 
     /**
      * Students bring the word to mind, without choices.
@@ -162,69 +150,8 @@ class game extends \mod_vocab\roundgame {
     }
 
     /*////////////////////////////////////////
-    // Letters.
+    // Scores.
     ////////////////////////////////////////*/
-
-    /**
-     * Split a word into the characters that people see, e.g. an accented letter is one character.
-     *
-     * @param string $word
-     * @return string[]
-     */
-    protected static function split(string $word): array {
-        if (class_exists('\\Normalizer')) {
-            $word = \Normalizer::normalize($word, \Normalizer::FORM_C) ?: $word;
-        }
-        return preg_match_all('/\X/u', $word, $matches) ? $matches[0] : [];
-    }
-
-    /**
-     * Get the letter that students choose for a character, i.e. in lower case.
-     *
-     * @param string $character
-     * @return string the letter, or "" if it is not one, e.g. a space, hyphen or apostrophe. Those are always shown.
-     */
-    protected static function get_key(string $character): string {
-        return preg_match('/\p{L}/u', $character) ? core_text::strtolower($character) : '';
-    }
-
-    /**
-     * Get the different letters of a word.
-     *
-     * @param string $word
-     * @return string[]
-     */
-    public static function get_letters(string $word): array {
-        return array_values(array_unique(array_filter(array_map([self::class, 'get_key'], self::split($word)), 'strlen')));
-    }
-
-    /**
-     * Can a word be guessed one letter at a time? Not if it has Chinese characters: there are too many to choose from.
-     *
-     * @param string $word
-     * @return bool
-     */
-    public static function can_guess(string $word): bool {
-        return count(self::get_letters($word)) > 1 && !preg_match('/\p{Han}/u', $word);
-    }
-
-    /**
-     * Get the letters that students choose from: the alphabets that the words use, and any other letters in them.
-     *
-     * @param string[] $words
-     * @return string[]
-     */
-    public static function get_keyboard(array $words): array {
-        $keys = [];
-        foreach (self::ALPHABETS as $script => $alphabet) {
-            if (preg_match('/\p{' . $script . '}/u', implode('', $words))) {
-                $keys = array_merge($keys, self::split($alphabet));
-            }
-        }
-        $others = array_diff(array_merge([], ...array_map([self::class, 'get_letters'], array_values($words))), $keys);
-        sort($others);
-        return array_values(array_unique(array_merge($keys, $others)));
-    }
 
     /**
      * Work out how far a student has got with a word.
@@ -236,12 +163,12 @@ class game extends \mod_vocab\roundgame {
      * @return bool|null true if the word was found, false if there is no water left, or null if neither has happened yet.
      */
     public static function get_result(string $word, array $guesses, int $clues = 0): ?bool {
-        $missing = self::get_letters($word);
+        $missing = letters::get_letters($word);
         $drops = self::DROPS - max(0, $clues);
         if ($drops <= 0) {
             return false;
         }
-        foreach (array_unique(array_map([self::class, 'get_key'], $guesses)) as $guess) {
+        foreach (array_unique(array_map([letters::class, 'get_key'], $guesses)) as $guess) {
             if (in_array($guess, $missing, true)) {
                 $missing = array_diff($missing, [$guess]);
                 if (!$missing) {
@@ -268,7 +195,7 @@ class game extends \mod_vocab\roundgame {
         $words = $this->get_progress()->get_words();
         return parent::get_ready_words(array_values(array_filter(
             $wordinstanceids,
-            fn($id) => isset($words[$id]) && self::can_guess($words[$id]->word)
+            fn($id) => isset($words[$id]) && letters::can_spell($words[$id]->word)
         )));
     }
 
@@ -326,28 +253,6 @@ class game extends \mod_vocab\roundgame {
     }
 
     /**
-     * Hide a word in a text, and also longer forms of it, e.g. "doctors" for "doctor".
-     *
-     * @param string $text
-     * @param string[] $forms the word, and any other forms of it that may be in the text.
-     * @return string
-     */
-    public static function hide_word(string $text, array $forms): string {
-        // Longer forms are first, so that they are hidden completely.
-        usort($forms, fn($a, $b) => core_text::strlen($b) - core_text::strlen($a));
-        foreach (array_filter(array_map('trim', $forms), 'strlen') as $form) {
-            $pattern = preg_quote($form, '/');
-            if (!preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}]/u', $form)) {
-                // Other words may only contain this one, e.g. "art" in "start". A short word has too many longer ones.
-                $ending = core_text::strlen($form) < 4 ? '' : '\p{L}{0,3}';
-                $pattern = '(?<!\p{L})' . $pattern . $ending . '(?!\p{L})';
-            }
-            $text = preg_replace('/' . $pattern . '/iu', self::GAP, $text) ?? $text;
-        }
-        return $text;
-    }
-
-    /**
      * Get the clues to a word.
      *
      * @param string $word
@@ -359,22 +264,7 @@ class game extends \mod_vocab\roundgame {
         if ($this->get_audio() === aibridge::NONE) {
             $wanted = array_diff($wanted, [self::CLUE_AUDIO]);
         }
-        $samples = array_merge([], ...array_values($sense['samples']));
-        $forms = array_merge([$word], array_column($samples, 'form'));
-        $texts = [
-            self::CLUE_DEFINITION => self::hide_word($sense['definition'], $forms),
-            self::CLUE_SENTENCE => '',
-            self::CLUE_GLOSS => $sense['gloss'],
-            self::CLUE_AUDIO => $word,
-        ];
-        foreach ($samples as $sample) {
-            $text = self::hide_word($sample['text'], [$word, $sample['form']]);
-            if ($text !== $sample['text']) {
-                $texts[self::CLUE_SENTENCE] = $text;
-                break;
-            }
-        }
-        $texts = array_filter($texts, 'strlen');
+        $texts = $this->get_clue_texts($word, $sense) + [self::CLUE_AUDIO => $word];
         $clues = array_intersect_key($texts, array_flip($wanted));
         if (!array_diff(array_keys($clues), [self::CLUE_AUDIO])) {
             // The word has none of the clues that the teacher chose, or only audio, which some browsers cannot
@@ -395,8 +285,8 @@ class game extends \mod_vocab\roundgame {
         return array_map(fn($part) => [
             'characters' => array_map(fn($character) => [
                 'character' => $character,
-                'key' => self::get_key($character),
-            ], self::split($part)),
+                'key' => letters::get_key($character),
+            ], letters::split($part)),
         ], preg_split('/\s+/u', trim($word)));
     }
 
@@ -451,7 +341,7 @@ class game extends \mod_vocab\roundgame {
             'glosslang' => $glosslang,
             'playurl' => $this->get_url()->out(false),
             'drops' => array_fill(0, self::DROPS, true),
-            'keys' => self::get_keyboard(array_filter($all, [self::class, 'can_guess'])),
+            'keys' => letters::get_keyboard(array_filter($all, [letters::class, 'can_spell'])),
             'words' => $words,
         ];
     }

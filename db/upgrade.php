@@ -370,6 +370,15 @@ function xmldb_vocab_upgrade($oldversion) {
         upgrade_mod_savepoint(true, "$newversion", 'vocab');
     }
 
+    $newversion = 2026123102;
+    if ($oldversion < $newversion) {
+        // The crosswords that teachers make (see docs/plan-knowledge-forest.md, step 4).
+        if (!$dbman->table_exists('vocab_crosswords')) {
+            $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', 'vocab_crosswords');
+        }
+        upgrade_mod_savepoint(true, "$newversion", 'vocab');
+    }
+
     return true;
 }
 

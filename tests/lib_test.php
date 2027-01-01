@@ -111,6 +111,17 @@ final class lib_test extends \advanced_testcase {
             $progress->finish_attempt($attempt, array_fill_keys(array_keys($progress->get_words()), 1));
         }
 
+        foreach ($DB->get_records('vocab_game_instances') as $instance) {
+            $DB->insert_record('vocab_crosswords', (object) ['gameinstanceid' => $instance->id, 'layout' => '[]']);
+        }
+        $crosswords = fn() => array_map('intval', $DB->get_fieldset_sql(
+            'SELECT vgi.vocabid
+               FROM {vocab_crosswords} vc
+          LEFT JOIN {vocab_game_instances} vgi ON vgi.id = vc.gameinstanceid
+           ORDER BY vgi.vocabid'
+        ));
+        $this->assertSame([(int) $vocab->id, (int) $other->id], $crosswords());
+
         if (method_exists('\\core_courseformat\\local\\cmactions', 'delete')) {
             // Moodle 5.2 and later.
             \core_courseformat\formatactions::cm($vocab->course)->delete($vocab->cmid);
@@ -121,6 +132,8 @@ final class lib_test extends \advanced_testcase {
         foreach (['vocab_stages', 'vocab_game_instances', 'vocab_word_instances'] as $table) {
             $this->assertFalse($DB->record_exists($table, ['vocabid' => $vocab->id]), $table);
         }
+        // Only the other activity's crossword is left.
+        $this->assertSame([(int) $other->id], $crosswords());
         // The other activity's data, and the word itself, are kept.
         $this->assertSame([1, 1, 0, 0], progress::create($other->id)->get_counts((int) $student->id));
         $this->assertSame(1, $DB->count_records('vocab_game_attempts'));

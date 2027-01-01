@@ -889,6 +889,9 @@ class mod_vocab_renderer extends plugin_renderer_base {
             ['edit', new moodle_url('/mod/vocab/game/edit.php', ['id' => $id]), 't/edit', get_string('editgame', $plugin)],
             ['play', $game->get_url(), 't/preview', get_string('preview')],
         ];
+        if ($link = $game->get_prepare_link()) {
+            array_splice($items, 1, 0, [['prepare', $link[0], 'i/settings', $link[1]]]);
+        }
         if ($instance->enabled) {
             $url = new moodle_url('/mod/vocab/game/hide.php', ['id' => $id, 'enabled' => 0, 'sesskey' => sesskey()]);
             $items[] = ['hide', $url, 't/hide', get_string('hidegame', $plugin)];

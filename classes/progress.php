@@ -1406,6 +1406,8 @@ class progress {
     public static function delete_activity_data(int $vocabid): void {
         global $DB;
         self::delete_user_data($vocabid);
+        $select = 'gameinstanceid IN (SELECT id FROM {vocab_game_instances} WHERE vocabid = ?)';
+        $DB->delete_records_select('vocab_crosswords', $select, [$vocabid]);
         $DB->delete_records('vocab_game_instances', ['vocabid' => $vocabid]);
         $DB->delete_records('vocab_stages', ['vocabid' => $vocabid]);
         $DB->delete_records('vocab_word_instances', ['vocabid' => $vocabid]);
@@ -1527,6 +1529,7 @@ class progress {
             self::set_game_instance_enabled($id, false);
             return false;
         }
+        $DB->delete_records('vocab_crosswords', ['gameinstanceid' => $id]);
         $DB->delete_records('vocab_game_instances', ['id' => $id]);
         return true;
     }

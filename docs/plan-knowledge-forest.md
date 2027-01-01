@@ -46,6 +46,9 @@ called "ignorance", because weaker students might think that it means them.
 | Crosswords | Each student does a crossword alone. An activity can have several, and students choose one by its number of words. |
 | Making crosswords | In the teacher's browser, not on the server. Teachers see each crossword before students can use it. |
 | Size of crosswords | At least 4 words. |
+| Mistakes in crosswords | When the grid is full, wrong letters are removed, and a message invites the student to continue. This counts as one hint for each word that had wrong letters. |
+| Repeating a crossword | Not until a day after finishing it. Students can do a different one at any time. |
+| Clues in crosswords | One for each word. Teachers choose one type for all the words, or a random mixture. |
 | Hints in crosswords | No limit, but each one lowers the score. More than two for a word gives it 0 in that attempt. |
 | Rankings | Not now. |
 | Other players | Only through the forest. No live play, because standard Moodle has no real-time channel. |
@@ -71,8 +74,6 @@ Each has a suggested answer, which the steps below assume.
    do the crossword if at least one of its words is available to them at the recall
    stage. Words that have not passed the earlier stages are for practice: they are
    in the crossword, but are not scored.
-7. **Are students told about mistakes before they finish?** When the crossword is
-   full, they are told how many words are wrong, but not which.
 
 ## What existed before
 
@@ -236,7 +237,9 @@ Students tap jumbled tiles to put them in order.
 - PHPUnit tests: jumbling (never already in order), repeated tiles, scores,
   sentences that cannot be used. Behat: one round at each stage.
 
-### 4. Crossword (`game/crossword`, recall)
+### 4. Crossword (`game/crossword`, recall) — in progress
+
+First the teacher's page, to try with real word lists. Then the students' game.
 
 Students do a crossword made from the words of the activity. Each student works
 alone, although two students can of course look at one screen together.
@@ -271,16 +274,26 @@ letters: "é" only crosses "é".
 **Playing (students):**
 
 - Students choose a crossword from a list, by its number of words. The list shows
-  which ones they have done, and their best score.
-- The clue of the chosen word is shown beside or below the grid: its definition,
-  gloss, or a sample sentence with a gap. The list of all the clues can be opened.
+  which ones they have done, and their best score. One that was finished less than
+  a day ago is closed, and the list shows when it can be tried again.
+- Each word has one clue: its definition, a sample sentence with a gap, or its
+  gloss. The teacher chooses one type for all the words, or a random mixture. A
+  word that does not have the chosen type gets one of the others.
+- The clue of the chosen word is shown beside or below the grid. The list of all
+  the clues can be opened.
 - Letters are typed, or chosen on the screen, as in "Grow a Word". The arrow keys
   move around the grid. Choosing a square where two words cross again changes the
   direction.
 - Each letter is saved, so a crossword can be continued later.
 - Screen readers get the clues as a list, each with its number, direction, length
   and the letters so far.
-- When the student finishes, all the words are shown, with their meanings.
+- When the grid is full, the server checks it. If there are mistakes, the wrong
+  letters are removed, and a message invites the student to continue.
+  Each time that this happens, it counts as one hint for each word that had wrong
+  letters, however many there were. Otherwise students could find the letters free,
+  by filling the grid with guesses.
+- When every letter is right, or the student chooses to stop, the crossword is
+  finished, and all the words are shown, with their meanings.
 
 **Hints and scores:**
 
@@ -288,7 +301,7 @@ letters: "é" only crosses "é".
   the cost before they ask. It only lowers the score of the chosen word, even if
   the letter is also in another word.
 
-| Hints for the word | Score, if the word is right |
+| Hints and corrections for the word | Score, if the word is right |
 |---|---|
 | 0 | 1 |
 | 1 | 0.9 |
@@ -303,12 +316,14 @@ letters: "é" only crosses "é".
 **How it is made:**
 
 - A new table in mod_vocab, `vocab_crosswords`: the game instance, the number of
-  words, and the grid as JSON (each word with its place and direction). It must be
+  words, and the layout as JSON (each word with its place, direction and random clue). It must be
   added to backup and restore, with the ids of the words mapped.
 - An attempt keeps its own copy of the grid, so that it can still be finished, and
   shown in reports, if the teacher deletes the crossword.
 - If a word is removed from the activity, its crosswords still work, but the word
   is not scored, and the teacher is told that a crossword needs attention.
+- `\mod_vocab\letters` has the code for letters that "Grow a Word" and the crossword
+  share.
 - The game extends `dictionarygame`, not `roundgame`, because its words come from
   the crossword, and its scores are not only 0 or 1.
 - The method is our own. The generator that Very Good Ventures made for Google
