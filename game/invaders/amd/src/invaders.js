@@ -15,7 +15,10 @@
 
 /**
  * Play a round of "Word Invaders" (see templates/invaders.mustache). Each word has a wave: its clue, and a few words that
- * fall. Students shoot the word that matches the clue, by clicking it, or with the arrow keys and Enter.
+ * fall. Students shoot the word that matches the clue: they move the ship with the left and right arrow keys, and fire with
+ * the space bar, or they click or tap the word. With the Tab key, they can also go to a word, and shoot it with Enter.
+ *
+ * There are four levels, and the first words of a round are at the first one: see LEVELS.
  *
  * The first shot is sent to the server straight away, and is the only one that is scored. A wrong word is not hurt, and
  * the student can shoot again. A word that was missed comes back at the end of the round, until it is shot first.
@@ -38,6 +41,44 @@ const SECONDS = {still: 0, slow: 24, normal: 15, fast: 9};
 
 /** More time for each character of the clue, in seconds, so that there is time to read it. */
 const SECONDS_PER_CHARACTER = 0.05;
+
+/**
+ * The levels: the last word of the round that is at the level, how the words move while they fall, which part of the usual
+ * time they take, and how many words fall, on a wide screen and on a narrow one.
+ */
+const LEVELS = [
+    {last: 2, path: 'straight', time: 1, invaders: [4, 4]},
+    {last: 4, path: 'curvy', time: 1, invaders: [4, 4]},
+    {last: 6, path: 'curvy', time: 0.65, invaders: [4, 4]},
+    {last: Infinity, path: 'free', time: 0.65, invaders: [6, 5]},
+];
+
+/** A scene that is narrower than this, in pixels, is a narrow screen. */
+const NARROW = 480;
+
+/** How long a new level is announced, in milliseconds. */
+const LEVEL_TIME = 1800;
+
+/** On curvy paths: how far the words swing to each side, as a part of the scene's width, and how often. */
+const SWING = 0.1;
+const SWINGS = 2.5;
+
+/** On free paths: how fast the words move at the normal speed, in pixels per second, and how long they take to fly in. */
+const FREE_SPEED = 70;
+const FLY_IN_SECONDS = 0.7;
+
+/** The space that words on free paths keep between them, in pixels. */
+const SPACE = 4;
+
+/** How fast the arrow keys move the ship: parts of the scene's width, for each second, and for a short press. */
+const SHIP_SPEED = 0.75;
+const SHIP_STEP = 0.02;
+
+/** How near to the sides of the scene the ship can go, as a part of its width. */
+const SHIP_MARGIN = 0.06;
+
+/** A shot hits a word if it passes this near to it, in pixels. */
+const NEAR = 4;
 
 /** After each right shot in a row, the next words fall faster: this part of the time is taken off, up to a limit. */
 const STREAK_FASTER = 0.05;
@@ -93,12 +134,16 @@ class Round {
         this.invaders = [...region.querySelectorAll('[data-action="shoot"]')];
         this.queue = this.words.filter((word) => word.dataset.answer === '');
         this.shots = new Shots('vocabgame_invaders_save_answers', region.dataset.attemptid);
-        // "ready" (before the start), "falling", "shooting" or "meaning".
+        // "ready" (before the start), "level" (a new level is announced), "falling", "shooting" or "meaning".
         this.state = 'ready';
         this.paused = true;
         this.points = 0;
         this.streak = 0;
         this.fallen = 0;
+        this.level = 0;
+        this.shipx = 0.5;
+        // Which way the ship is moving: -1 (left), 0 or 1 (right).
+        this.steering = 0;
         this.speed = region.querySelector('[data-action="speed"]');
         this.loadSpeed();
         this.showBar();
@@ -157,8 +202,17 @@ class Round {
             this.startWave();
         } else if (this.state === 'falling') {
             this.startFalling();
-            this.focusInvader();
+            this.focusScene();
         }
+    }
+
+    /**
+     * Is the student in the middle of a round? If so, the arrow keys and the space bar are for the game.
+     *
+     * @returns {Boolean}
+     */
+    isPlaying() {
+        return !this.paused && this.state !== 'finished';
     }
 
     /**
@@ -170,6 +224,7 @@ class Round {
         }
         stop();
         this.paused = true;
+        this.steering = 0;
         this.get('menu').hidden = false;
         this.region.querySelector('[data-action="pause"]').disabled = true;
         const button = this.region.querySelector('[data-action="start"]');
@@ -181,14 +236,52 @@ class Round {
     }
 
     /**
+     * Get the level of the next word. A word that comes back is at the level that the student has reached.
+     *
+     * @returns {Number} 1 or more.
+     */
+    getLevel() {
+        const answered = this.words.filter((word) => word.dataset.answer !== '').length;
+        const number = Math.min(this.words.length, answered + 1);
+        return LEVELS.findIndex((level) => number <= level.last) + 1;
+    }
+
+    /**
+     * Show the number of a new level, and what is new.
+     */
+    async announceLevel() {
+        this.state = 'level';
+        this.region.querySelector('[data-action="pause"]').disabled = true;
+        this.get('group').hidden = true;
+        this.words.forEach((word) => {
+            word.hidden = true;
+        });
+        this.showBar();
+        this.setText('levelname', 'level', this.level);
+        this.setText('levelhint', Number(SECONDS[this.speed.value]) ? `level${this.level}hint` : 'levelstillhint');
+        this.get('level').hidden = false;
+        await sleep(LEVEL_TIME);
+        this.get('level').hidden = true;
+        this.region.querySelector('[data-action="pause"]').disabled = false;
+    }
+
+    /**
      * Show the next word's clue, and let the words fall.
      */
-    startWave() {
+    async startWave() {
         this.word = this.queue.shift();
         if (!this.word) {
             this.showSummary();
             return;
         }
+        const level = this.getLevel();
+        if (level !== this.level) {
+            this.level = level;
+            if (level > 1) {
+                await this.announceLevel();
+            }
+        }
+        const {path, invaders} = LEVELS[level - 1];
         this.words.forEach((word) => {
             word.hidden = word !== this.word;
         });
@@ -196,7 +289,10 @@ class Round {
         this.word.querySelector('[data-region="meaning"]').hidden = true;
         this.showClue();
 
-        const choices = JSON.parse(this.word.dataset.choices);
+        // Students who use the Tab key have the focus on a word.
+        const tabbing = this.invaders.includes(document.activeElement);
+        const narrow = this.get('scene').clientWidth < NARROW;
+        const choices = JSON.parse(this.word.dataset.choices).slice(0, invaders[narrow ? 1 : 0]);
         this.targetid = choices[0].id;
         this.shuffle(choices);
         this.invaders.forEach((invader, i) => {
@@ -204,16 +300,47 @@ class Round {
             invader.className = 'vocabgame-invaders-invader';
             invader.removeAttribute('aria-disabled');
             invader.hidden = !choice;
+            invader.style.transform = '';
             invader.dataset.id = choice ? choice.id : '';
             invader.querySelector('[data-region="label"]').textContent = choice ? choice.word : '';
         });
-        this.get('group').hidden = false;
+        const group = this.get('group');
+        group.className = `vocabgame-invaders-group vocabgame-invaders-${path}`;
+        group.style.minHeight = '';
+        group.hidden = false;
+        this.elapsed = 0;
+        if (path === 'free') {
+            this.startFreePaths();
+        }
         this.get('ship').classList.remove('vocabgame-invaders-hurt');
         this.fallen = 0;
         this.state = 'falling';
         this.showBar();
         this.startFalling();
-        this.focusInvader();
+        if (tabbing) {
+            this.getTargets()[0].focus({preventScroll: true});
+        } else {
+            this.focusScene();
+        }
+    }
+
+    /**
+     * Words on free paths move in the space that the group has, which is a little more than they need. Choose where each
+     * one comes from, and where it goes.
+     */
+    startFreePaths() {
+        const group = this.get('group');
+        group.style.minHeight = `${Math.min(220, Math.round(group.offsetHeight * 1.4))}px`;
+        this.free = this.getTargets().map((invader, i) => {
+            // The directions are random, but not straight up or down, and as many words go left as right.
+            const angle = (Math.random() - 0.5) * Math.PI * 0.7;
+            const from = [[-1, 0], [1, 0], [0, -1]][Math.floor(Math.random() * 3)];
+            return {
+                invader, from,
+                x: invader.offsetLeft, y: invader.offsetTop,
+                vx: Math.cos(angle) * (i % 2 ? -1 : 1), vy: Math.sin(angle),
+            };
+        });
     }
 
     /**
@@ -251,10 +378,10 @@ class Round {
     }
 
     /**
-     * Move the focus to the first word that can be shot, for the keyboard.
+     * Move the focus to the scene, for the arrow keys and the space bar. The Tab key then goes to the first word.
      */
-    focusInvader() {
-        this.getTargets()[0]?.focus({preventScroll: true});
+    focusScene() {
+        this.get('scene').focus({preventScroll: true});
     }
 
     /**
@@ -272,14 +399,15 @@ class Round {
     startFalling() {
         const speedup = 1 - STREAK_FASTER * Math.min(this.streak, MAX_STREAK);
         const seconds = SECONDS[this.speed.value];
-        this.duration = seconds && (seconds + this.cluelength * SECONDS_PER_CHARACTER) * speedup * 1000;
+        const leveltime = LEVELS[this.level - 1].time;
+        this.duration = seconds && (seconds + this.cluelength * SECONDS_PER_CHARACTER) * speedup * leveltime * 1000;
         this.time = null;
         window.cancelAnimationFrame(this.frame);
         this.frame = window.requestAnimationFrame(this.fall);
     }
 
     /**
-     * Move the words a little. This is called for each frame while they fall.
+     * Move the words and the ship a little. This is called for each frame while the words fall.
      *
      * @param {Number} time
      */
@@ -287,12 +415,18 @@ class Round {
         if (this.state !== 'falling' || this.paused) {
             return;
         }
-        if (this.duration && this.time !== null) {
-            // If the browser was busy, the words do not jump.
-            this.fallen = Math.min(1, this.fallen + Math.min(100, time - this.time) / this.duration);
-        }
+        // If the browser was busy, the words do not jump.
+        const step = this.time === null ? 0 : Math.min(100, time - this.time);
         this.time = time;
+        if (this.steering) {
+            this.moveShip(this.shipx + this.steering * SHIP_SPEED * step / 1000);
+        }
+        if (this.duration) {
+            this.fallen = Math.min(1, this.fallen + step / this.duration);
+            this.elapsed += step;
+        }
         this.showFallen();
+        this.movePaths(step / 1000);
         if (this.fallen >= 1) {
             this.land();
             return;
@@ -301,13 +435,91 @@ class Round {
     }
 
     /**
-     * Show how far the words have fallen. They also move from side to side, as in the old game.
+     * Show how far the words have fallen. On straight paths, they also move a little from side to side, as in the old game.
      */
     showFallen() {
         const group = this.get('group');
         const height = this.get('ship').offsetTop - group.offsetHeight - group.offsetTop;
-        const side = this.duration ? Math.sin(this.fallen * 20) * 8 : 0;
+        const straight = this.duration && LEVELS[this.level - 1].path === 'straight';
+        const side = straight ? Math.sin(this.fallen * 20) * 8 : 0;
         group.style.transform = `translate(${side}px, ${Math.max(0, height) * this.fallen}px)`;
+    }
+
+    /**
+     * Move each word along its own path, in the group that falls.
+     *
+     * @param {Number} seconds since the last time.
+     */
+    movePaths(seconds) {
+        const {path} = LEVELS[this.level - 1];
+        if (!this.duration || path === 'straight') {
+            return;
+        }
+        if (path === 'free') {
+            this.moveFreePaths(seconds);
+            return;
+        }
+        // All the words swing together, so that they do not cover each other.
+        const turn = this.elapsed / this.duration * SWINGS * 2 * Math.PI;
+        const x = Math.sin(turn) * SWING * this.get('scene').clientWidth;
+        this.invaders.forEach((invader, i) => {
+            invader.style.transform = `translate(${x}px, ${Math.sin(turn * 1.5 + i * 2) * 6}px)`;
+        });
+    }
+
+    /**
+     * Move the words that go in all directions. They turn round when they meet a side, or another word.
+     *
+     * @param {Number} seconds since the last time.
+     */
+    moveFreePaths(seconds) {
+        const group = this.get('group');
+        const speed = FREE_SPEED * SECONDS.normal / SECONDS[this.speed.value] * seconds;
+        const words = this.free.map((word) => Object.assign(word, {
+            x: word.x + word.vx * speed,
+            y: word.y + word.vy * speed,
+            width: word.invader.offsetWidth,
+            height: word.invader.offsetHeight,
+        }));
+        words.forEach((word, i) => words.slice(i + 1).forEach((other) => this.keepApart(word, other)));
+        const flyin = Math.max(0, 1 - this.elapsed / 1000 / FLY_IN_SECONDS) ** 2;
+        words.forEach((word) => {
+            const right = group.clientWidth - word.width;
+            const bottom = group.clientHeight - word.height;
+            if (word.x <= 0 || word.x >= right) {
+                word.vx = Math.abs(word.vx) * (word.x <= 0 ? 1 : -1);
+                word.x = Math.max(0, Math.min(right, word.x));
+            }
+            if (word.y <= 0 || word.y >= bottom) {
+                word.vy = Math.abs(word.vy) * (word.y <= 0 ? 1 : -1);
+                word.y = Math.max(0, Math.min(bottom, word.y));
+            }
+            const {invader, from} = word;
+            const x = word.x - invader.offsetLeft + from[0] * flyin * group.clientWidth;
+            const y = word.y - invader.offsetTop + from[1] * flyin * group.clientHeight;
+            invader.style.transform = `translate(${x}px, ${y}px)`;
+        });
+    }
+
+    /**
+     * If two words on free paths meet, move them apart, and turn them round.
+     *
+     * @param {Object} a
+     * @param {Object} b
+     */
+    keepApart(a, b) {
+        const [dx, dy] = [b.x + b.width / 2 - a.x - a.width / 2, b.y + b.height / 2 - a.y - a.height / 2];
+        const x = (a.width + b.width) / 2 + SPACE - Math.abs(dx);
+        const y = (a.height + b.height) / 2 + SPACE - Math.abs(dy);
+        if (x <= 0 || y <= 0) {
+            return;
+        }
+        const [axis, distance, overlap] = x < y ? ['x', dx, x] : ['y', dy, y];
+        const side = distance < 0 ? -1 : 1;
+        a[axis] -= side * overlap / 2;
+        b[axis] += side * overlap / 2;
+        a[`v${axis}`] = -side * Math.abs(a[`v${axis}`]);
+        b[`v${axis}`] = side * Math.abs(b[`v${axis}`]);
     }
 
     /**
@@ -323,46 +535,101 @@ class Round {
     }
 
     /**
+     * Move the ship.
+     *
+     * @param {Number} x where to, as a part of the scene's width.
+     */
+    moveShip(x) {
+        this.shipx = Math.max(SHIP_MARGIN, Math.min(1 - SHIP_MARGIN, x));
+        this.get('ship').style.left = `${this.shipx * 100}%`;
+    }
+
+    /**
      * Move the ship under a word.
      *
      * @param {HTMLElement} invader
      */
     aim(invader) {
-        this.get('ship').style.left = `${this.getMiddle(invader)[0]}px`;
+        this.moveShip(this.getMiddle(invader)[0] / this.get('scene').clientWidth);
     }
 
     /**
-     * Choose the next word to the left or right, with the keyboard.
+     * Start or stop moving the ship, with the keyboard.
      *
-     * @param {Number} step
+     * @param {Number} direction -1 (left), 0 (stop) or 1 (right).
      */
-    moveAim(step) {
-        const targets = this.getTargets();
-        const index = targets.indexOf(document.activeElement);
-        targets[(index + step + targets.length) % targets.length]?.focus({preventScroll: true});
+    steer(direction) {
+        if (direction && direction !== this.steering) {
+            // A short press moves the ship a little.
+            this.moveShip(this.shipx + direction * SHIP_STEP);
+        }
+        this.steering = direction;
+        this.get('ship').classList.toggle('vocabgame-invaders-steering', direction !== 0);
+    }
+
+    /**
+     * Fire from where the ship is. The shot goes straight up, and hits the first word on its way, if any.
+     */
+    fire() {
+        if (this.state !== 'falling' || this.paused || this.flying) {
+            return;
+        }
+        const x = this.shipx * this.get('scene').clientWidth;
+        const left = this.get('scene').getBoundingClientRect().left;
+        const [target] = this.getTargets()
+            .map((invader) => ({invader, box: invader.getBoundingClientRect()}))
+            .filter(({box}) => x >= box.left - left - NEAR && x <= box.right - left + NEAR)
+            .sort((a, b) => b.box.bottom - a.box.bottom);
+        if (target) {
+            this.shoot(target.invader, x);
+            return;
+        }
+        // No word was shot, so this is not scored, and the words go on falling.
+        this.flying = true;
+        this.showShot(x, 0).then(() => {
+            this.flying = false;
+            return;
+        }).catch(Notification.exception);
+    }
+
+    /**
+     * Show a shot, from the ship to where it ends.
+     *
+     * @param {Number} x
+     * @param {Number} y
+     */
+    async showShot(x, y) {
+        const shot = this.get('shot');
+        const start = this.get('ship').offsetTop;
+        const number = this.shotnumber = (this.shotnumber || 0) + 1;
+        shot.style.left = `${x}px`;
+        shot.style.top = `${y}px`;
+        shot.hidden = false;
+        shot.animate([{transform: `translateY(${start - y}px)`}, {transform: 'none'}], SHOT_TIME);
+        await sleep(SHOT_TIME);
+        // The student may have shot again, by clicking a word.
+        if (number === this.shotnumber) {
+            shot.hidden = true;
+        }
     }
 
     /**
      * Shoot a word.
      *
      * @param {HTMLElement} invader
+     * @param {Number|null} from where the shot comes from, or null to move the ship under the word.
      */
-    async shoot(invader) {
+    async shoot(invader, from = null) {
         if (this.state !== 'falling' || this.paused || invader.hasAttribute('aria-disabled')) {
             return;
         }
         this.state = 'shooting';
-        this.aim(invader);
+        if (from === null) {
+            this.aim(invader);
+        }
         this.saveShot(Number(invader.dataset.id));
         const [x, y] = this.getMiddle(invader);
-        const shot = this.get('shot');
-        const start = this.get('ship').offsetTop;
-        shot.style.left = `${x}px`;
-        shot.style.top = `${y}px`;
-        shot.hidden = false;
-        shot.animate([{transform: `translateY(${start - y}px)`}, {transform: 'none'}], SHOT_TIME);
-        await sleep(SHOT_TIME);
-        shot.hidden = true;
+        await this.showShot(from === null ? x : from, y);
         if (Number(invader.dataset.id) === this.targetid) {
             this.hit(invader);
         } else {
@@ -417,7 +684,11 @@ class Round {
             this.fallen = Math.min(1, this.fallen + DROP);
         }
         this.startFalling();
-        this.focusInvader();
+        if (document.activeElement === invader) {
+            this.getTargets()[0]?.focus({preventScroll: true});
+        } else {
+            this.focusScene();
+        }
     }
 
     /**
@@ -489,7 +760,8 @@ class Round {
      * Show the words that are left, the right shots in a row, and the points.
      */
     showBar() {
-        const left = this.queue.length + (this.state === 'falling' ? 1 : 0);
+        const left = this.queue.length + (['falling', 'level'].includes(this.state) ? 1 : 0);
+        this.setText('levelnumber', 'level', this.level || this.getLevel());
         this.setText('count', 'wordsleft', left);
         this.setText('streak', 'streak', this.streak);
         this.setText('points', 'points', this.points);
@@ -531,7 +803,7 @@ class Round {
      *
      * @param {String} name the element's data-region.
      * @param {String} key
-     * @param {String|Number|Object} a
+     * @param {String|Number|Object} [a]
      */
     setText(name, key, a) {
         const element = this.get(name);
@@ -587,13 +859,42 @@ export const init = (regionid) => {
             round.aim(invader);
         }
     });
-    round.get('scene').addEventListener('keydown', (e) => {
-        const step = {ArrowLeft: -1, ArrowRight: 1}[e.key];
-        if (step && round.state === 'falling' && !round.paused) {
+    // With a mouse, a word is shot when the button goes down: it may have moved away when the button comes up.
+    round.get('group').addEventListener('pointerdown', (e) => {
+        const invader = e.target.closest('[data-action="shoot"]');
+        if (invader && e.pointerType === 'mouse' && e.button === 0) {
+            // The focus stays on the scene, for the keyboard.
             e.preventDefault();
-            round.moveAim(step);
+            round.shoot(invader);
         }
     });
+    document.addEventListener('keydown', (e) => {
+        const direction = {ArrowLeft: -1, ArrowRight: 1}[e.key];
+        if ((!direction && e.key !== ' ') || e.altKey || e.ctrlKey || e.metaKey || !round.isPlaying()
+                || e.target.closest('input, select, textarea, [contenteditable]')) {
+            return;
+        }
+        if (direction) {
+            e.preventDefault();
+            round.steer(direction);
+            if (round.invaders.includes(document.activeElement)) {
+                // The space bar now fires from the ship, not at the word that the Tab key went to.
+                round.focusScene();
+            }
+        } else if (!e.target.closest('a, button')) {
+            // The page does not scroll, even if the ship cannot fire now.
+            e.preventDefault();
+            if (!e.repeat) {
+                round.fire();
+            }
+        }
+    });
+    document.addEventListener('keyup', (e) => {
+        if ({ArrowLeft: -1, ArrowRight: 1}[e.key] === round.steering) {
+            round.steer(0);
+        }
+    });
+    window.addEventListener('blur', () => round.steer(0));
     // The words wait while the student looks at another page.
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {

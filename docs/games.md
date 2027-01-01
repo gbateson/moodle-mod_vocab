@@ -376,6 +376,21 @@ Doing a crossword:
 "Word Invaders" (`vocabgame_invaders`) is a game for the recognize stage. A clue is shown, and
 four words fall. Students shoot the word that matches the clue, before the words land.
 
+- **Controls.** The left and right arrow keys move the ship, and the space bar fires straight up, at
+  the lowest word above the ship. A shot that hits no word is not scored. Students can also click or
+  tap a word. For screen readers, and students who cannot aim, the Tab key goes to each word, and
+  Enter shoots it. The start screen shows the controls, without the keys on phones and tablets.
+- **Levels** depend on the number of the word in the round. They are announced, and a word that
+  comes back is at the level that the student has reached.
+
+  | Level | Words | Speed | Paths | Words that fall |
+  | --- | --- | --- | --- | --- |
+  | 1 | 1-2 | as chosen | straight | 4 |
+  | 2 | 3-4 | as chosen | curvy | 4 |
+  | 3 | 5-6 | faster | curvy | 4 |
+  | 4 | 7 or more | faster | all directions | 6, or 5 on phones |
+
+  With "Not falling", the words do not move at any level.
 - **Clues.** Each word gets one: its definition, its gloss, a sample sentence with a gap, or its
   audio. Teachers choose which of these are used. It may be another one in the next round.
 - **The words that fall** are other words of the activity, first those with the same part of
@@ -391,7 +406,6 @@ four words fall. Students shoot the word that matches the clue, before the words
   do not fall at first. Students can pause, and the game pauses when the page is hidden.
 - **Points** are for quick shots, and for right shots in a row. They are only for fun: they are not
   saved, and there are no rankings or lives.
-- **Keyboard.** The arrow keys choose a word, and Enter shoots it.
 
 ### Games in the Moodle app
 

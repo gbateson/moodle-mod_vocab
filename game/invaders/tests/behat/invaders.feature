@@ -48,15 +48,18 @@ Feature: Shoot the falling words of a Vocabulary activity
     Given I am on the "vocab1" "Activity" page logged in as "student1"
     When I click on "Word Invaders" "link"
     Then I should see "shoot the word that matches it"
+    And I should see "Move left and right"
+    And I should see "Or click or tap a word"
     When I set the field "Speed" to "Not falling"
     And I press "Start"
     Then "doctor" "button" should be visible
     And I should see "Words left: 1"
     And I should not see "shoot the word that matches it"
-    When I press "river"
+    And I should see "Level 1"
+    When I move the ship under "river" and fire
     And I wait "1" seconds
     Then the "aria-disabled" attribute of "river" "button" should contain "true"
-    When I press "doctor"
+    When I move the ship under "doctor" and fire
     Then I should see "Right this time:"
     And I should see "A person who helps sick people get better."
     # The word comes back, until the first shot is right. Pausing stops the game.
@@ -77,6 +80,38 @@ Feature: Shoot the falling words of a Vocabulary activity
     Then I should see "You shot 1 of 1 words with your first shot."
     When I press "Return to the activity"
     Then I should see "Completed" in the "region-main" "region"
+
+  @javascript
+  Scenario: The levels get more difficult
+    Given the following "mod_vocab > words" exist:
+      | vocab  | word    |
+      | vocab1 | apple   |
+      | vocab1 | school  |
+      | vocab1 | winter  |
+      | vocab1 | bicycle |
+    And the following "mod_vocab > dictionary senses" exist:
+      | word           | meaning | level | definition            | gloss |
+      | tea            | drink   | A1    | A hot drink.          | お茶    |
+      | river          | water   | A1    | Water that flows.     | 川     |
+      | photosynthesis | plants  | A1    | How plants make food. | 光合成   |
+      | apple          | fruit   | A1    | A round fruit.        | りんご   |
+      | school         | place   | A1    | A place to learn.     | 学校    |
+      | winter         | season  | A1    | The cold season.      | 冬     |
+      | bicycle        | vehicle | A1    | It has two wheels.    | 自転車   |
+    And I am on the "vocab1" "vocabtool_dictionary > Dictionary" page logged in as "manager1"
+    And I press "Approve all drafts"
+    And I click on "Yes" "button" in the "Confirmation" "dialogue"
+    And I am on the "vocab1" "Activity" page logged in as "student1"
+    And I click on "Word Invaders" "link"
+    And I set the field "Speed" to "Slow"
+    And I press "Start"
+    Then 4 falling words should be easy to see
+    When I shoot the right words until level 2 of "Word Invaders"
+    Then 4 falling words should be easy to see
+    When I shoot the right words until level 3 of "Word Invaders"
+    And I shoot the right words until level 4 of "Word Invaders"
+    And I wait "1" seconds
+    Then 6 falling words should be easy to see
 
   @javascript
   Scenario: The words land in the Moodle app, which gives the game no session

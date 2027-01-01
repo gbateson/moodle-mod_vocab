@@ -24,13 +24,13 @@
     * attemptid - the round
     * playurl - the page that starts another round
     * speeds - value, name, selected
-    * invaders - a list with an item for each word that falls at the same time
+    * invaders - a list with an item for each word that can fall at the same time
     * words - see vocabgame_invaders/word
     * wordlang, glosslang
 
     Example context (json):
     {
-        "regionid": "vocabgame-invaders-1", "attemptid": 1, "playurl": "#", "words": [], "invaders": [1, 2, 3, 4],
+        "regionid": "vocabgame-invaders-1", "attemptid": 1, "playurl": "#", "words": [], "invaders": [1, 2, 3, 4, 5, 6],
         "speeds": [{"value": "still", "name": "Not falling", "selected": false}, {"value": "slow", "name": "Slow", "selected": true}],
         "wordlang": "en", "glosslang": "ja"
     }
@@ -38,6 +38,7 @@
 <div id="{{regionid}}" class="vocabgame-invaders mb-3" data-attemptid="{{attemptid}}">
     <div data-region="game">
         <div class="vocabgame-invaders-bar">
+            <span data-region="levelnumber"></span>
             <span data-region="count"></span>
             <span data-region="streak"></span>
             <span data-region="points"></span>
@@ -50,8 +51,9 @@
             {{/words}}
         </div>
         <span class="sr-only visually-hidden" role="status" data-region="status"></span>
-        <div class="vocabgame-invaders-scene" data-region="scene">
-            <div class="vocabgame-invaders-group" data-region="group" role="group" aria-label="{{#str}} fallingwords, vocabgame_invaders {{/str}}" lang="{{wordlang}}" hidden>
+        <div class="vocabgame-invaders-scene" data-region="scene" tabindex="-1">
+            <div class="vocabgame-invaders-group" data-region="group" role="group"
+                aria-label="{{#str}} fallingwords, vocabgame_invaders {{/str}}" lang="{{wordlang}}" hidden>
                 {{#invaders}}
                 <button type="button" class="vocabgame-invaders-invader" data-action="shoot">
                     <svg viewBox="0 0 44 32" aria-hidden="true" focusable="false">
@@ -71,8 +73,32 @@
                     <path d="M10 34 H18 V36 H10 Z M30 34 H38 V36 H30 Z" fill="#ffcb2e"/>
                 </svg>
             </span>
+            <div class="vocabgame-invaders-level" data-region="level" hidden>
+                <p class="h2 mb-1" data-region="levelname"></p>
+                <p class="mb-0" data-region="levelhint"></p>
+            </div>
             <div class="vocabgame-invaders-menu" data-region="menu">
                 <p class="h5 mb-0" data-region="paused" hidden>{{#str}} paused, vocabgame_invaders {{/str}}</p>
+                <ul class="list-unstyled mb-0 vocabgame-invaders-controls">
+                    <li class="vocabgame-invaders-keys">
+                        <span aria-hidden="true"><kbd>&larr;</kbd> <kbd>&rarr;</kbd></span>
+                        <span>{{#str}} controlmove, vocabgame_invaders {{/str}}</span>
+                    </li>
+                    <li class="vocabgame-invaders-keys">
+                        <span aria-hidden="true"><kbd class="vocabgame-invaders-space">{{#str}} spacebar, vocabgame_invaders {{/str}}</kbd></span>
+                        <span>{{#str}} controlfire, vocabgame_invaders {{/str}}</span>
+                    </li>
+                    <li>
+                        <span aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="28" height="28" focusable="false">
+                                <path d="M5 2 L5 19 L9.5 15 L12.5 22 L15.5 20.7 L12.6 14 L18.5 13.5 Z" fill="#fff"/>
+                            </svg>
+                        </span>
+                        <span class="vocabgame-invaders-click">{{#str}} controlclick, vocabgame_invaders {{/str}}</span>
+                        <span class="vocabgame-invaders-tap">{{#str}} controltap, vocabgame_invaders {{/str}}</span>
+                    </li>
+                    <li class="sr-only visually-hidden">{{#str}} controltab, vocabgame_invaders {{/str}}</li>
+                </ul>
                 <label class="mb-0">
                     {{#str}} choosespeed, vocabgame_invaders {{/str}}
                     <select class="custom-select form-select w-auto d-inline-block" data-action="speed">

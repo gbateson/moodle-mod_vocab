@@ -27,6 +27,6 @@ defined('MOODLE_INTERNAL') || die();
 $plugin->component = 'vocabgame_invaders';
 $plugin->maturity  = MATURITY_ALPHA;
 $plugin->requires  = 2021051700; // Moodle 3.11.
-$plugin->version   = 2027010200;
-$plugin->release   = '2027-01-02 (00)';
+$plugin->version   = 2027010300;
+$plugin->release   = '2027-01-03 (00)';
 $plugin->dependencies = ['mod_vocab' => 2027010106];

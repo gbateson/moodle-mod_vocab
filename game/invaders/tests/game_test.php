@@ -88,13 +88,15 @@ final class game_test extends \advanced_testcase {
             8 => ['gloss' => '古い'] + $sense,
         ];
         $chosen = game::choose_others(1, $words, $senses, '7');
-        $this->assertCount(3, $chosen);
+        $this->assertCount(4, $chosen);
         $this->assertEqualsCanonicalizing([5, 8], array_slice($chosen, 0, 2));
-        $this->assertContains($words[$chosen[2]], ['run', 'eat']);
+        $this->assertEqualsCanonicalizing(['run', 'eat'], [$words[$chosen[2]], $words[$chosen[3]]]);
         $this->assertSame($chosen, game::choose_others(1, $words, $senses, '7'), 'They are the same each time.');
         // The word "run" is in the list twice, but only falls once.
         $chosen = array_map(fn($id) => $words[$id], game::choose_others(1, [1 => 'big', 6 => 'run', 9 => 'run'], $senses, '7'));
         $this->assertSame(['run'], $chosen);
+        $words = array_combine(range(1, 9), range('a', 'i'));
+        $this->assertCount(game::INVADERS - 1, game::choose_others(1, $words, [], '7'));
     }
 
     /**
@@ -110,11 +112,11 @@ final class game_test extends \advanced_testcase {
         $this->assertSame(['Sentence'], array_column($words['go']['clues'], 'name'));
         $this->assertSame(['Definition'], array_column($words['tea']['clues'], 'name'), 'It has no sentence.');
         $choices = json_decode($words['go']['choices'], true);
-        $this->assertCount(4, $choices);
+        $this->assertCount(5, $choices);
         $this->assertSame(['id' => $this->ids['go'], 'word' => 'go'], $choices[0]);
         $this->assertSame([false, true, false, false], array_column($data['speeds'], 'selected'));
         $html = $OUTPUT->render_from_template('vocabgame_invaders/invaders', $data + ['regionid' => 'test']);
-        $this->assertSame(4, substr_count($html, 'data-action="shoot"'));
+        $this->assertSame(game::INVADERS, substr_count($html, 'data-action="shoot"'));
         $this->assertSame(2, substr_count($html, 'data-region="word"'));
     }
 

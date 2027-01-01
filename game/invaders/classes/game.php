@@ -58,8 +58,8 @@ class game extends \mod_vocab\roundgame {
     /** The default speed. */
     const DEFAULT_SPEED = 'normal';
 
-    /** How many words fall at the same time. */
-    const INVADERS = 4;
+    /** How many words can fall at the same time. At the first levels, there are fewer (see amd/src/invaders.js). */
+    const INVADERS = 6;
 
     /** The choices for the number of words in a round. */
     const WORD_COUNTS = [5, 10, 15, 20];
@@ -224,7 +224,8 @@ class game extends \mod_vocab\roundgame {
     }
 
     /**
-     * Choose the words that fall with a word. A word that the clue may also fit, e.g. a synonym, is not used.
+     * Choose the words that fall with a word, the most difficult first. A word that the clue may also fit,
+     * e.g. a synonym, is not used.
      *
      * @param int $id word instance id.
      * @param string[] $words word instance id => word, for all the words in the activity.
