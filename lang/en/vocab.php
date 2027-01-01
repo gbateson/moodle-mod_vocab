@@ -31,6 +31,7 @@ $string['activityname_help'] = 'This is the name of the Vocabulary activity. The
 $string['activityopen'] = 'Activity opens';
 $string['activityopen_help'] = 'Students can access this activity starting from this date and time. Before this date and time, the activity will be closed.';
 $string['addgame'] = 'Add a game';
+$string['addgameatstage'] = 'Add a game: {$a}';
 $string['addinggame'] = 'Adding a {$a} game';
 $string['addnewkey'] = 'Add a new key';
 $string['ai_generated'] = 'AI';
@@ -250,11 +251,13 @@ $string['nocompletion'] = 'No completion information';
 $string['nocoursefooter'] = 'No course footer';
 $string['nodescription'] = 'No description';
 $string['nofooter'] = 'No footer';
+$string['nogamesatstage'] = 'No games yet';
 $string['nogamesforyou'] = 'There are no games to play yet.';
 $string['nogamesinstalled'] = 'No games are installed.';
-$string['nogamesyet'] = 'This activity has no games yet. Use the + button to add one.';
+$string['nogamesyet'] = 'This activity has no games yet. Use the + button of a stage to add one.';
 $string['nomissingfiles'] = 'No missing files were found.';
 $string['nonavbar'] = 'No navigation bar';
+$string['nostagesyet'] = 'This activity has no stages of learning yet. Choose them in the activity\'s settings, then add games here.';
 $string['notasks'] = 'There are currently no adhoc tasks awaiting execution.';
 $string['notitle'] = 'No title';
 $string['notstarted'] = 'Not started';
@@ -405,23 +408,28 @@ $string['speedtimeunit_help'] = 'The type of time units used to measure a single
 $string['stagecompletecount'] = 'Completed after';
 $string['stagecompleted'] = 'completed';
 $string['stagelearn'] = 'Learn';
+$string['stagelearn_desc'] = 'Meet the words';
 $string['stagelearn_help'] = 'Students meet each word: its meaning, sound, picture and use, e.g. with flashcards.
 
 At each stage, the status of each word is set by the number of successful interactions with it at that stage. After the number of successes in "Passed after", the word is passed, and is then offered at the next stage. After the number in "Completed after", it is completed, and is then no longer offered at this stage. A word is mastered when it is completed at every stage that is enabled.';
 $string['stagenotenabled'] = 'Stage not enabled';
+$string['stagenotenabled_desc'] = 'These games are at stages that this activity does not use, so students do not see them.';
 $string['stagenotstarted'] = 'not started';
 $string['stagepasscount'] = 'Passed after';
 $string['stagepassed'] = 'passed';
 $string['stageproduce'] = 'Produce';
+$string['stageproduce_desc'] = 'Use the word yourself';
 $string['stageproduce_help'] = 'Students use each word to communicate, e.g. in writing, speaking or a chat with an AI.
 
 At each stage, the status of each word is set by the number of successful interactions with it at that stage. After the number of successes in "Passed after", the word is passed, and is then offered at the next stage. After the number in "Completed after", it is completed, and is then no longer offered at this stage.';
 $string['stageprogress'] = '{$a->stage}: {$a->state}';
 $string['stagerecall'] = 'Recall';
+$string['stagerecall_desc'] = 'Bring the word to mind';
 $string['stagerecall_help'] = 'Students bring each word to mind without choices, e.g. by spelling it or filling a gap.
 
 At each stage, the status of each word is set by the number of successful interactions with it at that stage. After the number of successes in "Passed after", the word is passed, and is then offered at the next stage. After the number in "Completed after", it is completed, and is then no longer offered at this stage.';
 $string['stagerecognize'] = 'Recognize';
+$string['stagerecognize_desc'] = 'Pick out the right word';
 $string['stagerecognize_help'] = 'Students pick out each word from choices, e.g. in multiple-choice questions or by matching.
 
 At each stage, the status of each word is set by the number of successful interactions with it at that stage. After the number of successes in "Passed after", the word is passed, and is then offered at the next stage. After the number in "Completed after", it is completed, and is then no longer offered at this stage.';
@@ -429,6 +437,7 @@ $string['stages'] = 'Stages of learning';
 $string['stagesuccess'] = '1 success';
 $string['stagesuccesses'] = '{$a} successes';
 $string['stageuse'] = 'Enable';
+$string['stagewordspassed'] = '{$a->passed} of {$a->total} words passed';
 $string['subcategories'] = 'Subcategories';
 $string['subcategories_help'] = 'Use these checkboxes to specify a hierarchy of subcategories within the parent category into which you wish to put the AI-generated questions.
 

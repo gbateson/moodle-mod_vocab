@@ -37,6 +37,9 @@ if ($id) {
     $game = required_param('game', PARAM_PLUGIN); // The game to add, e.g. "quiz".
     $cm = get_coursemodule_from_id('vocab', $cmid, 0, false, MUST_EXIST);
     $params = ['cmid' => $cm->id, 'game' => $game];
+    if ($stage = optional_param('stage', '', PARAM_ALPHA)) {
+        $params['stage'] = $stage; // The stage that is chosen at first.
+    }
     $heading = 'addinggame';
 }
 

@@ -44,7 +44,7 @@ Feature: Guess the words of a Vocabulary activity to help a seedling grow
     And I click on "Yes" "button" in the "Confirmation" "dialogue"
     And I log out
     And I am on the "vocab1" "Activity" page logged in as "student1"
-    And I click on "Grow a Word (Recall)" "link"
+    And I click on "Grow a Word" "link"
     Then I should see "Words left: 1"
     And I should see "Drops of water left: 6"
     And I should not see "doctor"
@@ -93,8 +93,8 @@ Feature: Guess the words of a Vocabulary activity to help a seedling grow
   @javascript
   Scenario: A teacher adds the game in a popup
     Given I am on the "vocab1" "Activity" page logged in as "teacher1"
-    When I click on "Add a game" "link"
-    And I click on "Grow a Word" "link" in the "Add a game" "dialogue"
+    When I click on "Add a game: Recall" "link"
+    And I click on "Grow a Word" "link" in the "Add a game: Recall" "dialogue"
     And I set the field "Title" in the "Adding a Grow a Word game" "dialogue" to "My seedlings"
     And I click on "Save changes" "button" in the "Adding a Grow a Word game" "dialogue"
     Then I should see "My seedlings"

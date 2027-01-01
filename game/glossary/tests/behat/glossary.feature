@@ -47,7 +47,7 @@ Feature: Browse the words of a Vocabulary activity in a glossary
     Then I should see "items were approved."
     And I log out
     When I am on the "vocab1" "Activity" page logged in as "student1"
-    And I click on "Glossary (Learn)" "link"
+    And I click on "Glossary" "link"
     Then I should see "2 of 2 words"
     And I should see "A person who helps sick people get better." in the "doctor" "vocabgame_glossary > Word"
     And I should see "私の母は医者です。" in the "doctor" "vocabgame_glossary > Word"
@@ -82,8 +82,8 @@ Feature: Browse the words of a Vocabulary activity in a glossary
   @javascript
   Scenario: A teacher adds a glossary in a popup
     Given I am on the "vocab1" "Activity" page logged in as "teacher1"
-    When I click on "Add a game" "link"
-    And I click on "Glossary" "link" in the "Add a game" "dialogue"
+    When I click on "Add a game: Learn" "link"
+    And I click on "Glossary" "link" in the "Add a game: Learn" "dialogue"
     And I set the field "Title" in the "Adding a Glossary game" "dialogue" to "My word list"
     And I click on "Save changes" "button" in the "Adding a Glossary game" "dialogue"
     Then I should see "My word list"

@@ -153,7 +153,20 @@ page, not in its settings form (see plan-manage-games.md). A new activity has
 no games. A game that has been played is hidden, not deleted, so that
 students' scores are kept.
 
-On the activity's page, students see a button for each game instance:
+On the activity's page, the games are in a section for each stage, in the order
+of the stages. Each section has a number, a short description and its own colour
+and, for students, shows how many of the words they have passed at that stage. A
+suggested title does not repeat the stage there, e.g. "Quiz", but it does in
+reports and wherever a game appears by itself, e.g. "Quiz (Recall)". The Moodle
+app lists the games in the same way.
+
+- Students do not see a stage that has no games.
+- Teachers see every stage that the activity uses, each with a "+" button that
+  adds a game at that stage. Games can be dragged to a new position in the same
+  stage; the stage itself is changed in the game's settings. Games at stages that
+  the activity does not use are in a grey section at the end.
+
+Students see a tile for each game instance:
 
 - enabled, if the game has words available at its stage, with the materials
   that it needs;

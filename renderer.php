@@ -714,6 +714,7 @@ class mod_vocab_renderer extends plugin_renderer_base {
     /**
      * Show the games: for teachers, tiles that they can manage (see view_games_manage());
      * for students, a tile for each game, which they can click to play it.
+     * The tiles are grouped by stage of learning, in the order of the stages.
      *
      * @return string an HTML string.
      */
@@ -724,11 +725,11 @@ class mod_vocab_renderer extends plugin_renderer_base {
 
         $games = $this->get_games();
         $colors = $this->get_colors('#bbddff', '#1144ff', count($games));
-        $tiles = [];
+        $tiles = []; // The tiles at each stage.
         foreach (array_values($games) as $i => $game) {
             // As before, the text is white on the darker half of the colors.
             $textcolor = ($i < (count($games) / 2) ? 'black' : 'white');
-            $tiles[] = [
+            $tiles[$game->stage][] = [
                 'title' => $game->label,
                 'url' => ($game->url instanceof moodle_url ? $game->url->out(false) : $game->url),
                 'disabled' => !empty($game->disabled),
@@ -737,7 +738,51 @@ class mod_vocab_renderer extends plugin_renderer_base {
                 'style' => $this->tile_style($colors[$i], $textcolor, $game->tileurl ?? null),
             ];
         }
-        return $this->render_from_template('mod_vocab/game_tiles', ['tiles' => $tiles]);
+        // Students do not see a stage that has no games.
+        $sections = [];
+        foreach ($this->get_stage_sections() as $stage => $section) {
+            if (isset($tiles[$stage])) {
+                $sections[] = $section + ['tiles' => $tiles[$stage]];
+            }
+        }
+        return $this->render_from_template('mod_vocab/game_tiles', ['sections' => $sections]);
+    }
+
+    /**
+     * Get the headings of the sections in which games are shown: one for each stage
+     * that the activity uses, in the order of the stages.
+     *
+     * @return array stage => [stage, number, name, description, count], where count says
+     *      how many words the student has passed. It is '' for teachers, and if there are no words.
+     */
+    public function get_stage_sections(): array {
+        $plugin = 'mod_vocab';
+        $passed = [];
+        $total = 0;
+        if ($this->vocab->is_demo()) {
+            $stages = \mod_vocab\progress::STAGES;
+        } else {
+            $progress = $this->get_progress();
+            $stages = array_keys($progress->get_stages());
+            if (!$this->vocab->can_manage()) {
+                $passed = $progress->get_passed_counts($this->get_userid());
+                $total = count($progress->get_words());
+            }
+        }
+        $sections = [];
+        foreach ($stages as $i => $stage) {
+            $sections[$stage] = [
+                'stage' => $stage,
+                'number' => $i + 1,
+                'name' => \mod_vocab\progress::get_stage_name($stage),
+                'description' => get_string('stage' . $stage . '_desc', $plugin),
+                'count' => $total ? get_string('stagewordspassed', $plugin, [
+                    'passed' => $passed[$stage],
+                    'total' => $total,
+                ]) : '',
+            ];
+        }
+        return $sections;
     }
 
     /**
@@ -763,6 +808,8 @@ class mod_vocab_renderer extends plugin_renderer_base {
      * With JavaScript (amd/src/managegames.js), the settings open in a popup,
      * tiles can be dragged to new positions or to the trash, and the other
      * actions are done without leaving the page.
+     * The tiles are grouped by stage, as for students. A game at a stage that the
+     * activity does not use is in a section at the end.
      *
      * @return string HTML
      */
@@ -785,7 +832,7 @@ class mod_vocab_renderer extends plugin_renderer_base {
             $attempts = $DB->get_records_sql_menu($sql, $params);
         }
 
-        $tiles = [];
+        $tiles = []; // The tiles in each section: a stage, or "" for games at stages that are not used.
         $colors = $this->get_colors('#bbddff', '#1144ff', count($instances));
         foreach (array_values($instances) as $i => $instance) {
             if (!$game = \mod_vocab\gamebase::create($vocab, $cm, $instance)) {
@@ -794,22 +841,19 @@ class mod_vocab_renderer extends plugin_renderer_base {
             $title = $game->get_label();
             // As for students' buttons, the text is white on the darker half of the colors.
             $textcolor = ($i < count($instances) / 2 ? 'black' : 'white');
-            if (empty($instance->enabled)) {
-                $status = get_string('hiddenfromstudents');
-            } else if (!isset($stages[$instance->stage])) {
-                $status = get_string('stagenotenabled', $plugin);
-            } else {
-                $status = '';
-            }
+            $used = isset($stages[$instance->stage]);
+            $status = (empty($instance->enabled) ? get_string('hiddenfromstudents') : '');
             $problems = array_map('strip_tags', $game->get_problems());
-            $tiles[] = [
+            $tiles[$used ? $instance->stage : ''][] = [
                 'id' => $instance->id,
                 'title' => $title,
+                // The heading of the section shows the stage, unless the stage is not used.
+                'label' => $used ? $game->get_short_label() : $title,
                 'gametitle' => $game::get_title(),
                 'enabled' => (int) $instance->enabled,
                 'attempts' => (int) ($attempts[$instance->id] ?? 0),
                 'status' => $status,
-                'dimmed' => ($status !== ''),
+                'dimmed' => ($status !== '' || !$used),
                 'problems' => implode(' ', $problems),
                 'warningicon' => $problems ? $this->pix_icon('i/warning', implode(' ', $problems)) : '',
                 'editurl' => (new moodle_url('/mod/vocab/game/edit.php', ['id' => $instance->id]))->out(false),
@@ -822,17 +866,46 @@ class mod_vocab_renderer extends plugin_renderer_base {
             ];
         }
 
+        // These are too long to be arguments of js_call_amd().
+        $choices = $this->game_choices($cm->id);
+
+        $sections = [];
+        foreach ($this->get_stage_sections() as $stage => $section) {
+            $addurl = '';
+            if (array_filter($choices, fn($choice) => in_array($stage, $choice['stages']))) {
+                $addurl = (new moodle_url('/mod/vocab/game/add.php', ['cmid' => $cm->id, 'stage' => $stage]))->out(false);
+            }
+            $sections[] = $section + [
+                'tiles' => $tiles[$stage] ?? [],
+                'hastiles' => !empty($tiles[$stage]),
+                'addurl' => $addurl,
+                'addtitle' => get_string('addgameatstage', $plugin, $section['name']),
+            ];
+        }
+        if (!empty($tiles[''])) {
+            $sections[] = [
+                'stage' => 'unused',
+                'number' => '',
+                'name' => get_string('stagenotenabled', $plugin),
+                'description' => get_string('stagenotenabled_desc', $plugin),
+                'count' => '',
+                'tiles' => $tiles[''],
+                'hastiles' => true,
+                'addurl' => '',
+                'addtitle' => '',
+            ];
+        }
+
         $regionid = html_writer::random_id('vocab-games-');
         $this->page->requires->js_call_amd('mod_vocab/managegames', 'init', [$regionid]);
         return $this->render_from_template('mod_vocab/game_manager', [
             'regionid' => $regionid,
             'vocabid' => $vocab->id,
             'cmid' => $cm->id,
-            'tiles' => $tiles,
-            'hastiles' => !empty($tiles),
-            // These are too long to be arguments of js_call_amd().
-            'choices' => json_encode($this->game_choices($cm->id)),
-            'addurl' => (new moodle_url('/mod/vocab/game/add.php', ['cmid' => $cm->id]))->out(false),
+            'sections' => $sections,
+            'message' => $tiles ? '' : get_string($stages ? 'nogamesyet' : 'nostagesyet', $plugin),
+            'hasgames' => !empty($tiles),
+            'choices' => json_encode($choices),
             'addicon' => $this->pix_icon('t/add', ''),
             'trashicon' => $this->pix_icon('t/delete', ''),
         ]);
@@ -843,11 +916,16 @@ class mod_vocab_renderer extends plugin_renderer_base {
      * (templates/game_chooser.mustache).
      *
      * @param int $cmid the course module id.
-     * @return array of games: name, title, description (HTML), url, hasimage and style.
+     * @param string $stage only the games that can be used at this stage, or '' for all games.
+     * @return array of games: name, title, description (HTML), stages, url, hasimage and style.
      */
-    public function game_choices(int $cmid): array {
+    public function game_choices(int $cmid, string $stage = ''): array {
         $choices = [];
         foreach (\mod_vocab\gamebase::get_games() as $name => $class) {
+            if ($stage !== '' && !in_array($stage, $class::get_supported_stages())) {
+                continue;
+            }
+            $params = ['cmid' => $cmid, 'game' => $name] + ($stage === '' ? [] : ['stage' => $stage]);
             $component = $class::get_component();
             $description = '';
             if (get_string_manager()->string_exists('pluginname_help', $component)) {
@@ -857,7 +935,8 @@ class mod_vocab_renderer extends plugin_renderer_base {
                 'name' => $name,
                 'title' => $class::get_title(),
                 'description' => $description,
-                'url' => (new moodle_url('/mod/vocab/game/edit.php', ['cmid' => $cmid, 'game' => $name]))->out(false),
+                'stages' => $class::get_supported_stages(),
+                'url' => (new moodle_url('/mod/vocab/game/edit.php', $params))->out(false),
                 'hasimage' => !empty($class::get_tile_url()),
                 'style' => $this->tile_style('#bbddff', 'black', $class::get_tile_url()),
             ];
@@ -913,9 +992,10 @@ class mod_vocab_renderer extends plugin_renderer_base {
     }
 
     /**
-     * get_games
+     * Get the games that a student can see, in the order that the teacher gave them.
      *
-     * @return string an HTML string.
+     * @return \stdClass[] with name, stage, label (without the stage, unless the teacher typed it), url and,
+     *      except in a demo, title (with the stage), tileurl, disabled, reason, instanceid and game.
      */
     public function get_games() {
         $games = [];
@@ -923,6 +1003,7 @@ class mod_vocab_renderer extends plugin_renderer_base {
             for ($i = 0; $i < rand(1, 20); $i++) {
                 $games[] = (object)[
                     'name' => "vocabgame_$i",
+                    'stage' => \mod_vocab\progress::STAGES[$i % count(\mod_vocab\progress::STAGES)],
                     'label' => 'Vocabulary game ' . ($i + 1),
                     'url' => '#',
                 ];
@@ -942,13 +1023,15 @@ class mod_vocab_renderer extends plugin_renderer_base {
                     continue;
                 }
                 [$playable, $reason] = $progress->get_game_state($game, $userid);
-                $label = $game->get_label();
+                $label = $game->get_short_label();
                 if (\mod_vocab\progress::get_unfinished_attempt($instance->id, $userid)) {
                     $label .= ' - ' . $this->vocab->get_string('gameresume');
                 }
                 $games[] = (object) [
                     'name' => $game->get_component(),
+                    'stage' => $instance->stage,
                     'label' => $label,
+                    'title' => $game->get_label(),
                     'url' => $game->get_url(),
                     'tileurl' => $game::get_tile_url(),
                     'disabled' => !$playable,

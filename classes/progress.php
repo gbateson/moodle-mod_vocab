@@ -378,6 +378,22 @@ class progress {
     }
 
     /**
+     * Count the words that a student has passed at each stage of the activity.
+     *
+     * @param int $userid
+     * @return int[] stage => number of words, in the order of the stages.
+     */
+    public function get_passed_counts(int $userid): array {
+        $progress = $this->get_progress($userid);
+        $ids = array_keys($this->get_words());
+        $counts = [];
+        foreach (array_keys($this->get_stages()) as $stage) {
+            $counts[$stage] = count(array_filter($ids, fn($id) => self::is_passed($progress, $id, $stage)));
+        }
+        return $counts;
+    }
+
+    /**
      * Get statistics about each word in the word list, from everyone's games in this activity.
      *
      * @param \context $context the activity's context, in which students are enrolled.

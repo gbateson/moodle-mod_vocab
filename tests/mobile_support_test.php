@@ -175,6 +175,12 @@ final class mobile_support_test extends \advanced_testcase {
         $this->assertSame(2, substr_count($html, 'mobile_view_game'));
         $this->assertStringNotContainsString('play.php', $html);
 
+        // They are listed by stage. The stage is in the title of the game's own page.
+        $this->assertStringContainsString('mod_vocab-stage-recall', $html);
+        $this->assertStringContainsString(get_string('stagerecall_desc', 'mod_vocab'), $html);
+        $this->assertStringContainsString('<p class="item-heading">Memory</p>', $html);
+        $this->assertStringContainsString('title="Memory (Recall)"', $html);
+
         // Nothing is listed when the activity is closed.
         $DB->set_field('vocab', 'activityopen', time() - DAYSECS, ['id' => $this->vocab->id]);
         $this->assertStringContainsString('mobile_view_game', $gethtml(), 'It is open.');

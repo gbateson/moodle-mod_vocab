@@ -46,7 +46,7 @@ Feature: Revise the words of a Vocabulary activity with flashcards
     And I click on "Yes" "button" in the "Confirmation" "dialogue"
     And I log out
     And I am on the "vocab1" "Activity" page logged in as "student1"
-    And I click on "Flashcards (Learn)" "link"
+    And I click on "Flashcards" "link"
     Then I should see "Cards left: 2"
     And I should not see "医者"
     And I should not see "夢"
@@ -78,8 +78,8 @@ Feature: Revise the words of a Vocabulary activity with flashcards
   @javascript
   Scenario: A teacher adds flashcards in a popup
     Given I am on the "vocab1" "Activity" page logged in as "teacher1"
-    When I click on "Add a game" "link"
-    And I click on "Flashcards" "link" in the "Add a game" "dialogue"
+    When I click on "Add a game: Learn" "link"
+    And I click on "Flashcards" "link" in the "Add a game: Learn" "dialogue"
     And I set the field "Title" in the "Adding a Flashcards game" "dialogue" to "My cards"
     And I set the field "Flashcards: front of the cards" in the "Adding a Flashcards game" "dialogue" to "Audio of the word"
     And I set the field "Flashcards: audio" in the "Adding a Flashcards game" "dialogue" to "No audio"

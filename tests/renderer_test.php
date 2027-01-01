@@ -70,7 +70,7 @@ final class renderer_test extends \advanced_testcase {
         }
         $this->assertStringContainsString(get_string('hiddenfromstudents'), $html);
         $this->assertStringContainsString(get_string('stagenotenabled', 'mod_vocab'), $html);
-        $this->assertStringContainsString('/mod/vocab/game/add.php?cmid=', $html);
+        $this->assertMatchesRegularExpression('~/mod/vocab/game/add\.php\?cmid=\d+&amp;stage=recognize"~', $html);
         $this->assertStringContainsString('enabled=1', $html); // The "Show game" item of the hidden game.
 
         // The quiz game has a picture, on teachers' and students' tiles.
@@ -86,7 +86,60 @@ final class renderer_test extends \advanced_testcase {
     }
 
     /**
-     * A teacher sees a message when the activity has no games yet.
+     * The games are in a section for each stage, in the order of the stages.
+     */
+    public function test_stage_sections(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $vocab = $generator->create_module('vocab', ['course' => $course->id]);
+        $generator->get_plugin_generator('mod_vocab')->add_words($vocab->id, ['apple', 'banana', 'cherry']);
+        progress::save_stages($vocab->id, [
+            progress::STAGE_LEARN => [1, 1],
+            progress::STAGE_RECOGNIZE => [1, 1],
+            progress::STAGE_RECALL => [1, 1],
+        ]);
+        progress::add_game_instance($vocab->id, 'quiz', progress::STAGE_RECALL);
+        progress::add_game_instance($vocab->id, 'quiz', progress::STAGE_LEARN, [], 'Quiz (Learn)');
+        progress::add_game_instance($vocab->id, 'quiz', progress::STAGE_PRODUCE);
+        $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        $student = $generator->create_and_enrol($course, 'student');
+        $DB->insert_record('vocab_word_stages', (object) [
+            'wordinstanceid' => $DB->get_field_sql('SELECT MIN(id) FROM {vocab_word_instances} WHERE vocabid = ?', [$vocab->id]),
+            'userid' => $student->id,
+            'stage' => progress::STAGE_LEARN,
+            'successcount' => 1,
+            'timepassed' => time(),
+        ]);
+        $getstages = function (string $html): array {
+            preg_match_all('~<section class="vocab-stage vocab-stage-(\w+)"~', $html, $matches);
+            return $matches[1];
+        };
+        $gettitles = function (string $html): array {
+            preg_match_all('~vocab-game-title"[^>]*>([^<]*)<~', $html, $matches);
+            return $matches[1];
+        };
+        $getcount = fn($passed) => get_string('stagewordspassed', 'mod_vocab', ['passed' => $passed, 'total' => 3]);
+
+        // Students see the stages that have games, and how many words they have passed.
+        // A suggested title does not repeat the stage, but a title that the teacher typed is not changed.
+        $html = $this->view_games($course, $vocab, $student);
+        $this->assertSame(['learn', 'recall'], $getstages($html));
+        $this->assertSame(['Quiz (Learn)', 'Quiz'], $gettitles($html));
+        $this->assertSame(1, substr_count($html, $getcount(1)));
+        $this->assertSame(1, substr_count($html, $getcount(0)));
+
+        // Teachers see every stage that is used, and the games at other stages at the end.
+        $html = $this->view_games($course, $vocab, $teacher);
+        $this->assertSame(['learn', 'recognize', 'recall', 'unused'], $getstages($html));
+        $this->assertSame(['Quiz (Learn)', 'Quiz', 'Quiz (Produce)'], $gettitles($html));
+        $this->assertSame(1, substr_count($html, get_string('nogamesatstage', 'mod_vocab')));
+        $this->assertStringNotContainsString($getcount(0), $html);
+    }
+
+    /**
+     * A teacher sees a message when the activity has no games yet, or no stages.
      */
     public function test_no_games_yet(): void {
         $this->resetAfterTest();
@@ -94,8 +147,11 @@ final class renderer_test extends \advanced_testcase {
         $course = $generator->create_course();
         $vocab = $generator->create_module('vocab', ['course' => $course->id]);
         $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        progress::save_stages($vocab->id, []);
         $html = $this->view_games($course, $vocab, $teacher);
-        $this->assertStringContainsString(get_string('nogamesyet', 'mod_vocab'), $html);
+        $this->assertStringContainsString(s(get_string('nostagesyet', 'mod_vocab')), $html);
+        progress::save_stages($vocab->id, [progress::STAGE_RECALL => [1, 1]]);
+        $this->assertStringContainsString(get_string('nogamesyet', 'mod_vocab'), $this->view_games($course, $vocab, $teacher));
     }
 
     /**

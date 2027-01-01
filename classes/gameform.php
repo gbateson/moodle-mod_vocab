@@ -21,7 +21,8 @@ namespace mod_vocab;
  * the game's own settings. The same form is shown in a popup on the activity's
  * page (core_form/modalform) and, without JavaScript, on game/edit.php.
  *
- * To add a game, the form is given "cmid" and "game" (e.g. "quiz").
+ * To add a game, the form is given "cmid" and "game" (e.g. "quiz"), and maybe
+ * "stage", the stage that is chosen at first.
  * To edit a game, it is given "id", the id of the game instance.
  *
  * @package    mod_vocab
@@ -225,6 +226,11 @@ class gameform extends \core_form\dynamic_form {
             $data['title'] = ($instance->title === '' ? $target->class::get_default_title($instance->stage) : $instance->title);
         } else {
             $data['id'] = 0;
+            $stage = $this->optional_param('stage', '', PARAM_ALPHA);
+            if (array_key_exists($stage, $this->get_stage_menu())) {
+                $data['stage'] = $stage;
+                $data['title'] = $target->class::get_default_title($stage);
+            }
         }
         $this->set_data($data);
     }

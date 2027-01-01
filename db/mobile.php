@@ -43,7 +43,7 @@ $addons = [
                 'method' => 'mobile_view_activity',
                 'styles' => [
                     'url' => $CFG->wwwroot . '/mod/vocab/mobile/styles.css',
-                    'version' => 2, // Bumping this will regenerate CSS - maybe.
+                    'version' => 3, // Bumping this will regenerate CSS - maybe.
                 ],
             ],
         ],

@@ -7,3 +7,23 @@
 .mod_vocab-game iframe {
     min-height: 200px;
 }
+
+/* The games are listed by stage of learning. Each stage has its own colour, as in styles.css. */
+.mod_vocab-stage {
+    border-inline-start: 6px solid #495057;
+}
+.mod_vocab-stage h2 {
+    font-weight: bold;
+}
+.mod_vocab-stage-learn {
+    border-inline-start-color: #146c43;
+}
+.mod_vocab-stage-recognize {
+    border-inline-start-color: #0a58ca;
+}
+.mod_vocab-stage-recall {
+    border-inline-start-color: #6f42c1;
+}
+.mod_vocab-stage-produce {
+    border-inline-start-color: #a34700;
+}

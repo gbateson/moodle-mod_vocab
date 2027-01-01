@@ -53,7 +53,7 @@ const callFunction = (methodname, args) => fetchMany([{methodname, args}])[0];
 /**
  * Open a game's settings form in a popup, and reload the page when it is saved.
  *
- * @param {Object} args "id" to edit a game, or "cmid" and "game" to add one.
+ * @param {Object} args "id" to edit a game, or "cmid", "game" and "stage" to add one.
  * @param {String} titlekey the string for the popup's title: "addinggame" or "editinggame".
  * @param {String} gametitle the name of the game, e.g. "Quiz".
  * @param {HTMLElement} returnfocus
@@ -70,20 +70,21 @@ const openForm = (args, titlekey, gametitle, returnfocus) => {
 };
 
 /**
- * Show the games that can be added, as tiles in a popup. Choosing a game opens
- * the settings form for a new game of that type.
+ * Show the games that can be added at a stage, as tiles in a popup. Choosing a game
+ * opens the settings form for a new game of that type, at that stage.
  *
  * @param {String} cmid
- * @param {Object[]} games for templates/game_chooser.mustache.
- * @param {HTMLElement} returnfocus
+ * @param {Object[]} games for templates/game_chooser.mustache, and the stages at which each can be used.
+ * @param {HTMLElement} button the button that was clicked: it has the stage.
  */
-const openChooser = async(cmid, games, returnfocus) => {
+const openChooser = async(cmid, games, button) => {
+    const stage = button.dataset.stage;
     const modal = await Modal.create({
-        title: getString('addgame', 'mod_vocab'),
-        body: Templates.render('mod_vocab/game_chooser', {games}),
+        title: button.title,
+        body: Templates.render('mod_vocab/game_chooser', {games: games.filter((game) => game.stages.includes(stage))}),
         large: true,
         removeOnClose: true,
-        returnElement: returnfocus,
+        returnElement: button,
     });
     modal.getRoot()[0].addEventListener('click', (e) => {
         const choice = e.target.closest('[data-action="choosegame"]');
@@ -92,7 +93,7 @@ const openChooser = async(cmid, games, returnfocus) => {
         }
         e.preventDefault();
         modal.destroy();
-        openForm({cmid: cmid, game: choice.dataset.game}, 'addinggame', choice.dataset.gametitle, returnfocus);
+        openForm({cmid: cmid, game: choice.dataset.game, stage: stage}, 'addinggame', choice.dataset.gametitle, button);
     });
     modal.show();
 };
@@ -157,6 +158,39 @@ const isOver = (element, pagex, pagey) => {
 };
 
 /**
+ * Let the tiles of one stage be dragged, to a new position in the same stage or to the trash.
+ * They are dragged by their handles, which can also be used with the keyboard.
+ *
+ * @param {HTMLElement} region the element that contains all the stages.
+ * @param {HTMLElement} list the tiles of the stage.
+ * @param {HTMLElement} trash
+ */
+const makeSortable = (region, list, trash) => {
+    const sortable = new SortableList(list, {moveHandlerSelector: '[data-drag-type="move"]'});
+    sortable.getElementName = (element) => $.Deferred().resolve(element.attr('data-title'));
+
+    $(list).on(SortableList.EVENTS.DRAGSTART, () => region.classList.add('vocab-games-dragging'));
+    $(list).on(SortableList.EVENTS.DRAGEND, () => region.classList.remove('vocab-games-dragging'));
+    $(list).on(SortableList.EVENTS.DROP, (e, info) => {
+        const tile = info.element[0];
+        if (isOver(trash, info.endX, info.endY)) {
+            // Put the tile back where it was, then ask whether to remove it.
+            if (info.sourceNextElement.length) {
+                info.sourceNextElement.before(info.element);
+            } else {
+                info.sourceList.append(info.element);
+            }
+            confirmDelete(tile);
+        } else if (info.positionChanged) {
+            // The order of all the games, stage by stage.
+            const ids = Array.from(region.querySelectorAll(SELECTORS.TILE)).map((t) => t.dataset.instanceid);
+            callFunction('mod_vocab_reorder_game_instances', {vocabid: region.dataset.vocabid, ids: ids})
+                .catch(Notification.exception);
+        }
+    });
+};
+
+/**
  * Set up the game tiles.
  *
  * @param {String} regionid the id of the element that contains the tiles.
@@ -166,13 +200,11 @@ export const init = (regionid) => {
     if (!region) {
         return;
     }
-    const vocabid = region.dataset.vocabid;
     const cmid = region.dataset.cmid;
     // The games that can be added, for templates/game_chooser.mustache.
     const games = JSON.parse(region.dataset.choices);
-    const list = region.querySelector(SELECTORS.LIST);
-    const trash = region.querySelector(SELECTORS.TRASH);
-    trash.classList.remove('d-none');
+    const trash = region.querySelector(SELECTORS.TRASH); // There is none if there are no games.
+    trash?.classList.remove('d-none');
 
     region.addEventListener('click', (e) => {
         const element = e.target.closest(SELECTORS.ACTION);
@@ -201,26 +233,5 @@ export const init = (regionid) => {
         }
     });
 
-    // Tiles are dragged by their handles, which can also be used with the keyboard.
-    const sortable = new SortableList(list, {moveHandlerSelector: '[data-drag-type="move"]'});
-    sortable.getElementName = (element) => $.Deferred().resolve(element.attr('data-title'));
-
-    $(list).on(SortableList.EVENTS.DRAGSTART, () => region.classList.add('vocab-games-dragging'));
-    $(list).on(SortableList.EVENTS.DRAGEND, () => region.classList.remove('vocab-games-dragging'));
-    $(list).on(SortableList.EVENTS.DROP, (e, info) => {
-        const tile = info.element[0];
-        if (isOver(trash, info.endX, info.endY)) {
-            // Put the tile back where it was, then ask whether to remove it.
-            if (info.sourceNextElement.length) {
-                info.sourceNextElement.before(info.element);
-            } else {
-                info.sourceList.append(info.element);
-            }
-            confirmDelete(tile);
-        } else if (info.positionChanged) {
-            const ids = Array.from(list.querySelectorAll(SELECTORS.TILE)).map((t) => t.dataset.instanceid);
-            callFunction('mod_vocab_reorder_game_instances', {vocabid: vocabid, ids: ids})
-                .catch(Notification.exception);
-        }
-    });
+    region.querySelectorAll(SELECTORS.LIST).forEach((list) => makeSortable(region, list, trash));
 };

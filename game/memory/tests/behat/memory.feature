@@ -45,7 +45,7 @@ Feature: Match the words of a Vocabulary activity in a memory game
     And I click on "Yes" "button" in the "Confirmation" "dialogue"
     And I log out
     And I am on the "vocab1" "Activity" page logged in as "student1"
-    And I click on "Memory (Learn)" "link"
+    And I click on "Memory" "link"
     Then I should see "Pairs left: 2"
     And I should not see "big"
     When I set the field "Match the words with" to "Synonym"
@@ -86,7 +86,7 @@ Feature: Match the words of a Vocabulary activity in a memory game
     And I click on "Yes" "button" in the "Confirmation" "dialogue"
     And I log out
     And I am on the "vocab1" "Activity" page logged in as "student1"
-    And I click on "Memory (Learn)" "link"
+    And I click on "Memory" "link"
     And I set the field "Match the words with" to "Translation"
     And I wait until the page is ready
     # The first time, the right card has not been seen, so it is not a mistake.
@@ -123,7 +123,7 @@ Feature: Match the words of a Vocabulary activity in a memory game
     And I click on "Yes" "button" in the "Confirmation" "dialogue"
     And I log out
     And I am on the "vocab1" "Activity" page logged in as "student1"
-    And I click on "Memory (Learn)" "link"
+    And I click on "Memory" "link"
     When I click on "//button[@data-text='cold']" "xpath_element"
     And I click on "Blank tile" "button"
     Then I should see "This tile doesn't match anything." in the "Blank tile" "dialogue"
@@ -134,8 +134,8 @@ Feature: Match the words of a Vocabulary activity in a memory game
   @javascript
   Scenario: A teacher adds a memory game in a popup
     Given I am on the "vocab1" "Activity" page logged in as "teacher1"
-    When I click on "Add a game" "link"
-    And I click on "Memory" "link" in the "Add a game" "dialogue"
+    When I click on "Add a game: Learn" "link"
+    And I click on "Memory" "link" in the "Add a game: Learn" "dialogue"
     And I set the field "Title" in the "Adding a Memory game" "dialogue" to "My pairs"
     And I set the field "Memory game: match the words with" in the "Adding a Memory game" "dialogue" to "Audio"
     And I set the field "Memory game: audio" in the "Adding a Memory game" "dialogue" to "No audio"

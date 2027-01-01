@@ -33,6 +33,7 @@ $string['activityname_help'] = 'これは語彙活動の名前です。名前は
 $string['activityopen'] = '活動の開始日時';
 $string['activityopen_help'] = '学生は、この日時以降にこの活動へアクセスできます。この日時以前は、活動は利用できません。';
 $string['addgame'] = 'ゲームを追加する';
+$string['addgameatstage'] = 'ゲームを追加する：{$a}';
 $string['addinggame'] = '{$a}ゲームを追加';
 $string['addnewkey'] = '新しいキーを追加';
 $string['ai_generated'] = 'AI';
@@ -252,11 +253,13 @@ $string['nocompletion'] = '完了情報なし';
 $string['nocoursefooter'] = 'コースフッターなし';
 $string['nodescription'] = '説明なし';
 $string['nofooter'] = 'フッターなし';
+$string['nogamesatstage'] = 'まだゲームがありません';
 $string['nogamesforyou'] = 'まだ遊べるゲームはありません。';
 $string['nogamesinstalled'] = 'ゲームがインストールされていません。';
-$string['nogamesyet'] = 'この活動にはまだゲームがありません。＋ボタンでゲームを追加してください。';
+$string['nogamesyet'] = 'この活動にはまだゲームがありません。各段階の＋ボタンでゲームを追加してください。';
 $string['nomissingfiles'] = '不足しているファイルは見つかりませんでした。';
 $string['nonavbar'] = 'ナビゲーションバーなし';
+$string['nostagesyet'] = 'この活動にはまだ学習の段階がありません。活動の設定で段階を選んでから、ここでゲームを追加してください。';
 $string['notasks'] = '現在、実行待ちのアドホックタスクはありません。';
 $string['notitle'] = 'タイトルなし';
 $string['notstarted'] = '未開始';
@@ -407,23 +410,28 @@ $string['speedtimeunit_help'] = '時間期間を測定するために使用さ�
 $string['stagecompletecount'] = '完了まで';
 $string['stagecompleted'] = '完了';
 $string['stagelearn'] = '学ぶ';
+$string['stagelearn_desc'] = '単語に出会う';
 $string['stagelearn_help'] = '学生は各単語の意味、音、絵、使い方に出会います（例：フラッシュカード）。
 
 各段階で、単語の状態はその段階での成功回数によって決まります。「合格まで」の回数に達すると合格となり、次の段階で提供されます。「完了まで」の回数に達すると完了となり、この段階では提供されなくなります。有効にしたすべての段階で完了すると、その単語は習得されたことになります。';
 $string['stagenotenabled'] = '段階が無効です';
+$string['stagenotenabled_desc'] = 'この活動で使わない段階のゲームです。学生には表示されません。';
 $string['stagenotstarted'] = '未開始';
 $string['stagepasscount'] = '合格まで';
 $string['stagepassed'] = '合格';
 $string['stageproduce'] = '使う';
+$string['stageproduce_desc'] = '自分で単語を使う';
 $string['stageproduce_help'] = '学生は各単語を使ってコミュニケーションします（例：書く、話す、AIとのチャット）。
 
 各段階で、単語の状態はその段階での成功回数によって決まります。「合格まで」の回数に達すると合格となり、次の段階で提供されます。「完了まで」の回数に達すると完了となり、この段階では提供されなくなります。';
 $string['stageprogress'] = '{$a->stage}: {$a->state}';
 $string['stagerecall'] = '思い出す';
+$string['stagerecall_desc'] = '単語を思い浮かべる';
 $string['stagerecall_help'] = '学生は選択肢なしで各単語を思い出します（例：つづりを書く、空所を埋める）。
 
 各段階で、単語の状態はその段階での成功回数によって決まります。「合格まで」の回数に達すると合格となり、次の段階で提供されます。「完了まで」の回数に達すると完了となり、この段階では提供されなくなります。';
 $string['stagerecognize'] = '認識する';
+$string['stagerecognize_desc'] = '正しい単語を選ぶ';
 $string['stagerecognize_help'] = '学生は選択肢から各単語を選びます（例：多肢選択問題、組み合わせ）。
 
 各段階で、単語の状態はその段階での成功回数によって決まります。「合格まで」の回数に達すると合格となり、次の段階で提供されます。「完了まで」の回数に達すると完了となり、この段階では提供されなくなります。';
@@ -431,6 +439,7 @@ $string['stages'] = '学習の段階';
 $string['stagesuccess'] = '1回成功';
 $string['stagesuccesses'] = '{$a}回成功';
 $string['stageuse'] = '有効にする';
+$string['stagewordspassed'] = '{$a->total}語中{$a->passed}語に合格';
 $string['subcategories'] = 'サブカテゴリ';
 $string['subcategories_help'] = 'AIによって生成された質問を格納するための、親カテゴリ内の階層構造をこれらのチェックボックスで指定します。
 

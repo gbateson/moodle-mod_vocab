@@ -46,7 +46,7 @@ Feature: Shoot the falling words of a Vocabulary activity
   @javascript
   Scenario: A student shoots a wrong word, and then the right one
     Given I am on the "vocab1" "Activity" page logged in as "student1"
-    When I click on "Word Invaders (Recognize)" "link"
+    When I click on "Word Invaders" "link"
     Then I should see "shoot the word that matches it"
     When I set the field "Speed" to "Not falling"
     And I press "Start"
@@ -100,8 +100,8 @@ Feature: Shoot the falling words of a Vocabulary activity
   @javascript
   Scenario: A teacher adds the game in a popup
     Given I am on the "vocab1" "Activity" page logged in as "teacher1"
-    When I click on "Add a game" "link"
-    And I click on "Word Invaders" "link" in the "Add a game" "dialogue"
+    When I click on "Add a game: Recognize" "link"
+    And I click on "Word Invaders" "link" in the "Add a game: Recognize" "dialogue"
     And I set the field "Title" in the "Adding a Word Invaders game" "dialogue" to "My invaders"
     And I click on "Save changes" "button" in the "Adding a Word Invaders game" "dialogue"
     Then I should see "My invaders"

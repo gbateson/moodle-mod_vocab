@@ -44,10 +44,10 @@ Feature: Answer a quiz of questions about the words of a Vocabulary activity
       | right | TF       |
       | frog  | SA       |
     And I am on the "vocab1" "Activity" page logged in as "student1"
-    And I click on "Quiz (Recognize)" "link"
+    And I click on "Quiz" "link"
     When I set the field "Answer Question" to "frog"
     And I press "Save and continue later"
-    And I click on "Quiz (Recognize)" "link"
+    And I click on "Quiz" "link"
     Then the field "Answer Question" matches value "frog"
     When I press "Finish"
     Then I should see "Your results"
@@ -56,7 +56,8 @@ Feature: Answer a quiz of questions about the words of a Vocabulary activity
       | frog  | 100%  |
       | right | 0%    |
     When I press "Return to the activity"
-    Then I should see "Quiz (Recognize)"
+    Then I should see "Recognize" in the ".vocab-stage" "css_element"
+    And I should see "1 of 2 words passed" in the ".vocab-stage" "css_element"
 
   @javascript
   Scenario: A student answers each type of question in the Moodle app, which gives the quiz no session
@@ -126,7 +127,7 @@ Feature: Answer a quiz of questions about the words of a Vocabulary activity
       | word | question |
       | frog | ES       |
     And I am on the "vocab1" "Activity" page logged in as "student1"
-    And I click on "Quiz (Recognize)" "link"
+    And I click on "Quiz" "link"
     When I set the field with xpath "//div[contains(@class, 'essay')]//textarea" to "It is green."
     And I press "Finish"
     Then I should see "Waiting to be marked" in the "frog" "table_row"

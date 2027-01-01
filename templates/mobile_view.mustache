@@ -17,13 +17,14 @@
 {{!
     @template mod_vocab/mobile_view
 
-    The Vocabulary activity in the Moodle app: how many words the student has completed, and the games. This is an
+    The Vocabulary activity in the Moodle app: how many words the student has completed, and the games at each stage. This is an
     Ionic template. The app compiles it with Angular, so text from the site must not have double curly brackets (see
     \mod_vocab\output\mobile::clean()).
 
     Context variables required for this template:
     * counts - label, number
-    * games - title, instanceid, supported (by the app), disabled, reason, url
+    * sections - the stages that have games: stage, number, name, description, count (of words passed, or ""), and
+      games - label, title (with the stage, for the game's page), instanceid, supported (by the app), disabled, reason, url
     * cmid, viewurl
     * message - why there are no games, or ""
 
@@ -31,10 +32,20 @@
     {
         "cmid": 1, "viewurl": "#", "message": "",
         "counts": [{"label": "Completed", "number": 3}],
-        "games": [
-            {"title": "Grow a Word (Recall)", "instanceid": 1, "supported": true, "disabled": false, "reason": "", "url": "#"},
-            {"title": "Quiz (Recall)", "instanceid": 2, "supported": false, "disabled": false, "reason": "", "url": "#"}
-        ]
+        "sections": [{
+            "stage": "recall", "number": 1, "name": "Recall", "description": "Bring the word to mind",
+            "count": "3 of 20 words passed",
+            "games": [
+                {
+                    "label": "Grow a Word", "title": "Grow a Word (Recall)", "instanceid": 1, "supported": true,
+                    "disabled": false, "reason": "", "url": "#"
+                },
+                {
+                    "label": "Quiz", "title": "Quiz (Recall)", "instanceid": 2, "supported": false,
+                    "disabled": false, "reason": "", "url": "#"
+                }
+            ]
+        }]
     }
 }}
 <ion-list id="mod_vocab-view-{{cmid}}">
@@ -47,25 +58,30 @@
     {{#message}}
     <ion-item class="ion-text-wrap"><ion-label>{{message}}</ion-label></ion-item>
     {{/message}}
+    {{#sections}}
+    <ion-item-divider class="ion-text-wrap mod_vocab-stage mod_vocab-stage-{{stage}}">
+        <ion-label><h2>{{number}}. {{name}}</h2><p>{{description}}</p>{{#count}}<p>{{count}}</p>{{/count}}</ion-label>
+    </ion-item-divider>
     {{#games}}
     {{#disabled}}
     <ion-item class="ion-text-wrap" [disabled]="true">
-        <ion-label><p class="item-heading">{{title}}</p><p>{{reason}}</p></ion-label>
+        <ion-label><p class="item-heading">{{label}}</p><p>{{reason}}</p></ion-label>
     </ion-item>
     {{/disabled}}
     {{^disabled}}
     {{#supported}}
     <ion-item class="ion-text-wrap" button [detail]="true" core-site-plugins-new-content title="{{title}}" component="mod_vocab" method="mobile_view_game" [args]="{cmid: {{cmid}}, instanceid: {{instanceid}}}" [preSets]="{getFromCache: false, saveToCache: false}">
-        <ion-label><p class="item-heading">{{title}}</p></ion-label>
+        <ion-label><p class="item-heading">{{label}}</p></ion-label>
     </ion-item>
     {{/supported}}
     {{^supported}}
     <ion-item class="ion-text-wrap" button [detail]="true" href="{{url}}" core-link [capture]="false" autoLogin="yes">
-        <ion-label><p class="item-heading">{{title}}</p><p>{{#str}} mobileopensinbrowser, mod_vocab {{/str}}</p></ion-label>
+        <ion-label><p class="item-heading">{{label}}</p><p>{{#str}} mobileopensinbrowser, mod_vocab {{/str}}</p></ion-label>
     </ion-item>
     {{/supported}}
     {{/disabled}}
     {{/games}}
+    {{/sections}}
     <ion-item class="ion-text-wrap" button [detail]="true" href="{{viewurl}}" core-link [capture]="false" autoLogin="yes">
         <ion-label><p class="item-heading">{{#str}} mobileopenactivity, mod_vocab {{/str}}</p></ion-label>
     </ion-item>

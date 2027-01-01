@@ -49,7 +49,7 @@ Feature: Do a crossword made from the words of a Vocabulary activity
     And I click on "Yes" "button" in the "Confirmation" "dialogue"
     And I log out
     And I am on the "vocab1" "Activity" page logged in as "student1"
-    And I click on "Crossword (Recall)" "link"
+    And I click on "Crossword" "link"
 
   @javascript
   Scenario: A student does a crossword with a hint and a correction, and continues it later

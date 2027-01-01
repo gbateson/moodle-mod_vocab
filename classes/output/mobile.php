@@ -73,7 +73,7 @@ class mobile {
             'cmid' => (int) $vocab->cm->id,
             'viewurl' => $vocab->view_url()->out(false),
             'counts' => [],
-            'games' => [],
+            'sections' => [],
             'message' => '',
         ];
         if ($vocab->viewable) {
@@ -83,15 +83,22 @@ class mobile {
             foreach (['completed', 'inprogress', 'notstarted'] as $i => $name) {
                 $data['counts'][] = ['label' => get_string($name, 'mod_vocab'), 'number' => $counts[$i + 1]];
             }
+            $games = []; // The games at each stage.
             foreach ($renderer->get_games() as $game) {
-                $data['games'][] = [
-                    'title' => self::clean($game->label),
+                $games[$game->stage][] = [
+                    'label' => self::clean($game->label),
+                    'title' => self::clean($game->title),
                     'instanceid' => $game->instanceid,
                     'supported' => !$game->disabled && $game->game->can_open_in_app((int) $USER->id),
                     'disabled' => $game->disabled,
                     'reason' => $game->reason,
                     'url' => $game->url->out(false),
                 ];
+            }
+            foreach ($renderer->get_stage_sections() as $stage => $section) {
+                if (isset($games[$stage])) {
+                    $data['sections'][] = $section + ['games' => $games[$stage]];
+                }
             }
         } else {
             $data['message'] = get_string('mobilenotavailable', 'mod_vocab');

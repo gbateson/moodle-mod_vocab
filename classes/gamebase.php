@@ -388,6 +388,17 @@ abstract class gamebase {
     }
 
     /**
+     * Get the label of the game where its stage is already shown, e.g. in the stage's section
+     * of the activity's page: as get_label(), but a suggested title is only the game's name.
+     *
+     * @return string
+     */
+    public function get_short_label(): string {
+        $title = trim($this->instance->title ?? '');
+        return ($title === '' ? static::get_title() : $title);
+    }
+
+    /**
      * How many words does an attempt use?
      *
      * @return int

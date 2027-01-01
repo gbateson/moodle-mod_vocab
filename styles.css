@@ -187,6 +187,57 @@
 
 /** game tiles on the activity page (templates/game_tiles.mustache and game_manager.mustache):
     the game's picture (or a colour) at the top, and its title below */
+/** the games at each stage of learning are in a section with a heading, and a strip in the stage's colour */
+.path-mod-vocab .vocab-stage {
+    --vocab-stage-color: #495057;
+    --vocab-stage-background: #f1f3f5;
+    margin-bottom: 1rem;
+    border-left: 6px solid var(--vocab-stage-color);
+    border-radius: 0.25rem;
+}
+.path-mod-vocab .vocab-stage-learn {
+    --vocab-stage-color: #146c43;
+    --vocab-stage-background: #e6f4ec;
+}
+.path-mod-vocab .vocab-stage-recognize {
+    --vocab-stage-color: #0a58ca;
+    --vocab-stage-background: #e7f0fd;
+}
+.path-mod-vocab .vocab-stage-recall {
+    --vocab-stage-color: #6f42c1;
+    --vocab-stage-background: #f1ebfa;
+}
+.path-mod-vocab .vocab-stage-produce {
+    --vocab-stage-color: #a34700;
+    --vocab-stage-background: #fdf0e4;
+}
+.path-mod-vocab .vocab-stage-heading {
+    gap: 0.6rem;
+    min-height: 52px;
+    padding: 0.35rem 0.6rem;
+    background-color: var(--vocab-stage-background);
+    color: #1d2125;
+}
+.path-mod-vocab .vocab-stage-number {
+    flex-shrink: 0;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    background-color: var(--vocab-stage-color);
+    color: #fff;
+    font-weight: bold;
+    line-height: 1.9rem;
+    text-align: center;
+}
+.path-mod-vocab .vocab-stage-count {
+    color: var(--vocab-stage-color);
+    font-weight: bold;
+    text-align: right;
+}
+.path-mod-vocab .vocab-stage > ul,
+.path-mod-vocab .vocab-stage > p {
+    padding: 0.35rem;
+}
 /** tiles in the same row have the same height */
 .path-mod-vocab .vocab-game-tiles > li:not(.vocab-game-tile) {
     display: flex;
@@ -206,6 +257,11 @@
     /* the tile does not hide its overflow, because its menu may be larger than the tile */
     border-top-left-radius: inherit;
     border-top-right-radius: inherit;
+}
+/** the drag handle and the menu can be seen on dark pictures too */
+.path-mod-vocab .vocab-game-handle .icon,
+.path-mod-vocab .vocab-game-tile-header .dropdown-toggle .icon {
+    filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #fff);
 }
 .path-mod-vocab .vocab-game-tile .vocab-game-band {
     padding: 4px 6px 6px;
@@ -228,12 +284,17 @@
 .vocab-game-chooser .vocab-game-description p:last-child {
     margin-bottom: 0;
 }
+/** only the picture is faded, so that the text is still easy to read */
 .path-mod-vocab .vocab-game-tile.vocab-game-dimmed {
+    background-color: #f8f9fa;
+    color: #5c636a;
+}
+.path-mod-vocab .vocab-game-dimmed .vocab-game-picture {
     opacity: 0.5;
     filter: grayscale(100%);
 }
-/** while its menu is open, a dimmed tile is shown clearly, above the other tiles */
-.path-mod-vocab .vocab-game-tile.vocab-game-dimmed:focus-within {
+/** while its menu is open, a dimmed picture is shown clearly, above the other tiles */
+.path-mod-vocab .vocab-game-dimmed .vocab-game-picture:focus-within {
     position: relative;
     z-index: 1;
     opacity: 1;
@@ -253,12 +314,24 @@
     border: 2px dashed #999;
     color: #666;
 }
+/** the button to add a game is in the heading of a stage */
+.path-mod-vocab .vocab-game-add {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-color: var(--vocab-stage-color);
+    background-color: #fff;
+    color: var(--vocab-stage-color);
+}
 .path-mod-vocab .vocab-game-add .icon,
 .path-mod-vocab .vocab-game-trash .icon {
     font-size: 2.5rem;
     width: auto;
     height: auto;
     margin: 0;
+}
+.path-mod-vocab .vocab-game-add .icon {
+    font-size: 1.4rem;
 }
 .path-mod-vocab .vocab-game-add:hover,
 .path-mod-vocab .vocab-game-add:focus {

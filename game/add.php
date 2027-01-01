@@ -26,6 +26,7 @@
 require(__DIR__ . '/../../../config.php');
 
 $cmid = required_param('cmid', PARAM_INT);
+$stage = optional_param('stage', '', PARAM_ALPHA); // The stage at which to add the game.
 $cm = get_coursemodule_from_id('vocab', $cmid, 0, false, MUST_EXIST);
 $course = get_course($cm->course);
 require_login($course, false, $cm);
@@ -33,14 +34,17 @@ $context = context_module::instance($cm->id);
 require_capability('mod/vocab:manage', $context);
 
 $plugin = 'mod_vocab';
-$url = new moodle_url('/mod/vocab/game/add.php', ['cmid' => $cm->id]);
+if (!in_array($stage, \mod_vocab\progress::STAGES)) {
+    $stage = '';
+}
+$url = new moodle_url('/mod/vocab/game/add.php', ['cmid' => $cm->id] + ($stage === '' ? [] : ['stage' => $stage]));
 $viewurl = new moodle_url('/mod/vocab/view.php', ['id' => $cm->id]);
 $PAGE->set_url($url);
 $PAGE->set_title(format_string($cm->name) . ': ' . get_string('addgame', $plugin));
 $PAGE->set_heading(format_string($course->fullname));
 
 $renderer = $PAGE->get_renderer('mod_vocab');
-$games = $renderer->game_choices($cm->id);
+$games = $renderer->game_choices($cm->id, $stage);
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('choosegame', $plugin));
