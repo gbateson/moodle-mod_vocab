@@ -455,6 +455,27 @@ abstract class gamebase {
     }
 
     /**
+     * Can the game be played in the Moodle app? If so, it has render_game(), its web service functions for students are in
+     * the app's service, and its JavaScript uses mod_vocab/server to call them, and to go to its other pages.
+     *
+     * @return bool
+     */
+    public static function supports_app(): bool {
+        return false;
+    }
+
+    /**
+     * Get the content of the page where a student plays the game, for play.php and for the Moodle app (game/frame.php).
+     * This must be called before the page's header is output, as it needs JavaScript.
+     *
+     * @param int $userid
+     * @return string[] [HTML, the reason why the game cannot be played now, or ""]
+     */
+    public function render_game(int $userid): array {
+        return ['', get_string('gamenotready', 'mod_vocab')];
+    }
+
+    /**
      * Get the page where teachers prepare the game, e.g. make crosswords, if it has one. The page is in the menu
      * of the game's tile.
      *

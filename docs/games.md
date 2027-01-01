@@ -358,6 +358,24 @@ Doing a crossword:
   `vocabgame_crossword_play` gives the letters of the hints, checks the full grid,
   and works out the scores.
 
+### Games in the Moodle app
+
+The app lists the games of an activity, and shows each game in a frame, from
+`game/frame.php`. The frame has no session, because phones may not keep cookies in
+frames. To make a game work in the app:
+
+- `supports_app()` returns true, and `render_game()` gives the HTML of the page where
+  students play. `play.php` uses it too.
+- The web service functions for students have
+  `'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE]` in `db/services.php`.
+- The JavaScript uses `call()` of `mod_vocab/server`, not `core/ajax`, and `goTo()` to go
+  to another page of the game. `mod_vocab/answers` and `mod_vocab/speaker` do so already.
+- Nothing on the page needs a session, e.g. forms, or links to other pages of the site.
+- A Behat scenario starts with `I open the "grow" game of "vocab1" in the Moodle app as
+  "student1"`.
+
+Games that do not support the app open in the browser.
+
 ### Games that use the dictionary
 
 The glossary, flashcards, memory game, "Grow a Word" and crossword extend

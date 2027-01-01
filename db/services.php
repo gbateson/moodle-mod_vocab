@@ -37,6 +37,13 @@ if (class_exists('\\core_external\\external_api')) {
         'capabilities' => 'mod/vocab:view',
         'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE],
     ];
+    $functions['mod_vocab_get_game_key'] = [
+        'classname' => \mod_vocab\external\get_game_key::class,
+        'description' => 'Get a single-use key that opens a game in a frame in the Moodle app.',
+        'type' => 'write',
+        'capabilities' => 'mod/vocab:attempt',
+        'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE],
+    ];
 
     // Manage the games of an activity, on the activity's page.
     $functions['mod_vocab_delete_game_instance'] = [

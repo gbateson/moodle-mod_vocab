@@ -53,7 +53,7 @@ called "ignorance", because weaker students might think that it means them.
 | Repeating a crossword | Not until a day after finishing it. Students can do a different one at any time. |
 | Clues in crosswords | One for each word. Teachers choose one type for all the words, or a random mixture. |
 | Hints in crosswords | No limit, but each one lowers the score. More than two for a word gives it 0 in that attempt. |
-| Mobile app | All the games must work in the Moodle app. The app shows the normal web pages in a frame, so each game is only made once. |
+| Mobile app | All the games must work in the Moodle app. The app shows the games' normal web pages in a frame, without cookies, so each game is only made once. |
 | Rankings | Not now. |
 | Other players | Only through the forest. No live play, because standard Moodle has no real-time channel. |
 
@@ -352,28 +352,40 @@ nothing for the app.
 | Templates with the app's own components | Choicegroup, Custom certificate. Good for simple screens, but each game would have to be made and maintained twice. |
 | The normal web page, in a frame in the app | Poodll ReadAloud, MiniLesson, Solo and Wordcards, EnglishCentral, and the older H5P plugin. Core SCORM also plays its packages in a frame. |
 
-We use the third, because our games are mostly JavaScript.
+We use the third, because our games are mostly JavaScript. SpeakUp questions
+(`qtype_speakup`) use it too. Its code works in the app already, so ours is based on it.
 
 **How it is made:**
 
-- `\mod_vocab\output\mobile` returns a short template with the app's own frame,
-  `<core-iframe>`, which opens `view.php`. The app's frame can log the student in, so
-  we do not write our own login code. (EnglishCentral has its own: a code that works
-  once, for a minute.) That is only needed if the app's login does not work for us.
-- In the app, the activity's page and the games leave out Moodle's header, menus and
-  blocks. `core_useragent::is_moodle_app()` says whether a page is in the app. Moodle
-  lets the app show its pages in a frame, whatever the site's settings are.
-- This is done once, in code that the activity's page and all the games share, so that
-  new games need very little extra.
-- Links between our pages stay in the frame. Other links, e.g. to the dictionary's
-  sources, open as the app decides.
+- **No cookies.** Phones may not keep cookies in frames, so a game in the app has no
+  session. `game/frame.php` is opened with a key that can be used once, within 5
+  minutes (`\mod_vocab\mobile_support`). Then the game uses the app's web service
+  token, which the app sends only to the site's own address.
+- **The list of games** is a simple screen of the app
+  (`templates/mobile_view.mustache`), with how many words are completed. Each game opens
+  on its own screen, so the app's Back button works.
+- **The list stays up to date.** The app keeps copies of pages, so the list could say
+  that a game is locked after the student has opened it. `mobile/view.js` refreshes
+  the list when the app shows a copy, and when the student comes back from a game or
+  from the browser.
+- **The frame** is made by `mobile/game.js`, which is run by the app.
+- **`mod_vocab/server`** (JavaScript) is used by the games to call the site, load audio
+  files and go to another page. In a browser it uses the session, and in the app the
+  token.
+- A game that works in the app has `supports_app()` and `render_game()` (see
+  `\mod_vocab\gamebase`). The other games open in the browser from the app.
 - Teachers' pages, e.g. "Make crosswords", can wait: teachers can use a browser.
+
+**Order:**
+
+1. The shared code and "Grow a Word" — made, to be tried on phones.
+2. Flashcards, memory game and glossary.
+3. Crossword, which has several pages.
+4. Quiz. It is the hardest, because it sends ordinary web forms, which need a session.
 
 **To check on real phones**, both Android and iPhone:
 
-- Logging in, and staying logged in. iPhones are strict about cookies in frames. The
-  app has a fix, but it must be tried. By default, Moodle lets the app log a student
-  in automatically only once every 6 minutes.
+- Opening a game, saving, and starting another round, without a session.
 - Audio. The speech that is built into browsers may not work in the app on some
   phones. AI audio files should be safer.
 - The size of the screen, the Back button, and turning the phone.
@@ -381,11 +393,17 @@ We use the third, because our games are mostly JavaScript.
 
 **Limits.** The games need an internet connection, as Poodll's activities do.
 
-**Needed for testing.** A site that the phone can reach over https. The development site
-on localhost cannot be used.
+**Testing.** PHPUnit tests check the keys, the access and the templates. Behat acts as
+the app: it runs `mobile/game.js` on a page of another site, with only a token. The app
+itself is tried by hand, on a development site that the phone reaches through a tunnel.
+A free ngrok tunnel does not work for this: it sends a warning page to browsers instead
+of each script and style, and a frame without cookies cannot accept the warning, so the
+game stays at "Loading...".
 
-Tests: PHPUnit for the template, and for who can see it. Behat for a page without its
-header and menus, if Behat can act as the app. The rest is checked by hand.
+The app also has a version for browsers, at <https://latest.apps.moodledemo.net>, which
+can use a site on `localhost`. Chromium must be started with `--disable-web-security`
+and its own profile. This is the quickest way to try a game in the app, but it does not
+show how phones treat frames, cookies and audio.
 
 ### 6. Reminders
 

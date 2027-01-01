@@ -225,6 +225,15 @@ $string['medianotcreated'] = 'Oops, media could not be created by {$a->subplugin
 $string['mediatype'] = 'Media type';
 $string['messageprovider:gameproblem'] = 'Problems with games in Vocabulary activities, e.g. a deleted question category';
 $string['missingfilescourseid'] = 'Please give the id of a course, e.g. missingfiles.php?courseid=4';
+$string['mobilebadkey'] = 'This page can only be opened from the Moodle app. Please go back, and open the game again.';
+$string['mobilefailed'] = 'The game could not be opened. Please check your connection to the internet, and try again.';
+$string['mobileheading'] = 'The Moodle app';
+$string['mobileloading'] = 'Loading...';
+$string['mobilenotavailable'] = 'This activity is not available now.';
+$string['mobilenotsupported'] = 'The Vocabulary activity does not work in the Moodle app on this site, because "Enable web services" and "Enable web services for mobile devices" are not both on. The app offers to open it in the browser instead.';
+$string['mobileopenactivity'] = 'Open this activity in the browser';
+$string['mobileopensinbrowser'] = 'Opens in the browser';
+$string['mobilesupported'] = 'The Vocabulary activity works in the Moodle app on this site. Games that do not work in the app yet open in the browser.';
 $string['modulename'] = 'Vocabulary activity';
 $string['modulename_help'] = 'The Vocab module assists students in learning vocabulary through spaced repetition.
 
@@ -278,6 +287,7 @@ $string['pos_sconj'] = 'subordinating conjunction';
 $string['pos_verb'] = 'verb';
 $string['privacy:attempt'] = 'Attempt {$a}';
 $string['privacy:metadata:core_question'] = 'Games that use questions, e.g. the quiz, store the students\' answers with the question engine.';
+$string['privacy:metadata:core_userkey'] = 'When a student opens a game in the Moodle app, a key that can be used once, within a few minutes, identifies the student.';
 $string['privacy:metadata:vocab_game_attempts'] = 'Students\' attempts at the games in Vocabulary activities.';
 $string['privacy:metadata:vocab_game_attempts:score'] = 'The score for the attempt, from 0 to 100.';
 $string['privacy:metadata:vocab_game_attempts:stage'] = 'The stage of learning at which the game was played.';

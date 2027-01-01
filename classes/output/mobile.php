@@ -26,6 +26,9 @@
 
 namespace mod_vocab\output;
 
+use mod_vocab\mobile_support;
+use mod_vocab\progress;
+
 /**
  * mobile
  *
@@ -37,19 +40,27 @@ namespace mod_vocab\output;
  */
 class mobile {
     /**
-     * Returns the initial page when viewing the activity via the mobile app.
+     * Called when the app starts. If the games do not work in the app, because of the site's settings or because the app
+     * is too old, the app offers to open the activity in the browser instead.
      *
-     * @param  array $args Arguments from tool_mobile_get_content WS
-     * @return array HTML, javascript and other data
+     * @param array $args from the app, with appversioncode.
+     * @return array
+     */
+    public static function mobile_init($args) {
+        $supported = mobile_support::is_supported((int) ($args['appversioncode'] ?? 0));
+        return ['templates' => [], 'javascript' => '', 'disabled' => !$supported];
+    }
+
+    /**
+     * Get the activity's first page in the app: the student's progress, and the games.
+     *
+     * @param array $args from the app, with cmid and courseid.
+     * @return array the template and JavaScript.
      */
     public static function mobile_view_activity($args) {
-        global $PAGE;
+        global $CFG, $OUTPUT, $PAGE, $USER;
 
-        $cmid = $args['cmid'];
-        $courseid = $args['courseid'];
-        $versioncode = $args['appversioncode'] >= 3950 ? 'latest' : 'ionic3';
-
-        $vocab = \mod_vocab\activity::create($courseid, $cmid);
+        $vocab = \mod_vocab\activity::create($args['courseid'], $args['cmid']);
 
         // Check login and capabilities.
         $vocab->require_login();
@@ -58,28 +69,73 @@ class mobile {
         // Trigger module viewed event and completion.
         $vocab->trigger_viewed_event_and_completion();
 
-        $renderer = $PAGE->get_renderer('mod_vocab');
-        $renderer->attach_activity($vocab);
-
-        if ($vocab->viewable) {
-            $html = $renderer->view_page();
-        } else if (isguestuser()) {
-            // Guests can't view vocab activities, so
-            // offer a choice of logging in or going back.
-            $html = $renderer->view_page_guest();
-        } else {
-            // If user is not enrolled in this course
-            // in a good enough role, tell them to enrol.
-            $html = $renderer->view_page_notenrolled();
-        }
-        // Later we can generate the output using mustache template using something like the following:
-        // $html = $OUTPUT->render_from_template("mod_vocab/mobile_view_page_$versioncode", $data); !!
-
-        return [
-            'templates' => [['id' => 'main', 'html' => $html]],
-            'javascript' => '',
-            'otherdata' => '',
-            'files' => '',
+        $data = [
+            'cmid' => (int) $vocab->cm->id,
+            'viewurl' => $vocab->view_url()->out(false),
+            'counts' => [],
+            'games' => [],
+            'message' => '',
         ];
+        if ($vocab->viewable) {
+            $renderer = $PAGE->get_renderer('mod_vocab');
+            $renderer->attach_activity($vocab);
+            $counts = progress::create((int) $vocab->id)->get_counts((int) $USER->id);
+            foreach (['completed', 'inprogress', 'notstarted'] as $i => $name) {
+                $data['counts'][] = ['label' => get_string($name, 'mod_vocab'), 'number' => $counts[$i + 1]];
+            }
+            foreach ($renderer->get_games() as $game) {
+                $data['games'][] = [
+                    'title' => self::clean($game->label),
+                    'instanceid' => $game->instanceid,
+                    'supported' => $game->supportsapp,
+                    'disabled' => $game->disabled,
+                    'reason' => $game->reason,
+                    'url' => $game->url->out(false),
+                ];
+            }
+        } else {
+            $data['message'] = get_string('mobilenotavailable', 'mod_vocab');
+        }
+        return [
+            'templates' => [
+                ['id' => 'main', 'html' => $OUTPUT->render_from_template('mod_vocab/mobile_view', $data)],
+            ],
+            'javascript' => 'var CMID = ' . $data['cmid'] . ";\n"
+                . 'var VIEWID = ' . json_encode(random_string(20)) . ";\n"
+                . file_get_contents($CFG->dirroot . '/mod/vocab/mobile/view.js'),
+        ];
+    }
+
+    /**
+     * Get the page that shows a game in a frame.
+     *
+     * @param array $args from the app, with instanceid.
+     * @return array the template and JavaScript.
+     */
+    public static function mobile_view_game($args) {
+        global $CFG, $OUTPUT;
+        $instanceid = (int) $args['instanceid'];
+        $game = mobile_support::get_game($instanceid);
+        $data = ['containerid' => "mod_vocab-game-$instanceid-" . random_string(10)];
+        require_login($game->get_cm()->course, false, $game->get_cm(), true, true);
+        return [
+            'templates' => [
+                ['id' => 'main', 'html' => $OUTPUT->render_from_template('mod_vocab/mobile_game', $data)],
+            ],
+            'javascript' => 'var INSTANCEID = ' . $instanceid . ";\n"
+                . 'var CONTAINERID = ' . json_encode($data['containerid']) . ";\n"
+                . 'var FAILED = ' . json_encode(get_string('mobilefailed', 'mod_vocab')) . ";\n"
+                . file_get_contents($CFG->dirroot . '/mod/vocab/mobile/game.js'),
+        ];
+    }
+
+    /**
+     * Separate any double curly brackets in text that a teacher wrote, as the app would run what is in them.
+     *
+     * @param string $text
+     * @return string
+     */
+    protected static function clean(string $text): string {
+        return str_replace(['{{', '}}'], ['{ {', '} }'], $text);
     }
 }

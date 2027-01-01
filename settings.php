@@ -50,4 +50,12 @@ if ($ADMIN->fulltree) {
         $defaults,
         $choices
     ));
+
+    // Whether the games work in the Moodle app.
+    $status = \mod_vocab\mobile_support::is_supported() ? 'mobilesupported' : 'mobilenotsupported';
+    $settings->add(new admin_setting_heading(
+        'mod_vocab/mobileheading',
+        new lang_string('mobileheading', 'mod_vocab'),
+        new lang_string($status, 'mod_vocab')
+    ));
 }

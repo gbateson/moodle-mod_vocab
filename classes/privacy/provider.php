@@ -89,6 +89,7 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
             'timemodified' => 'privacy:metadata:vocab_word_marks:timemodified',
         ], 'privacy:metadata:vocab_word_marks');
         $collection->add_subsystem_link('core_question', [], 'privacy:metadata:core_question');
+        $collection->add_subsystem_link('core_userkey', [], 'privacy:metadata:core_userkey');
         return $collection;
     }
 

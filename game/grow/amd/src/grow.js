@@ -27,6 +27,7 @@
 import Notification from 'core/notification';
 import {getString} from 'core/str';
 import Answers from 'mod_vocab/answers';
+import {goTo} from 'mod_vocab/server';
 import {init as initSpeaker, canSpeak, speak, stop} from 'mod_vocab/speaker';
 
 /**
@@ -312,7 +313,7 @@ class Round {
      */
     async startNewRound(link) {
         if (await this.answers.save()) {
-            window.location.assign(link.href);
+            goTo(link.href).catch(Notification.exception);
         }
     }
 

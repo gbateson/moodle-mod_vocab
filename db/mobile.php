@@ -38,13 +38,12 @@ $addons = [
                     'class' => '',
                 ],
                 'delegate' => 'CoreCourseModuleDelegate',
+                'init' => 'mobile_init', // Switches the activity off in the app if it cannot work there.
                 // The "method" must exist in "mod/vocab/classes/output/mobile.php".
                 'method' => 'mobile_view_activity',
-                // Maybe we could add 'offlinefunctions' => ['mobile_view_activity' => []],
-                // but I'm not sure yet how to use those.
                 'styles' => [
                     'url' => $CFG->wwwroot . '/mod/vocab/mobile/styles.css',
-                    'version' => 1, // Bumping this will regenerate CSS - maybe.
+                    'version' => 2, // Bumping this will regenerate CSS - maybe.
                 ],
             ],
         ],

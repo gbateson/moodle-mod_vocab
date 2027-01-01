@@ -22,6 +22,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {getFileUrl} from 'mod_vocab/server';
+
 /** The audio that is playing, so that only one plays at a time. */
 const player = new Audio();
 
@@ -69,7 +71,7 @@ export const speak = (button) => {
         speakText(text, lang);
         return;
     }
-    player.src = url;
+    player.src = getFileUrl(url);
     player.play().catch((error) => {
         // The audio is stopped (AbortError) when another button is clicked: that is not a problem.
         if (error.name !== 'AbortError') {

@@ -98,3 +98,31 @@ Feature: Guess the words of a Vocabulary activity to help a seedling grow
     And I set the field "Title" in the "Adding a Grow a Word game" "dialogue" to "My seedlings"
     And I click on "Save changes" "button" in the "Adding a Grow a Word game" "dialogue"
     Then I should see "My seedlings"
+
+  @javascript
+  Scenario: A student plays in the Moodle app, which gives the game no session
+    Given I am on the "vocab1" "vocabtool_dictionary > Dictionary" page logged in as "manager1"
+    And I press "Approve all drafts"
+    And I click on "Yes" "button" in the "Confirmation" "dialogue"
+    And I log out
+    When I open the "grow" game of "vocab1" in the Moodle app as "student1"
+    Then I should see "Drops of water left: 6"
+    And the whole game should be shown in the Moodle app
+    # The clue and the letters are saved with the app's token.
+    When I press "Get a clue"
+    And I click on "[data-action='guess'][data-key='x']" "css_element"
+    Then I should see "Drops of water left: 4"
+    When I open the "grow" game of "vocab1" in the Moodle app as "student1"
+    Then I should see "Drops of water left: 4"
+    # The next round is another page, which needs another key.
+    When I click on "[data-action='guess'][data-key='z']" "css_element"
+    And I click on "[data-action='guess'][data-key='q']" "css_element"
+    And I click on "[data-action='guess'][data-key='j']" "css_element"
+    And I click on "[data-action='guess'][data-key='w']" "css_element"
+    Then I should see "The water has run out, but rain is on the way."
+    When I press "Continue"
+    And I click on "Start another round" "link"
+    Then I should see "Drops of water left: 6"
+    When I type "doctr"
+    Then I should see "The seedling has grown into a tree!"
+    And the whole game should be shown in the Moodle app

@@ -22,8 +22,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {call as fetchMany} from 'core/ajax';
 import Notification from 'core/notification';
+import {call} from 'mod_vocab/server';
 
 /**
  * The answers of a round that are not saved yet.
@@ -76,7 +76,7 @@ export default class Answers {
                     attemptid: this.attemptid,
                     answers: sent.map(([wordinstanceid, answer]) => this.exportAnswer(wordinstanceid, answer)),
                 };
-                await fetchMany([{methodname: this.methodname, args}])[0];
+                await call(this.methodname, args);
                 sent.forEach(([wordinstanceid, answer]) => {
                     // The student may have changed this answer while it was being sent.
                     if (this.unsaved.get(wordinstanceid) === answer) {

@@ -1,0 +1,59 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * A game in a frame in the Moodle app (see game/frame.php). This talks to the app's page, which is around the frame (see
+ * mobile/game.js): it asks for the app's web service token, and says how high the game is, so that all of it is shown.
+ *
+ * @module     mod_vocab/frame
+ * @copyright  2027 Gordon Bateson
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {getFrame, setToken} from 'mod_vocab/server';
+
+/** How often to check the height, in milliseconds. */
+const INTERVAL = 300;
+
+/**
+ * Start talking to the app.
+ *
+ * @param {Number} instanceid the game instance.
+ */
+export const init = (instanceid) => {
+    const frame = getFrame();
+    let height = 0;
+    // The app's address is different on Android and iOS. Nothing secret is sent to it.
+    const send = (message) => window.parent.postMessage({type: 'mod_vocab', instanceid, ...message}, '*');
+
+    // Only the page around this one can send the token.
+    window.addEventListener('message', (e) => {
+        if (e.source === window.parent && e.data && e.data.type === 'mod_vocab_token' && e.data.token) {
+            setToken(String(e.data.token));
+        }
+    });
+    send({ready: true});
+
+    // This measures the game, not the page: a page is never lower than its frame, so the frame would keep growing.
+    const checkHeight = () => {
+        const newheight = Math.ceil(frame.getBoundingClientRect().bottom + window.scrollY);
+        if (Math.abs(newheight - height) > 1) {
+            height = newheight;
+            send({height});
+        }
+    };
+    checkHeight();
+    setInterval(checkHeight, INTERVAL);
+};

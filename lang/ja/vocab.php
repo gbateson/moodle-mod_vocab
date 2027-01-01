@@ -227,6 +227,15 @@ $string['medianotcreated'] = 'メディアの作成に失敗しました：{$a->
 $string['mediatype'] = 'メディアタイプ';
 $string['messageprovider:gameproblem'] = '語彙アクティビティのゲームの問題（例：問題カテゴリの削除）';
 $string['missingfilescourseid'] = 'コースのIDを指定してください（例：missingfiles.php?courseid=4）。';
+$string['mobilebadkey'] = 'このページはMoodleアプリからのみ開くことができます。前の画面に戻って、もう一度ゲームを開いてください。';
+$string['mobilefailed'] = 'ゲームを開けませんでした。インターネット接続を確認して、もう一度お試しください。';
+$string['mobileheading'] = 'Moodleアプリ';
+$string['mobileloading'] = '読み込み中...';
+$string['mobilenotavailable'] = 'この活動は現在利用できません。';
+$string['mobilenotsupported'] = '「ウェブサービスを有効にする」と「モバイルデバイスのウェブサービスを有効にする」の両方がオンになっていないため、このサイトの単語活動はMoodleアプリでは動作しません。アプリは代わりにブラウザで開くことを提案します。';
+$string['mobileopenactivity'] = 'この活動をブラウザで開く';
+$string['mobileopensinbrowser'] = 'ブラウザで開きます';
+$string['mobilesupported'] = 'このサイトの単語活動はMoodleアプリで動作します。まだアプリに対応していないゲームはブラウザで開きます。';
 $string['modulename'] = '語彙活動';
 $string['modulename_help'] = 'Vocabモジュールは、間隔反復を通して学生の語彙習得を支援します。
 
@@ -280,6 +289,7 @@ $string['pos_sconj'] = '従属接続詞';
 $string['pos_verb'] = '動詞';
 $string['privacy:attempt'] = '受験 {$a}';
 $string['privacy:metadata:core_question'] = 'クイズなど問題を使うゲームは、学生の解答を問題エンジンに保存します。';
+$string['privacy:metadata:core_userkey'] = '学生がMoodleアプリでゲームを開くとき、数分以内に1回だけ使えるキーで学生を識別します。';
 $string['privacy:metadata:vocab_game_attempts'] = '語彙アクティビティのゲームへの学生の受験。';
 $string['privacy:metadata:vocab_game_attempts:score'] = '受験の得点（0～100）。';
 $string['privacy:metadata:vocab_game_attempts:stage'] = 'ゲームを遊んだ学習の段階。';

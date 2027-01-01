@@ -1,2 +1,9 @@
-
-
+/* The Vocabulary activity in the Moodle app. */
+.mod_vocab-game {
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+}
+.mod_vocab-game iframe {
+    min-height: 200px;
+}
