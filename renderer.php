@@ -954,7 +954,7 @@ class mod_vocab_renderer extends plugin_renderer_base {
                     'disabled' => !$playable,
                     'reason' => $reason ? $this->vocab->get_string('game' . $reason) : '',
                     'instanceid' => (int) $instance->id,
-                    'supportsapp' => $game::supports_app(),
+                    'game' => $game,
                 ];
             }
         }

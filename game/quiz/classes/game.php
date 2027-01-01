@@ -16,6 +16,7 @@
 
 namespace vocabgame_quiz;
 
+use mod_vocab\mobile_support;
 use mod_vocab\progress;
 use mod_vocab\question_banks;
 
@@ -33,6 +34,14 @@ use mod_vocab\question_banks;
 class game extends \mod_vocab\gamebase {
     /** The most questions in an attempt. */
     const MAX_WORD_COUNT = 20;
+
+    /**
+     * The types of question that work in the Moodle app's frame, which has no session. Other types may need one, e.g. to
+     * upload files, so they must be tried in the app before they are added here.
+     */
+    const APP_QTYPES = [
+        'ddwtos', 'gapselect', 'match', 'multianswer', 'multichoice', 'numerical', 'shortanswer', 'truefalse',
+    ];
 
     /** @var array question categories that have been fetched: id => record, or null if missing. */
     protected $categories = [];
@@ -235,9 +244,10 @@ class game extends \mod_vocab\gamebase {
      * exist, are ready (not hidden), and are in the right category.
      *
      * @param int[] $wordinstanceids
+     * @param bool $apponly only the questions that work in the Moodle app. This is always so when the quiz is in the app.
      * @return array word instance id => question ids.
      */
-    public function get_questions(array $wordinstanceids): array {
+    public function get_questions(array $wordinstanceids, bool $apponly = false): array {
         global $DB;
         if (empty($wordinstanceids)) {
             return [];
@@ -273,6 +283,11 @@ class game extends \mod_vocab\gamebase {
             $where .= " AND qc.contextid $catsql";
         }
         $params += $catparams;
+        if ($apponly || $this->inapp) {
+            [$typesql, $typeparams] = $DB->get_in_or_equal(self::APP_QTYPES, SQL_PARAMS_NAMED, 'qtype');
+            $where .= " AND q.qtype $typesql";
+            $params += $typeparams;
+        }
         $sql = "SELECT vwq.id, vwi.id AS wordinstanceid, q.id AS questionid
                   FROM {vocab_word_instances} vwi
                   JOIN {vocab_word_questions} vwq ON vwq.wordid = vwi.wordid
@@ -512,6 +527,185 @@ class game extends \mod_vocab\gamebase {
     }
 
     /**
+     * The quiz can be played in the Moodle app, with the types of question that work there.
+     *
+     * @return bool
+     */
+    public static function supports_app(): bool {
+        return true;
+    }
+
+    /**
+     * The quiz opens in the app if it can continue the student's unfinished attempt, which may have been started on the
+     * website, or if it has questions that work there about the student's words.
+     *
+     * @param int $userid
+     * @return bool
+     */
+    public function can_open_in_app(int $userid): bool {
+        if ($attempt = progress::get_unfinished_attempt((int) $this->instance->id, $userid)) {
+            return self::works_in_app($attempt);
+        }
+        $words = $this->get_progress()->get_available_words($userid, $this->instance->stage);
+        return (bool) $this->get_questions(array_keys($words), true);
+    }
+
+    /**
+     * Do all the questions of an attempt work in the Moodle app?
+     *
+     * @param \stdClass $attempt
+     * @return bool
+     */
+    protected static function works_in_app(\stdClass $attempt): bool {
+        global $DB;
+        [$typesql, $params] = $DB->get_in_or_equal(self::APP_QTYPES, SQL_PARAMS_QM, '', false);
+        $sql = "SELECT 1
+                  FROM {question_attempts} qa
+                  JOIN {question} q ON q.id = qa.questionid
+                 WHERE q.qtype $typesql AND qa.questionusageid = ?";
+        return !$DB->record_exists_sql($sql, array_merge($params, [$attempt->uniqueid]));
+    }
+
+    /**
+     * Get the page that the student wants: the questions of their unfinished attempt, or of a new one, or the results of a
+     * finished one, if the page has the parameter "review", with its id.
+     *
+     * @param int $userid
+     * @return string[] [HTML, the reason why the quiz cannot be played now, or ""]
+     */
+    public function render_game(int $userid): array {
+        global $DB;
+        $plugin = static::get_component();
+        if ($reviewid = optional_param('review', 0, PARAM_INT)) {
+            $params = ['id' => $reviewid, 'gameinstanceid' => $this->instance->id, 'userid' => $userid];
+            $attempt = $DB->get_record('vocab_game_attempts', $params + ['status' => progress::ATTEMPT_FINISHED], '*', MUST_EXIST);
+            return [$this->add_file_keys($this->render_results($attempt), $userid), ''];
+        }
+        $attempt = progress::get_unfinished_attempt((int) $this->instance->id, $userid);
+        if (!$attempt) {
+            [$playable, $reason] = $this->get_progress()->get_game_state($this, $userid);
+            $attempt = $playable ? $this->start_attempt($userid) : null;
+            if (!$attempt) {
+                return ['', $reason ? get_string('game' . $reason, 'mod_vocab') : get_string('noquestionsforwords', $plugin)];
+            }
+        } else if ($this->inapp && !self::works_in_app($attempt)) {
+            return ['', get_string('mobilecontinueonsite', $plugin)];
+        }
+        return [$this->add_file_keys($this->render_questions($attempt), $userid), ''];
+    }
+
+    /**
+     * Let the files of the questions load in the app.
+     *
+     * @param string $html
+     * @param int $userid
+     * @return string
+     */
+    protected function add_file_keys(string $html, int $userid): string {
+        return $this->inapp ? mobile_support::add_file_keys($html, $userid) : $html;
+    }
+
+    /**
+     * Show the questions of an unfinished attempt, in a form. On the website, the form is sent to play.php. In the app, its
+     * answers are sent by vocabgame_quiz/app.
+     *
+     * @param \stdClass $attempt
+     * @return string HTML
+     */
+    protected function render_questions(\stdClass $attempt): string {
+        global $CFG, $PAGE;
+        require_once($CFG->libdir . '/questionlib.php');
+        $plugin = static::get_component();
+        $quba = \question_engine::load_questions_usage_by_activity($attempt->uniqueid);
+        $options = new \question_display_options();
+        $options->marks = \question_display_options::HIDDEN;
+        $options->feedback = \question_display_options::HIDDEN;
+        $options->generalfeedback = \question_display_options::HIDDEN;
+        $options->rightanswer = \question_display_options::HIDDEN;
+        $options->correctness = \question_display_options::HIDDEN;
+        $options->flags = \question_display_options::HIDDEN;
+
+        \question_engine::initialise_js();
+        $head = '';
+        $html = '';
+        $number = 1;
+        foreach ($quba->get_slots() as $slot) {
+            $head .= $quba->render_question_head_html($slot);
+            $html .= $quba->render_question($slot, $options, $number++);
+        }
+
+        // In the app, these are not submit buttons: the Enter key of a phone's keyboard would press the first one.
+        $type = $this->inapp ? 'button' : 'submit';
+        $finish = ['type' => $type, 'name' => 'finish', 'value' => get_string('finish', $plugin)];
+        $save = ['type' => $type, 'name' => 'save', 'value' => get_string('saveandleave', $plugin)];
+        $html .= \html_writer::div(
+            \html_writer::empty_tag('input', $finish + ['class' => 'btn btn-primary me-2 mr-2'])
+                . \html_writer::empty_tag('input', $save + ['class' => 'btn btn-secondary']),
+            'd-flex flex-wrap gap-2 my-3'
+        );
+        $form = ['id' => 'responseform', 'class' => 'vocabgame-quiz'];
+        if ($this->inapp) {
+            $html .= \html_writer::div('', '', ['data-region' => 'status', 'role' => 'status']);
+            $form += ['onsubmit' => 'return false;', 'data-attemptid' => $attempt->id];
+            $form['data-resulturl'] = (new \moodle_url($this->get_url(), ['review' => $attempt->id]))->out(false);
+            $PAGE->requires->js_call_amd("$plugin/app", 'init', [$form['id']]);
+        } else {
+            $form += ['method' => 'post', 'action' => $this->get_url()->out(false), 'enctype' => 'multipart/form-data'];
+            $html .= \html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+            $slots = implode(',', $quba->get_slots());
+            $html .= \html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'slots', 'value' => $slots]);
+        }
+        return $head . \html_writer::tag('form', $html, $form);
+    }
+
+    /**
+     * Show the results of a finished attempt: the score of each word, and the questions.
+     *
+     * @param \stdClass $attempt
+     * @return string HTML
+     */
+    protected function render_results(\stdClass $attempt): string {
+        global $DB, $OUTPUT;
+        $plugin = static::get_component();
+        $words = $this->get_progress()->get_words(true);
+        $table = new \html_table();
+        $table->head = [get_string('resultsword', $plugin), get_string('resultsscore', $plugin)];
+        $table->attributes['class'] = 'generaltable w-auto';
+        $sql = "SELECT vwu.wordinstanceid, vwa.score
+                  FROM {vocab_word_usages} vwu
+                  JOIN {vocab_word_attempts} vwa ON vwa.wordusageid = vwu.id
+                 WHERE vwu.gameattemptid = ?";
+        foreach ($DB->get_records_sql_menu($sql, [$attempt->id]) as $wordinstanceid => $score) {
+            $table->data[] = [s($words[$wordinstanceid]->word ?? ''), format_float($score, 0) . '%'];
+        }
+        return $OUTPUT->heading(get_string('results', $plugin), 3)
+            . \html_writer::table($table)
+            . $this->render_attempt($attempt);
+    }
+
+    /**
+     * Save the answers that the app sent, and optionally finish the attempt.
+     *
+     * The app saves the same page more than once, and a reply may be lost when the phone has no connection. So the questions'
+     * sequence checks, which stop an old page from being sent again, are not used: the latest answers are saved.
+     *
+     * @param \stdClass $attempt
+     * @param array $answers field name => value.
+     * @param bool $finish
+     */
+    public function save_app_answers(\stdClass $attempt, array $answers, bool $finish): void {
+        global $CFG;
+        require_once($CFG->libdir . '/questionlib.php');
+        $quba = \question_engine::load_questions_usage_by_activity($attempt->uniqueid);
+        unset($answers['slots']);
+        foreach ($quba->get_slots() as $slot) {
+            $qa = $quba->get_question_attempt($slot);
+            $answers[$qa->get_control_field_name('sequencecheck')] = $qa->get_sequence_check_count();
+        }
+        $this->process_attempt($attempt, $finish, $answers);
+    }
+
+    /**
      * Start an attempt: choose the words, and a question about each one.
      *
      * @param int $userid
@@ -572,6 +766,7 @@ class game extends \mod_vocab\gamebase {
         $options->numpartscorrect = \question_display_options::VISIBLE;
         $options->generalfeedback = \question_display_options::VISIBLE;
         $options->rightanswer = \question_display_options::VISIBLE;
+        $options->flags = \question_display_options::HIDDEN;
 
         \question_engine::initialise_js();
         $head = '';

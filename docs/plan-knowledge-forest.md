@@ -381,7 +381,47 @@ We use the third, because our games are mostly JavaScript. SpeakUp questions
 1. The shared code and "Grow a Word" — made, to be tried on phones.
 2. Flashcards, memory game and glossary — made, to be tried on phones.
 3. Crossword, which has several pages — made.
-4. Quiz. It is the hardest, because it sends ordinary web forms, which need a session.
+4. Quiz, in three steps:
+   1. The types of question that are ordinary forms: true/false, multiple choice, short answer,
+      numerical, matching, cloze, and choosing or dragging missing words — made, to be tried
+      on phones.
+   2. SpeakUp questions in the app. See below.
+   3. Marks that arrive later. See below.
+
+**The quiz in the app.** It shows Moodle's own questions in the same frame as the other games:
+
+- The answers are sent by `vocabgame_quiz/app` to a web service function, and are also saved
+  as the student goes.
+- The pictures and audio of questions load with the user's key for files, as the pictures in
+  Moodle's emails do.
+- Only the types in `\vocabgame_quiz\game::APP_QTYPES` are used in the app. Each type must be
+  tried there before it is added. If a student has no words with such questions, or has started
+  a quiz with another type on the website, the app opens the quiz in the browser.
+
+**SpeakUp in the app.** SpeakUp already works in the app in Moodle's own quiz. There, the app
+shows the recorder in its own frame (`respond.php`), which has no session. Our quiz is in such
+a frame already, so the recorder can be put straight in it, without a second frame:
+
+- SpeakUp: use the app's token in our frame too. `qtype_speakup/draftfiles` already does this
+  on `respond.php`. Say when it is recording or saving, as `qtype_speakup/uploadguard` does
+  there, so that our quiz stops the recording and waits for the file before it sends the answers.
+- Vocabulary: pass the token to SpeakUp, let our frame use the microphone and camera
+  (`mobile/game.js`), and add `speakup` to the types that work, if SpeakUp's own conditions for
+  the app are met.
+- Question sets (`questionset`) with SpeakUp parts come after that.
+- Recording in the app must be tried on real phones, both iPhone and Android.
+
+**Marks that arrive later.** This is needed on the website too. SpeakUp questions that AI
+assesses, and essays that a teacher marks, have no mark when the quiz is finished. The quiz
+counts that as 0 for the word. Also, SpeakUp only asks AI to assess the attempts of Moodle's own
+quiz, so a response in our quiz is never assessed.
+
+- SpeakUp: assess the attempts of other activities too, and tell them when a mark is ready.
+- Vocabulary: a word whose question has no mark yet is "waiting to be marked". It has no
+  score, and does not change the student's progress until the mark arrives. Then the word,
+  the attempt and the grade are updated, and the results page shows the mark and feedback.
+- SpeakUp questions that are marked at once, from the live transcript, do not need this. But
+  phones may not make a live transcript in the app, so most will need AI.
 
 **To check on real phones**, both Android and iPhone:
 
@@ -404,6 +444,12 @@ The app also has a version for browsers, at <https://latest.apps.moodledemo.net>
 can use a site on `localhost`. Chromium must be started with `--disable-web-security`
 and its own profile. This is the quickest way to try a game in the app, but it does not
 show how phones treat frames, cookies and audio.
+
+### Word Invaders (`game/invaders`, recognize) — after SpeakUp, before step 2
+
+Students shoot the falling word that matches the clue. It is the most like an arcade
+game, and it gives the recognize stage a game that is not a quiz. It is decided that
+words are shot, not caught. It is designed for the Moodle app from the start.
 
 ### 6. Reminders
 
@@ -450,7 +496,6 @@ Ideas to keep, in no fixed order:
 
 | Idea | Notes |
 |---|---|
-| Word Invaders (recognize) | Shoot the falling word that matches the clue. The most like an arcade game. |
 | Challenge levels | Calm (no timer), Brave (timer) and Heroic (short timer, fewer lives). Needs coins or another reward. |
 | Coins | Spent on hints, shields and extra time. They must not affect mastery or grades. Needs a new table. |
 | Avatars | The tree does this job for now. |

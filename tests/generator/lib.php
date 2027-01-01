@@ -77,7 +77,7 @@ class mod_vocab_generator extends testing_module_generator {
      * Add a game to an activity.
      *
      * @param array|stdClass $record with vocabid, stage, and optionally game (default "quiz"),
-     *     title, enabled (default 1) and configdata (an array).
+     *     title, enabled (default 1), configdata (an array), and wordcount (one of its settings).
      * @return int the id of the game instance.
      */
     public function create_game_instance($record): int {
@@ -86,7 +86,7 @@ class mod_vocab_generator extends testing_module_generator {
             (int) $record['vocabid'],
             $record['game'] ?? 'quiz',
             $record['stage'],
-            $record['configdata'] ?? [],
+            ($record['configdata'] ?? []) + array_intersect_key($record, ['wordcount' => 0]),
             $record['title'] ?? ''
         );
         if (isset($record['enabled']) && !$record['enabled']) {
@@ -161,6 +161,19 @@ class mod_vocab_generator extends testing_module_generator {
     public function create_word($record): int {
         $record = (array) $record;
         return (int) key($this->add_words((int) $record['vocabid'], [$record['word']]));
+    }
+
+    /**
+     * Link a question to the word that it is about, for the quiz game.
+     *
+     * @param array|stdClass $record with word, and question, which is its name.
+     */
+    public function create_word_question($record): void {
+        global $DB;
+        $record = (array) $record;
+        $wordid = (int) $DB->get_field('vocab_words', 'id', ['word' => $record['word']], MUST_EXIST);
+        $questionid = (int) $DB->get_field('question', 'id', ['name' => $record['question'], 'parent' => 0], MUST_EXIST);
+        \mod_vocab\progress::link_questions($wordid, [$questionid]);
     }
 
     /**

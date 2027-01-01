@@ -231,4 +231,62 @@ final class game_test extends \advanced_testcase {
             $DB->get_field('vocabtool_questionbank_log', 'parentcatid', ['vocabid' => $vocab->id])
         );
     }
+
+    /**
+     * In the app, each type of question that is allowed there can be answered, and is marked. An answer that is saved, then
+     * changed, or sent again because the reply was lost, is not an error.
+     */
+    public function test_save_answers(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/questionlib.php');
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $vocab = $generator->create_module('vocab', ['course' => $course->id]);
+        $vocabgenerator = $generator->get_plugin_generator('mod_vocab');
+        progress::save_stages($vocab->id, [progress::STAGE_RECOGNIZE => [1, 1]]);
+        $questions = $generator->get_plugin_generator('core_question');
+        $contextid = $vocabgenerator->get_question_context($course)->id;
+        $category = $questions->create_question_category(['contextid' => $contextid])->id;
+        foreach (game::APP_QTYPES as $qtype) {
+            $which = ($qtype === 'gapselect') ? 'missingchoiceno' : null;
+            $question = $questions->create_question($qtype, $which, ['category' => $category]);
+            $vocabgenerator->create_word(['vocabid' => $vocab->id, 'word' => "word$qtype"]);
+            progress::link_questions((int) $DB->get_field('vocab_words', 'id', ['word' => "word$qtype"]), [$question->id]);
+        }
+        $id = progress::add_game_instance($vocab->id, 'quiz', progress::STAGE_RECOGNIZE, ['wordcount' => 20]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $game = \mod_vocab\mobile_support::get_game($id);
+        $GLOBALS['PAGE']->set_url('/mod/vocab/game/frame.php');
+        [$html, $reason] = $game->render_game((int) $student->id);
+        $this->assertSame('', $reason);
+        $this->assertStringContainsString('data-attemptid', $html);
+        $this->assertStringNotContainsString('sesskey', $html);
+        $this->assertStringNotContainsString('type="submit"', $html);
+        $attempt = progress::get_unfinished_attempt($id, (int) $student->id);
+        $this->assertCount(count(game::APP_QTYPES), game::get_slots($attempt));
+
+        $quba = \question_engine::load_questions_usage_by_activity($attempt->uniqueid);
+        $correct = [];
+        foreach ($quba->get_slots() as $slot) {
+            foreach ($quba->get_question($slot)->get_correct_response() as $name => $value) {
+                $correct[] = ['name' => $quba->get_field_prefix($slot) . $name, 'value' => (string) $value];
+            }
+        }
+        $send = function (array $answers, bool $finish) use ($attempt): bool {
+            return external\save_answers::execute((int) $attempt->id, $answers, $finish)['finished'];
+        };
+        $this->assertFalse($send([], false));
+        $this->assertFalse($send($correct, false));
+        $this->assertFalse($send($correct, false));
+        $this->assertTrue($send($correct, true));
+        $this->assertTrue($send([], true), 'It is finished already, so nothing changes.');
+        $this->assertEquals(100, $DB->get_field('vocab_game_attempts', 'score', ['id' => $attempt->id]));
+
+        // Another student cannot change it.
+        $this->setUser($generator->create_and_enrol($course, 'student'));
+        $this->expectException(\dml_missing_record_exception::class);
+        $send([], true);
+    }
 }

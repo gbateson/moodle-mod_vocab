@@ -87,7 +87,7 @@ class mobile {
                 $data['games'][] = [
                     'title' => self::clean($game->label),
                     'instanceid' => $game->instanceid,
-                    'supported' => $game->supportsapp,
+                    'supported' => !$game->disabled && $game->game->can_open_in_app((int) $USER->id),
                     'disabled' => $game->disabled,
                     'reason' => $game->reason,
                     'url' => $game->url->out(false),

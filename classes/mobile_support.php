@@ -112,6 +112,29 @@ class mobile_support {
             throw new \moodle_exception('errorgamenotavailable', 'mod_vocab');
         }
         $game->require_access();
+        $game->set_in_app();
         return $game;
+    }
+
+    /**
+     * Let the files in some HTML, e.g. the pictures and audio of questions, load in the app's frame, which has no session.
+     * Their addresses get the user's key for files, as Moodle does for the pictures in emails.
+     *
+     * @param string $html
+     * @param int $userid
+     * @return string
+     */
+    public static function add_file_keys(string $html, int $userid): string {
+        global $CFG;
+        $url = "$CFG->wwwroot/pluginfile.php";
+        if (strpos($html, $url) === false) {
+            return $html;
+        }
+        $key = get_user_key('core_files', $userid);
+        return str_replace(
+            ["$url/", "$url?"],
+            ["$CFG->wwwroot/tokenpluginfile.php/$key/", "$CFG->wwwroot/tokenpluginfile.php?token=$key&amp;"],
+            $html
+        );
     }
 }

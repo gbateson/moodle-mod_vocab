@@ -433,21 +433,6 @@ abstract class dictionarygame extends gamebase {
     }
 
     /**
-     * Check that a user can use this game: students cannot use hidden games,
-     * or games at stages that the activity does not use.
-     */
-    public function require_access(): void {
-        require_capability('mod/vocab:attempt', $this->context);
-        if (has_capability('mod/vocab:manage', $this->context)) {
-            return;
-        }
-        if (empty($this->instance->enabled) || !isset($this->get_progress()->get_stages()[$this->instance->stage])) {
-            $url = new \moodle_url('/mod/vocab/view.php', ['id' => $this->cm->id]);
-            throw new \moodle_exception('errorgamenotavailable', 'mod_vocab', $url);
-        }
-    }
-
-    /**
      * Get a function that gives the audio of a word or sample sentence, for the templates: the URL of its
      * file, if there is one, or else its text, for the browser to speak.
      *

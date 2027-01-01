@@ -376,6 +376,14 @@ frames. To make a game work in the app:
 - A Behat scenario starts with `I open the "grow" game of "vocab1" in the Moodle app as
   "student1"`.
 
+- A game that sometimes needs the browser has `can_open_in_app()`, which says whether this
+  student can open it in the app now.
+- Files in the HTML, e.g. the pictures of questions, need `mobile_support::add_file_keys()`.
+
+In the app, the quiz only uses the types of question in `\vocabgame_quiz\game::APP_QTYPES`, and
+`vocabgame_quiz/app` sends its answers. A word whose questions are all of other types cannot be
+practised in the app.
+
 Games that do not support the app open in the browser.
 
 ### Games that use the dictionary

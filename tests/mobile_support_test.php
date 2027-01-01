@@ -39,10 +39,10 @@ final class mobile_support_test extends \advanced_testcase {
     /** @var \stdClass the activity. */
     protected $vocab;
 
-    /** @var int a game that works in the app. */
+    /** @var int a game that always works in the app. */
     protected $growid;
 
-    /** @var int a game that does not. */
+    /** @var int a game that works there if its questions do. */
     protected $quizid;
 
     /**
@@ -121,7 +121,7 @@ final class mobile_support_test extends \advanced_testcase {
         $student = $GLOBALS['USER'];
         $this->assertInstanceOf(\vocabgame_grow\game::class, mobile_support::get_game($this->growid));
         $checks = [
-            'a game that does not work in the app' => fn() => mobile_support::get_game($this->quizid),
+            'a game that does not exist' => fn() => mobile_support::get_game($this->quizid + 1),
             'not enrolled' => function () {
                 $this->setUser($this->getDataGenerator()->create_user());
                 mobile_support::get_game($this->growid);
@@ -185,6 +185,61 @@ final class mobile_support_test extends \advanced_testcase {
     }
 
     /**
+     * The quiz opens in the app if it has questions that work there, and in the browser if not.
+     */
+    public function test_quiz_in_app(): void {
+        global $DB, $USER;
+        $generator = $this->getDataGenerator();
+        $args = ['cmid' => $this->vocab->cmid, 'courseid' => $this->course->id];
+        $gethtml = fn() => mobile::mobile_view_activity($args)['templates'][0]['html'];
+        $questions = $generator->get_plugin_generator('core_question');
+        $contextid = $generator->get_plugin_generator('mod_vocab')->get_question_context($this->course)->id;
+        $category = $questions->create_question_category(['contextid' => $contextid])->id;
+        $words = $DB->get_records_menu('vocab_words', null, '', 'word, id');
+        $link = "instanceid: $this->quizid}";
+
+        // An essay may need an editor, which needs a session.
+        $essay = $questions->create_question('essay', null, ['category' => $category]);
+        progress::link_questions((int) $words['apple'], [$essay->id]);
+        $html = $gethtml();
+        $this->assertStringNotContainsString($link, $html);
+        $this->assertStringContainsString('game/quiz/play.php', $html);
+
+        // In the app, the quiz only chooses the question that works there.
+        $truefalse = $questions->create_question('truefalse', null, ['category' => $category]);
+        progress::link_questions((int) $words['banana'], [$truefalse->id]);
+        $html = $gethtml();
+        $this->assertStringContainsString($link, $html);
+        $this->assertStringNotContainsString('game/quiz/play.php', $html);
+        $game = mobile_support::get_game($this->quizid);
+        $attempt = $game->start_attempt((int) $USER->id);
+        $this->assertCount(1, $game::get_slots($attempt));
+        $this->assertStringContainsString($link, $gethtml());
+
+        // An attempt that was started on the website, with the essay, is continued there.
+        $DB->delete_records('vocab_game_attempts');
+        $cm = get_coursemodule_from_instance('vocab', $this->vocab->id);
+        $instance = $DB->get_record('vocab_game_instances', ['id' => $this->quizid]);
+        $vocab = $DB->get_record('vocab', ['id' => $this->vocab->id]);
+        $this->assertCount(2, $game::get_slots(gamebase::create($vocab, $cm, $instance)->start_attempt((int) $USER->id)));
+        $this->assertStringNotContainsString($link, $gethtml());
+        $this->assertSame(['', get_string('mobilecontinueonsite', 'vocabgame_quiz')], $game->render_game((int) $USER->id));
+    }
+
+    /**
+     * The files of questions get a key in the app, and no other addresses change.
+     */
+    public function test_add_file_keys(): void {
+        global $CFG, $USER;
+        $html = "<a href=\"$CFG->wwwroot/mod/vocab/view.php\">A</a>";
+        $this->assertSame($html, mobile_support::add_file_keys($html, (int) $USER->id));
+        $html .= "<img src=\"$CFG->wwwroot/pluginfile.php/1/question/questiontext/2/3/4/a.png\">";
+        $key = get_user_key('core_files', $USER->id);
+        $expected = str_replace('/pluginfile.php/', "/tokenpluginfile.php/$key/", $html);
+        $this->assertSame($expected, mobile_support::add_file_keys($html, (int) $USER->id));
+    }
+
+    /**
      * The app can tell a new list of games from a copy that it kept, so each list has its own id.
      */
     public function test_mobile_view_activity_javascript(): void {
@@ -233,6 +288,6 @@ final class mobile_support_test extends \advanced_testcase {
                 $this->assertContains(MOODLE_OFFICIAL_MOBILE_SERVICE, $details['services'] ?? [], $function);
             }
         }
-        $this->assertEmpty(array_diff(['crossword', 'flashcards', 'glossary', 'grow', 'memory'], $supported));
+        $this->assertEmpty(array_diff(['crossword', 'flashcards', 'glossary', 'grow', 'memory', 'quiz'], $supported));
     }
 }

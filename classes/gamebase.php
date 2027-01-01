@@ -48,6 +48,9 @@ abstract class gamebase {
     /** @var array the instance's settings, from its configdata. */
     protected $config;
 
+    /** @var bool whether the game is being played in the Moodle app's frame. */
+    protected $inapp = false;
+
     /**
      * Constructor.
      *
@@ -455,6 +458,21 @@ abstract class gamebase {
     }
 
     /**
+     * Check that a user can use this game: students cannot use hidden games,
+     * or games at stages that the activity does not use.
+     */
+    public function require_access(): void {
+        require_capability('mod/vocab:attempt', $this->context);
+        if (has_capability('mod/vocab:manage', $this->context)) {
+            return;
+        }
+        if (empty($this->instance->enabled) || !isset($this->get_progress()->get_stages()[$this->instance->stage])) {
+            $url = new \moodle_url('/mod/vocab/view.php', ['id' => $this->cm->id]);
+            throw new \moodle_exception('errorgamenotavailable', 'mod_vocab', $url);
+        }
+    }
+
+    /**
      * Can the game be played in the Moodle app? If so, it has render_game(), its web service functions for students are in
      * the app's service, and its JavaScript uses mod_vocab/server to call them, and to go to its other pages.
      *
@@ -462,6 +480,24 @@ abstract class gamebase {
      */
     public static function supports_app(): bool {
         return false;
+    }
+
+    /**
+     * Can a student open the game in the Moodle app now? If not, e.g. because some questions do not work in the app, the
+     * app opens it in the browser.
+     *
+     * @param int $userid
+     * @return bool
+     */
+    public function can_open_in_app(int $userid): bool {
+        return static::supports_app();
+    }
+
+    /**
+     * Say that the game is being played in the Moodle app's frame, which has no session.
+     */
+    public function set_in_app(): void {
+        $this->inapp = true;
     }
 
     /**
