@@ -115,6 +115,44 @@ abstract class roundgame extends dictionarygame {
     }
 
     /**
+     * Get the content of a round, for the game's template.
+     *
+     * @param \stdClass $attempt
+     * @return array
+     */
+    abstract public function export_round(\stdClass $attempt): array;
+
+    /**
+     * Get the content of a round, with what the student chose on the page, e.g. the front of the flashcards.
+     * Games with such a choice can override this.
+     *
+     * @param \stdClass $attempt
+     * @return array
+     */
+    protected function export_chosen_round(\stdClass $attempt): array {
+        return $this->export_round($attempt);
+    }
+
+    /**
+     * Continue the student's round, or start a new one. The game's template and its JavaScript have the name of the game.
+     *
+     * @param int $userid
+     * @return string[] [HTML, the reason why the game cannot be played now, or ""]
+     */
+    public function render_game(int $userid): array {
+        global $OUTPUT, $PAGE;
+        if (!$attempt = $this->get_round($userid)) {
+            [, $reason] = $this->get_progress()->get_game_state($this, $userid);
+            return ['', get_string('game' . ($reason ?: 'notready'), 'mod_vocab')];
+        }
+        $name = static::get_component() . '/' . static::get_name();
+        $regionid = \html_writer::random_id('vocabgame-' . static::get_name() . '-');
+        $PAGE->requires->js_call_amd($name, 'init', [$regionid]);
+        $data = ['regionid' => $regionid] + $this->export_chosen_round($attempt);
+        return [$OUTPUT->render_from_template($name, $data), ''];
+    }
+
+    /**
      * Get the first answers in a round.
      *
      * @param \stdClass $attempt

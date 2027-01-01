@@ -43,13 +43,11 @@ $PAGE->set_url($game->get_url());
 $PAGE->set_title(format_string($vocab->name) . ': ' . $game->get_label());
 $PAGE->set_heading(format_string($course->fullname));
 
-$data = $game->export_for_student((int) $USER->id);
-$data['regionid'] = html_writer::random_id('vocabgame-glossary-');
-$PAGE->requires->js_call_amd('vocabgame_glossary/glossary', 'init', [$data['regionid']]);
+[$html] = $game->render_game((int) $USER->id);
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(format_string($game->get_label()), 3);
-echo $OUTPUT->render_from_template('vocabgame_glossary/glossary', $data);
+echo $html;
 $viewurl = new moodle_url('/mod/vocab/view.php', ['id' => $cm->id]);
 echo $OUTPUT->single_button($viewurl, get_string('returntoactivity', 'vocabgame_glossary'), 'get');
 echo $OUTPUT->footer();

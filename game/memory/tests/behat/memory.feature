@@ -144,3 +144,33 @@ Feature: Match the words of a Vocabulary activity in a memory game
     When I set the field "Memory game: audio" in the "Adding a Memory game" "dialogue" to "The student's browser"
     And I click on "Save changes" "button" in the "Adding a Memory game" "dialogue"
     Then I should see "My pairs"
+
+  @javascript
+  Scenario: A student plays the memory game in the Moodle app, which gives the game no session
+    Given the following "mod_vocab > words" exist:
+      | vocab  | word |
+      | vocab1 | cold |
+      | vocab1 | new  |
+    And the following "mod_vocab > dictionary senses" exist:
+      | word | pos | meaning  | definition             | gloss |
+      | cold | ADJ | not warm | At a low temperature.  | 寒い    |
+      | new  | ADJ | not old  | Made a short time ago. | 新しい   |
+    And I am on the "vocab1" "vocabtool_dictionary > Dictionary" page logged in as "manager1"
+    And I press "Approve all drafts"
+    And I click on "Yes" "button" in the "Confirmation" "dialogue"
+    And I log out
+    When I open the "memory" game of "vocab1" in the Moodle app as "student1"
+    Then I should see "Pairs left: 4"
+    And the whole game should be shown in the Moodle app
+    When I click on "Blank tile" "button"
+    Then I should see "This tile doesn't match anything." in the "Blank tile" "dialogue"
+    When I click on "OK" "button" in the "Blank tile" "dialogue"
+    # The pairs are saved with the app's token. Other matches are another page, which needs another key.
+    And I set the field "Match the words with" to "Translation"
+    And I wait "2" seconds
+    Then the field "Match the words with" matches value "Translation"
+    When I click on "//button[@data-text='big']" "xpath_element"
+    And I click on "//button[@data-text='大きい']" "xpath_element"
+    Then I should see "Pairs left: 3"
+    When I open the "memory" game of "vocab1" in the Moodle app as "student1"
+    Then I should see "Pairs left: 3"

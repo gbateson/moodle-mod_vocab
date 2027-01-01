@@ -365,7 +365,8 @@ The app lists the games of an activity, and shows each game in a frame, from
 frames. To make a game work in the app:
 
 - `supports_app()` returns true, and `render_game()` gives the HTML of the page where
-  students play. `play.php` uses it too.
+  students play. `play.php` uses it too. Games that extend `\mod_vocab\roundgame` have
+  `render_game()` already.
 - The web service functions for students have
   `'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE]` in `db/services.php`.
 - The JavaScript uses `call()` of `mod_vocab/server`, not `core/ajax`, and `goTo()` to go

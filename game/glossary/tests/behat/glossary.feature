@@ -90,3 +90,23 @@ Feature: Browse the words of a Vocabulary activity in a glossary
     When I click on "My word list" "link"
     Then I should see "I know this word" in the "Editing a Glossary game" "dialogue"
     And I should see "B2" in the "Editing a Glossary game" "dialogue"
+
+  @javascript
+  Scenario: A student marks words in the Moodle app, which gives the glossary no session
+    Given I am on the "vocab1" "vocabtool_dictionary > Dictionary" page logged in as "manager1"
+    And I press "Approve all drafts"
+    And I click on "Yes" "button" in the "Confirmation" "dialogue"
+    And I log out
+    When I open the "glossary" game of "vocab1" in the Moodle app as "student1"
+    Then I should see "2 of 2 words"
+    And the whole game should be shown in the Moodle app
+    When I click on "A2" "button" in the ".vocabgame-glossary-toolbar" "css_element"
+    Then I should see "1 of 2 words"
+    When I click on "All" "button" in the ".vocabgame-glossary-toolbar" "css_element"
+    # The marks are saved with the app's token.
+    And I click on "I know this word" "checkbox" in the "doctor" "vocabgame_glossary > Word"
+    And I wait "1" seconds
+    And I open the "glossary" game of "vocab1" in the Moodle app as "student1"
+    And I set the field "Show" to "I know this word"
+    Then I should see "1 of 2 words"
+    And I should see "My mother is a doctor."

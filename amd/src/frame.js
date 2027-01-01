@@ -22,10 +22,31 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import $ from 'jquery';
+import ModalEvents from 'core/modal_events';
 import {getFrame, setToken} from 'mod_vocab/server';
 
 /** How often to check the height, in milliseconds. */
 const INTERVAL = 300;
+
+/**
+ * Put a popup in the part of the frame that is on the screen. The frame is as high as the game, and the app scrolls it, so
+ * a popup at the top of the frame, or in the middle, may be off the screen.
+ *
+ * @param {HTMLElement} popup
+ */
+const showOnScreen = (popup) => {
+    // Only the browser knows which part of a frame from another site is on the screen. This tells us once.
+    const observer = new IntersectionObserver(([entry]) => {
+        observer.disconnect();
+        const {top, height} = entry.intersectionRect;
+        if (height) {
+            popup.style.top = `${Math.max(0, top)}px`;
+            popup.style.height = `${height}px`;
+        }
+    });
+    observer.observe(document.documentElement);
+};
 
 /**
  * Start talking to the app.
@@ -54,6 +75,7 @@ export const init = (instanceid) => {
             send({height});
         }
     };
+    $(document).on(ModalEvents.shown, (e) => showOnScreen(e.target));
     checkHeight();
     setInterval(checkHeight, INTERVAL);
 };

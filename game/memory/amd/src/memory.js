@@ -26,6 +26,7 @@
 import Notification from 'core/notification';
 import {getString} from 'core/str';
 import Answers from 'mod_vocab/answers';
+import {goTo} from 'mod_vocab/server';
 import {canSpeak, speak, stop} from 'mod_vocab/speaker';
 
 /** A word is known if its pair was found with at most this many mistakes. */
@@ -286,7 +287,7 @@ class Round {
         if (await this.answers.save()) {
             const url = new URL(this.region.dataset.playurl);
             url.searchParams.set('match', this.getMatch());
-            window.location.assign(url);
+            goTo(url.href).catch(Notification.exception);
         }
     }
 

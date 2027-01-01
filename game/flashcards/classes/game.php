@@ -133,6 +133,25 @@ class game extends \mod_vocab\roundgame {
     }
 
     /**
+     * The game can be played in the Moodle app.
+     *
+     * @return bool
+     */
+    public static function supports_app(): bool {
+        return true;
+    }
+
+    /**
+     * Get a round, with what the student chose for the front of the cards.
+     *
+     * @param \stdClass $attempt
+     * @return array
+     */
+    protected function export_chosen_round(\stdClass $attempt): array {
+        return $this->export_round($attempt, optional_param('front', '', PARAM_ALPHA));
+    }
+
+    /**
      * Get the cards of a round, for templates/flashcards.mustache.
      *
      * @param \stdClass $attempt

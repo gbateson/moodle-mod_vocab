@@ -22,9 +22,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {call as fetchMany} from 'core/ajax';
 import Notification from 'core/notification';
 import {getString} from 'core/str';
+import {call} from 'mod_vocab/server';
 import {init as initSpeaker} from 'mod_vocab/speaker';
 
 const SELECTORS = {
@@ -121,7 +121,7 @@ const saveMark = async(region, input) => {
     };
     input.disabled = true;
     try {
-        await fetchMany([{methodname: 'vocabgame_glossary_set_mark', args}])[0];
+        await call('vocabgame_glossary_set_mark', args);
     } catch (error) {
         input.checked = !args.marked;
         Notification.exception(error);

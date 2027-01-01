@@ -27,6 +27,6 @@ defined('MOODLE_INTERNAL') || die();
 $plugin->component = 'vocabgame_grow';
 $plugin->maturity  = MATURITY_ALPHA;
 $plugin->requires  = 2021051700; // Moodle 3.11.
-$plugin->version   = 2027010100;
-$plugin->release   = '2027-01-01 (00)';
-$plugin->dependencies = ['mod_vocab' => 2027010101];
+$plugin->version   = 2027010101;
+$plugin->release   = '2027-01-01 (01)';
+$plugin->dependencies = ['mod_vocab' => 2027010102];

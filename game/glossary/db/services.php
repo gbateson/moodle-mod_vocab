@@ -34,5 +34,6 @@ if (class_exists('\\core_external\\external_api')) {
         'type' => 'write',
         'ajax' => true,
         'capabilities' => 'mod/vocab:attempt',
+        'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE],
     ];
 }

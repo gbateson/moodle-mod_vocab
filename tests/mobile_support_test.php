@@ -161,7 +161,7 @@ final class mobile_support_test extends \advanced_testcase {
         $this->assertStringContainsString(get_string('gamenotready', 'mod_vocab'), $html);
         $this->assertStringNotContainsString('mobile_view_game', $html);
 
-        // A game that does not work in the app opens in the browser.
+        // Games that work in the app open there, when they are ready. The quiz has no questions yet.
         $this->getDataGenerator()->get_plugin_generator('mod_vocab')->create_dictionary_sense([
             'word' => 'apple', 'pos' => 'NOUN', 'meaning' => 'main', 'gloss' => 'りんご', 'definition' => 'A fruit.',
         ]);
@@ -172,9 +172,8 @@ final class mobile_support_test extends \advanced_testcase {
         $html = $gethtml();
         $this->assertStringNotContainsString('{{', $html);
         $this->assertStringContainsString("{cmid: {$this->vocab->cmid}, instanceid: $this->growid}", $html);
-        if (!\vocabgame_memory\game::supports_app()) {
-            $this->assertStringContainsString('game/memory/play.php', $html);
-        }
+        $this->assertSame(2, substr_count($html, 'mobile_view_game'));
+        $this->assertStringNotContainsString('play.php', $html);
 
         // Nothing is listed when the activity is closed.
         $DB->set_field('vocab', 'activityopen', time() - DAYSECS, ['id' => $this->vocab->id]);
@@ -211,5 +210,27 @@ final class mobile_support_test extends \advanced_testcase {
         $this->assertStringContainsString('id="' . $matches[1] . '"', $result['templates'][0]['html']);
         $this->assertStringContainsString("var INSTANCEID = $this->growid;", $result['javascript']);
         $this->assertStringContainsString('mod_vocab_get_game_key', $result['javascript']);
+    }
+
+    /**
+     * The functions that a game's JavaScript calls are in the app's service, if the game works in the app.
+     */
+    public function test_game_services(): void {
+        global $CFG;
+        $supported = [];
+        foreach (array_keys(\core_component::get_plugin_list('vocabgame')) as $name) {
+            $class = "\\vocabgame_$name\\game";
+            if (!class_exists($class) || !$class::supports_app()) {
+                continue;
+            }
+            $supported[] = $name;
+            $functions = [];
+            require("$CFG->dirroot/mod/vocab/game/$name/db/services.php");
+            $this->assertNotEmpty($functions, $name);
+            foreach ($functions as $function => $details) {
+                $this->assertContains(MOODLE_OFFICIAL_MOBILE_SERVICE, $details['services'] ?? [], $function);
+            }
+        }
+        $this->assertEmpty(array_diff(['flashcards', 'glossary', 'grow', 'memory'], $supported));
     }
 }

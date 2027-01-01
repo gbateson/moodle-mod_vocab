@@ -88,3 +88,28 @@ Feature: Revise the words of a Vocabulary activity with flashcards
     When I set the field "Flashcards: audio" in the "Adding a Flashcards game" "dialogue" to "The student's browser"
     And I click on "Save changes" "button" in the "Adding a Flashcards game" "dialogue"
     Then I should see "My cards"
+
+  @javascript
+  Scenario: A student revises with flashcards in the Moodle app, which gives the game no session
+    Given I am on the "vocab1" "vocabtool_dictionary > Dictionary" page logged in as "manager1"
+    And I press "Approve all drafts"
+    And I click on "Yes" "button" in the "Confirmation" "dialogue"
+    And I log out
+    When I open the "flashcards" game of "vocab1" in the Moodle app as "student1"
+    Then I should see "Cards left: 2"
+    And the whole game should be shown in the Moodle app
+    # The answer is saved with the app's token.
+    When I press "Turn over"
+    And I press "I knew it"
+    Then I should see "Cards left: 1"
+    When I open the "flashcards" game of "vocab1" in the Moodle app as "student1"
+    Then I should see "Cards left: 1"
+    # The next round is another page, which needs another key. It has the same front.
+    When I set the field "Front of the cards" to "Definition"
+    And I press "Turn over"
+    And the whole game should be shown in the Moodle app
+    And I press "I knew it"
+    Then I should see "You knew 2 of 2 words the first time."
+    When I click on "Start another round" "link"
+    Then I should see "Cards left: 2"
+    And the field "Front of the cards" matches value "Definition"

@@ -26,6 +26,7 @@
 import Notification from 'core/notification';
 import {getString} from 'core/str';
 import Answers from 'mod_vocab/answers';
+import {goTo} from 'mod_vocab/server';
 import {init as initSpeaker, canSpeak, speak, stop} from 'mod_vocab/speaker';
 
 /** If a card does not have what the student chose for the front, it shows the first of these that it has. */
@@ -171,7 +172,7 @@ class Round {
         if (await this.answers.save()) {
             const url = new URL(link.href);
             url.searchParams.set('front', this.region.querySelector('[data-action="front"]').value);
-            window.location.assign(url);
+            goTo(url.href).catch(Notification.exception);
         }
     }
 

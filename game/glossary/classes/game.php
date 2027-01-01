@@ -192,6 +192,29 @@ class game extends \mod_vocab\dictionarygame {
     }
 
     /**
+     * The game can be played in the Moodle app.
+     *
+     * @return bool
+     */
+    public static function supports_app(): bool {
+        return true;
+    }
+
+    /**
+     * Get the glossary, with the student's marks.
+     *
+     * @param int $userid
+     * @return string[] [HTML, ""], as the glossary can always be opened.
+     */
+    public function render_game(int $userid): array {
+        global $OUTPUT, $PAGE;
+        $regionid = \html_writer::random_id('vocabgame-glossary-');
+        $PAGE->requires->js_call_amd('vocabgame_glossary/glossary', 'init', [$regionid]);
+        $data = ['regionid' => $regionid] + $this->export_for_student($userid);
+        return [$OUTPUT->render_from_template('vocabgame_glossary/glossary', $data), ''];
+    }
+
+    /**
      * Get the glossary as a student sees it, for templates/glossary.mustache.
      *
      * @param int $userid

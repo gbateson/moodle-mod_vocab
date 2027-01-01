@@ -26,7 +26,6 @@ require(__DIR__ . '/../../../../config.php');
 
 $id = required_param('id', PARAM_INT); // The course module id.
 $instanceid = required_param('instanceid', PARAM_INT);
-$match = optional_param('match', '', PARAM_ALPHA); // What the student matches the words with.
 
 $cm = get_coursemodule_from_id('vocab', $id, 0, false, MUST_EXIST);
 $course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
@@ -46,18 +45,13 @@ $PAGE->set_heading(format_string($course->fullname));
 
 // Continue the student's round, or start a new one.
 $viewurl = new moodle_url('/mod/vocab/view.php', ['id' => $cm->id]);
-if (!$attempt = $game->get_round((int) $USER->id)) {
-    [$playable, $reason] = $game->get_progress()->get_game_state($game, (int) $USER->id);
-    $message = get_string('game' . ($reason ?: 'notready'), 'mod_vocab');
-    redirect($viewurl, $message, null, \core\output\notification::NOTIFY_WARNING);
+[$html, $reason] = $game->render_game((int) $USER->id);
+if ($reason !== '') {
+    redirect($viewurl, $reason, null, \core\output\notification::NOTIFY_WARNING);
 }
-
-$data = $game->export_round($attempt, $match);
-$data['regionid'] = html_writer::random_id('vocabgame-memory-');
-$PAGE->requires->js_call_amd('vocabgame_memory/memory', 'init', [$data['regionid']]);
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(format_string($game->get_label()), 3);
-echo $OUTPUT->render_from_template('vocabgame_memory/memory', $data);
+echo $html;
 echo $OUTPUT->single_button($viewurl, get_string('returntoactivity', 'vocabgame_memory'), 'get');
 echo $OUTPUT->footer();

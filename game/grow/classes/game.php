@@ -300,24 +300,6 @@ class game extends \mod_vocab\roundgame {
     }
 
     /**
-     * Continue the student's round, or start a new one.
-     *
-     * @param int $userid
-     * @return string[] [HTML, the reason why the game cannot be played now, or ""]
-     */
-    public function render_game(int $userid): array {
-        global $OUTPUT, $PAGE;
-        if (!$attempt = $this->get_round($userid)) {
-            [, $reason] = $this->get_progress()->get_game_state($this, $userid);
-            return ['', get_string('game' . ($reason ?: 'notready'), 'mod_vocab')];
-        }
-        $data = $this->export_round($attempt);
-        $data['regionid'] = \html_writer::random_id('vocabgame-grow-');
-        $PAGE->requires->js_call_amd('vocabgame_grow/grow', 'init', [$data['regionid']]);
-        return [$OUTPUT->render_from_template('vocabgame_grow/grow', $data), ''];
-    }
-
-    /**
      * Get the words of a round, for templates/grow.mustache.
      *
      * @param \stdClass $attempt

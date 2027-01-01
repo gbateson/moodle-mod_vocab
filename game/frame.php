@@ -59,5 +59,5 @@ if ($reason !== '') {
 $PAGE->requires->js_call_amd('mod_vocab/frame', 'init', [$instanceid]);
 
 echo $OUTPUT->header();
-echo html_writer::div($html, 'pb-2', ['id' => 'mod_vocab-frame', 'data-instanceid' => $instanceid]);
+echo html_writer::div($html, 'p-2', ['id' => 'mod_vocab-frame', 'data-instanceid' => $instanceid]);
 echo $OUTPUT->footer();
