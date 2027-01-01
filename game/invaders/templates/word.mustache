@@ -1,0 +1,58 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_invaders/word
+
+    A word to shoot: its clue and, after the wave, its meaning.
+
+    Context variables required for this template:
+    * wordinstanceid, word, gloss, definition
+    * answer - 1 (the first shot was right), 0 (it was not) or "" (not shot yet)
+    * choices - the words that fall, as JSON: id and word. The first one is the right one.
+    * clues - name, text, lang, audio (see mod_vocab/speak_button). If the first one is audio, the second one is for browsers
+      that cannot play it.
+    * audio - text, lang, url (see mod_vocab/speak_button), or null for no audio
+    * wordlang, glosslang
+
+    Example context (json):
+    {
+        "wordlang": "en", "glosslang": "ja", "wordinstanceid": 5, "answer": "", "word": "tea",
+        "choices": "[{\"id\": 5, \"word\": \"tea\"}, {\"id\": 6, \"word\": \"milk\"}]",
+        "clues": [{"name": "Definition", "text": "A hot drink made with leaves.", "lang": "en", "audio": null}],
+        "audio": {"text": "tea", "lang": "en", "url": ""},
+        "gloss": "お茶", "definition": "A hot drink made with leaves."
+    }
+}}
+<div data-region="word" data-wordinstanceid="{{wordinstanceid}}" data-word="{{word}}" data-answer="{{answer}}" data-choices="{{choices}}" hidden>
+    {{#clues}}
+    <p class="mb-1" data-region="clue" hidden>
+        <span class="badge badge-light bg-light text-dark border">{{name}}</span>
+        <span class="lead" lang="{{lang}}">{{text}}</span>
+        {{#audio}}{{> mod_vocab/speak_button }}{{/audio}}
+    </p>
+    {{/clues}}
+    <div data-region="meaning" tabindex="-1" hidden>
+        <p class="mb-1">
+            <span data-region="result"></span>
+            <strong class="lead" lang="{{wordlang}}">{{word}}</strong>
+            {{#audio}}{{> mod_vocab/speak_button }}{{/audio}}
+            {{#gloss}}<span lang="{{glosslang}}">{{gloss}}</span>{{/gloss}}
+        </p>
+        {{#definition}}<p class="mb-1" lang="{{wordlang}}">{{definition}}</p>{{/definition}}
+        <button type="button" class="btn btn-primary btn-sm" data-action="next" hidden>{{#str}} continue, core {{/str}}</button>
+    </div>
+</div>

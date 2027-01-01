@@ -2,7 +2,7 @@
 
 Status: 2027-01-01. "Grow a Word" can be played, with one theme (step 1). Teachers can
 make crosswords, and students can do them (step 4). All the games work in the mobile app
-(step 5). The next step is Word Invaders, before the Knowledge Tree and Forest (step 2).
+(step 5), including "Word Invaders". The next step is the Knowledge Tree and Forest (step 2).
 
 ## Goal
 
@@ -447,11 +447,11 @@ can use a site on `localhost`. Chromium must be started with `--disable-web-secu
 and its own profile. This is the quickest way to try a game in the app, but it does not
 show how phones treat frames, cookies and audio.
 
-### Word Invaders (`game/invaders`, recognize) — after SpeakUp, before step 2
+### Word Invaders (`game/invaders`, recognize) — made
 
 Students shoot the falling word that matches the clue. It is the most like an arcade
-game, and it gives the recognize stage a game that is not a quiz. It is decided that
-words are shot, not caught. It is designed for the Moodle app from the start.
+game, and it gives the recognize stage a game that is not a quiz. It works in the Moodle
+app. See "Word Invaders" in games.md.
 
 ### 6. Reminders
 

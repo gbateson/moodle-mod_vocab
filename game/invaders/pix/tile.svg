@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
+    <!-- Tile of the "Word Invaders" game (vocabgame_invaders): falling words, and a ship that shoots one. See docs/games.md. -->
+    <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#0b1638"/>
+            <stop offset="1" stop-color="#2a2f7a"/>
+        </linearGradient>
+        <g id="invader">
+            <path d="M12 2 L16 9 M32 2 L28 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+            <path d="M10 8 H34 A6 6 0 0 1 40 14 V22 H4 V14 A6 6 0 0 1 10 8 Z M6 22 V30 H12 V22 Z M18 22 V27 H26 V22 Z M32 22 V30 H38 V22 Z" fill="currentColor"/>
+            <circle cx="15" cy="15" r="3.5" fill="#0b1638"/>
+            <circle cx="29" cy="15" r="3.5" fill="#0b1638"/>
+            <rect x="0" y="35" width="44" height="12" rx="4" fill="#ffffff"/>
+            <rect x="8" y="39" width="28" height="4" rx="2" fill="#1144ff"/>
+        </g>
+    </defs>
+    <rect width="300" height="180" fill="url(#sky)"/>
+    <g fill="#ffffff">
+        <circle cx="30" cy="110" r="1.5"/>
+        <circle cx="96" cy="128" r="1.5"/>
+        <circle cx="214" cy="118" r="1.5"/>
+        <circle cx="272" cy="140" r="1.5"/>
+        <circle cx="240" cy="22" r="1.5"/>
+    </g>
+    <use href="#invader" x="52" y="42" color="#7ee06a"/>
+    <use href="#invader" x="128" y="42" color="#ffcb2e"/>
+    <use href="#invader" x="204" y="42" color="#6fc3ff"/>
+    <rect x="147" y="104" width="6" height="20" rx="3" fill="#ffcb2e"/>
+    <g transform="translate(126 134)">
+        <path d="M24 0 L30 14 L46 26 V34 H2 V26 L18 14 Z" fill="#dfe8ff"/>
+        <path d="M24 10 L28 20 H20 Z" fill="#1144ff"/>
+    </g>
+</svg>

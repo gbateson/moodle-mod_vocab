@@ -1,0 +1,159 @@
+.vocabgame-invaders {
+    max-width: 640px;
+}
+/* Elements with Bootstrap's display classes must still be hidden by the "hidden" attribute. */
+.vocabgame-invaders [hidden] {
+    display: none !important; /* stylelint-disable-line declaration-no-important */
+}
+.vocabgame-invaders-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin-bottom: 0.5rem;
+}
+/* The clue has room for a few lines, so that the scene does not move when it changes. */
+.vocabgame-invaders-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 6.5rem;
+    margin-bottom: 0.5rem;
+    text-align: center;
+}
+
+/* The scene. Its height is fixed: in the app, the page is as high as the game, so "vh" cannot be used. */
+.vocabgame-invaders-scene {
+    position: relative;
+    overflow: hidden;
+    height: 22rem;
+    border-radius: 12px;
+    background:
+        radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 34% 62%, #fff 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 58% 30%, #fff 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 76% 74%, #fff 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 90% 12%, #fff 50%, transparent 51%),
+        linear-gradient(#0b1638, #2a2f7a);
+}
+.vocabgame-invaders-group {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    left: 10px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+.vocabgame-invaders-invader {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #7ee06a;
+    touch-action: manipulation;
+}
+.vocabgame-invaders-invader:nth-child(2) {
+    color: #ffcb2e;
+}
+.vocabgame-invaders-invader:nth-child(3) {
+    color: #6fc3ff;
+}
+.vocabgame-invaders-invader:nth-child(4) {
+    color: #ff9ac1;
+}
+.vocabgame-invaders-invader:focus-visible {
+    outline: 3px solid #fff;
+}
+.vocabgame-invaders-invader svg {
+    width: 44px;
+    height: 32px;
+}
+.vocabgame-invaders-label {
+    max-width: 100%;
+    margin-top: 4px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #fff;
+    color: #1d2125;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+}
+.vocabgame-invaders-wrong {
+    color: #9aa3b5;
+    opacity: 0.75;
+}
+.vocabgame-invaders-wrong .vocabgame-invaders-label {
+    text-decoration: line-through;
+}
+.vocabgame-invaders-right .vocabgame-invaders-label,
+.vocabgame-invaders-hit .vocabgame-invaders-label {
+    background: #ffe680;
+}
+.vocabgame-invaders-gone {
+    opacity: 0;
+    transition: opacity 0.4s;
+}
+.vocabgame-invaders-hit svg {
+    opacity: 0;
+    transform: scale(2.2) rotate(40deg);
+    transition: transform 0.4s, opacity 0.4s;
+}
+.vocabgame-invaders-shot {
+    position: absolute;
+    width: 6px;
+    height: 20px;
+    margin: -10px 0 0 -3px;
+    border-radius: 3px;
+    background: #ffcb2e;
+}
+.vocabgame-invaders-ship {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    width: 48px;
+    height: 36px;
+    margin-left: -24px;
+    line-height: 0;
+    transition: left 0.12s;
+}
+.vocabgame-invaders-hurt {
+    opacity: 0.5;
+}
+.vocabgame-invaders-menu {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    background: rgba(11, 22, 56, 0.7);
+    color: #fff;
+}
+
+/* On phones, long words need more room. */
+@media (max-width: 575px) {
+    .vocabgame-invaders-group {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .vocabgame-invaders-bar {
+        gap: 0.25rem;
+        font-size: 0.875rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vocabgame-invaders-hit svg,
+    .vocabgame-invaders-gone,
+    .vocabgame-invaders-ship {
+        transition: none;
+    }
+}

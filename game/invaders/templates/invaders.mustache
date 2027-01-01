@@ -1,0 +1,98 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_invaders/invaders
+
+    A round of "Word Invaders". Each word has a wave, which amd/src/invaders.js shows: its clue, and the words that fall.
+
+    Context variables required for this template:
+    * regionid - the id of the region, for the JavaScript
+    * attemptid - the round
+    * playurl - the page that starts another round
+    * speeds - value, name, selected
+    * invaders - a list with an item for each word that falls at the same time
+    * words - see vocabgame_invaders/word
+    * wordlang, glosslang
+
+    Example context (json):
+    {
+        "regionid": "vocabgame-invaders-1", "attemptid": 1, "playurl": "#", "words": [], "invaders": [1, 2, 3, 4],
+        "speeds": [{"value": "still", "name": "Not falling", "selected": false}, {"value": "slow", "name": "Slow", "selected": true}],
+        "wordlang": "en", "glosslang": "ja"
+    }
+}}
+<div id="{{regionid}}" class="vocabgame-invaders mb-3" data-attemptid="{{attemptid}}">
+    <div data-region="game">
+        <div class="vocabgame-invaders-bar">
+            <span data-region="count"></span>
+            <span data-region="streak"></span>
+            <span data-region="points"></span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="pause" disabled>{{#str}} pause, vocabgame_invaders {{/str}}</button>
+        </div>
+        <div class="vocabgame-invaders-panel">
+            <p class="mb-1" data-region="instructions">{{#str}} instructions, vocabgame_invaders {{/str}}</p>
+            {{#words}}
+            {{> vocabgame_invaders/word }}
+            {{/words}}
+        </div>
+        <span class="sr-only visually-hidden" role="status" data-region="status"></span>
+        <div class="vocabgame-invaders-scene" data-region="scene">
+            <div class="vocabgame-invaders-group" data-region="group" role="group" aria-label="{{#str}} fallingwords, vocabgame_invaders {{/str}}" lang="{{wordlang}}" hidden>
+                {{#invaders}}
+                <button type="button" class="vocabgame-invaders-invader" data-action="shoot">
+                    <svg viewBox="0 0 44 32" aria-hidden="true" focusable="false">
+                        <path d="M12 2 L16 9 M32 2 L28 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M10 8 H34 A6 6 0 0 1 40 14 V22 H4 V14 A6 6 0 0 1 10 8 Z M6 22 V30 H12 V22 Z M18 22 V27 H26 V22 Z M32 22 V30 H38 V22 Z" fill="currentColor"/>
+                        <circle cx="15" cy="15" r="3.5" fill="#0b1638"/><circle cx="29" cy="15" r="3.5" fill="#0b1638"/>
+                    </svg>
+                    <span class="vocabgame-invaders-label" data-region="label"></span>
+                </button>
+                {{/invaders}}
+            </div>
+            <span class="vocabgame-invaders-shot" data-region="shot" hidden></span>
+            <span class="vocabgame-invaders-ship" data-region="ship">
+                <svg viewBox="0 0 48 36" aria-hidden="true" focusable="false">
+                    <path d="M24 0 L30 14 L46 26 V34 H2 V26 L18 14 Z" fill="#dfe8ff"/>
+                    <path d="M24 10 L28 20 H20 Z" fill="#1144ff"/>
+                    <path d="M10 34 H18 V36 H10 Z M30 34 H38 V36 H30 Z" fill="#ffcb2e"/>
+                </svg>
+            </span>
+            <div class="vocabgame-invaders-menu" data-region="menu">
+                <p class="h5 mb-0" data-region="paused" hidden>{{#str}} paused, vocabgame_invaders {{/str}}</p>
+                <label class="mb-0">
+                    {{#str}} choosespeed, vocabgame_invaders {{/str}}
+                    <select class="custom-select form-select w-auto d-inline-block" data-action="speed">
+                        {{#speeds}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{name}}</option>{{/speeds}}
+                    </select>
+                </label>
+                <button type="button" class="btn btn-primary btn-lg" data-action="start">{{#str}} start, vocabgame_invaders {{/str}}</button>
+            </div>
+        </div>
+    </div>
+    <div class="card" data-region="summary" tabindex="-1" hidden>
+        <div class="card-body text-center">
+            <h4>{{#str}} roundfinished, vocabgame_invaders {{/str}}</h4>
+            <p class="lead mb-1" data-region="score"></p>
+            <p data-region="finalpoints"></p>
+            <div data-region="missed" hidden>
+                <h5>{{#str}} wordstorevise, vocabgame_invaders {{/str}}</h5>
+                <ul class="list-unstyled" lang="{{wordlang}}"></ul>
+            </div>
+            <a class="btn btn-primary" href="{{playurl}}" data-action="newround">{{#str}} newround, vocabgame_invaders {{/str}}</a>
+        </div>
+    </div>
+</div>

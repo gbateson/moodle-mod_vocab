@@ -21,7 +21,7 @@ Learning a word goes through four stages, in this order:
 | Stage | What the student does with the word | Example games |
 |---|---|---|
 | Learn | Meets it: its meaning, sound, picture and use | Flashcards (image, audio, definition, example sentence) |
-| Recognize | Picks it out from choices | Quiz (multiple choice), matching, space invaders |
+| Recognize | Picks it out from choices | Quiz (multiple choice), "Word Invaders", matching |
 | Recall | Brings it to mind without choices | "Grow a Word", Wordle, jumbled letters, cloze, crossword |
 | Produce | Uses it to communicate | Jumbled sentences, writing, speaking (SpeakUp), chat with an AI |
 
@@ -357,6 +357,28 @@ Doing a crossword:
 - **The answers are not in the page.** The web service function
   `vocabgame_crossword_play` gives the letters of the hints, checks the full grid,
   and works out the scores.
+
+### Word Invaders
+
+"Word Invaders" (`vocabgame_invaders`) is a game for the recognize stage. A clue is shown, and
+four words fall. Students shoot the word that matches the clue, before the words land.
+
+- **Clues.** Each word gets one: its definition, its gloss, a sample sentence with a gap, or its
+  audio. Teachers choose which of these are used. It may be another one in the next round.
+- **The words that fall** are other words of the activity, first those with the same part of
+  speech. Words that the clue may also fit, e.g. synonyms, are not used. The activity needs at
+  least two words.
+- **Only the first shot is scored**: 1 if it was right, or 0. The browser sends the word that was
+  shot, and the server works out the score. A wrong word is not hurt: the words drop a little, and
+  the student shoots again. The word comes back at the end of the round, until its first shot is
+  right.
+- **Speed.** Teachers choose the speed, and students can choose another one, which the browser
+  remembers. With "Not falling", there is no time limit. There is more time for long clues, and the
+  words fall faster after right shots in a row. If a device is set to show less movement, the words
+  do not fall at first. Students can pause, and the game pauses when the page is hidden.
+- **Points** are for quick shots, and for right shots in a row. They are only for fun: they are not
+  saved, and there are no rankings or lives.
+- **Keyboard.** The arrow keys choose a word, and Enter shoots it.
 
 ### Games in the Moodle app
 
