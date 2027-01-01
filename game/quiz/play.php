@@ -26,6 +26,7 @@
 require(__DIR__ . '/../../../../config.php');
 require_once($CFG->libdir . '/questionlib.php');
 
+use mod_vocab\opening;
 use mod_vocab\progress;
 
 $id = required_param('id', PARAM_INT); // The course module id.
@@ -42,7 +43,8 @@ $game = \mod_vocab\gamebase::create($vocab, $cm, $instance);
 if (!$game instanceof \vocabgame_quiz\game) {
     throw new moodle_exception('invalidrecord', 'error', '', 'vocab_game_instances');
 }
-$game->require_access();
+$save = !$reviewid && data_submitted();
+$game->require_access($save ? opening::SAVE : $game->get_page_action((int) $USER->id));
 
 $viewurl = new moodle_url('/mod/vocab/view.php', ['id' => $cm->id]);
 $url = new moodle_url('/mod/vocab/game/quiz/play.php', ['id' => $cm->id, 'instanceid' => $instance->id]);
@@ -51,7 +53,7 @@ $PAGE->set_title(format_string($vocab->name) . ': ' . $game->get_label());
 $PAGE->set_heading(format_string($course->fullname));
 
 // Save the answers, and finish the attempt or leave it for later.
-if (!$reviewid && data_submitted() && confirm_sesskey()) {
+if ($save && confirm_sesskey()) {
     if ($attempt = progress::get_unfinished_attempt($instance->id, $USER->id)) {
         $finish = optional_param('finish', '', PARAM_RAW) !== '';
         $game->process_attempt($attempt, $finish);

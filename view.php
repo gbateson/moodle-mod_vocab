@@ -53,6 +53,9 @@ echo $renderer->header();
 
 if ($vocab->viewable) {
     echo $renderer->view_page();
+} else if ($vocab->can_view()) {
+    // The activity is not open now.
+    echo $renderer->view_page_closed();
 } else if (isguestuser()) {
     // Guests can't view vocab activities, so
     // offer a choice of logging in or going back.

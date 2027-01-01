@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+A page to find out where browsers can turn speech into text, for the game "How do you say that?"
+(see docs/plan-produce-games.md). Open it in a browser, or in a frame in the Moodle app. It needs no login, and this page
+sends nothing to the site. The browser itself may send the audio to its own speech service, unless "On this device" is used.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speech test</title>
+<style>
+    body { max-width: 640px; margin: 0 auto; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; color: #1d2125; background: #fff; }
+    h1 { font-size: 1.4rem; margin: 0 0 0.5rem; }
+    h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+    button, select, input[type=text] { font: inherit; padding: 0.5rem 0.9rem; border: 1px solid #6a737b; border-radius: 8px; background: #fff; color: inherit; }
+    input[type=text] { box-sizing: border-box; width: 100%; }
+    button.main { background: #0f6cbf; border-color: #0f6cbf; color: #fff; }
+    button:disabled { opacity: 0.5; }
+    .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.5rem 0; }
+    .box { min-height: 1.5rem; padding: 0.6rem 0.8rem; border: 1px solid #dee2e6; border-radius: 8px; background: #f8f9fa; }
+    .heard { color: #146c43; font-weight: 600; }
+    .missed { color: #b02a37; text-decoration: underline dotted; }
+    table { border-collapse: collapse; width: 100%; }
+    td { padding: 0.25rem 0.5rem 0.25rem 0; border-bottom: 1px solid #dee2e6; vertical-align: top; overflow-wrap: anywhere; }
+    td:first-child { width: 8rem; overflow-wrap: normal; }
+    ol { padding-left: 1.5rem; }
+    textarea { box-sizing: border-box; width: 100%; height: 14rem; font: 0.8rem/1.4 monospace; }
+</style>
+</head>
+<body>
+<h1>Speech test</h1>
+<ol>
+    <li>Press <b>Speak</b>, and say the sentence.</li>
+    <li>Try a few sentences, and one with a mistake.</li>
+    <li>Copy the report at the end.</li>
+</ol>
+
+<h2>This browser</h2>
+<table><tbody id="facts"></tbody></table>
+
+<h2>Say this</h2>
+<div class="row">
+    <label>Language <select id="lang">
+        <option value="en-US">English (US)</option>
+        <option value="en-GB">English (UK)</option>
+        <option value="ja-JP">Japanese</option>
+    </select></label>
+    <button type="button" id="another">Another sentence</button>
+    <button type="button" id="listen">Listen</button>
+</div>
+<p><input type="text" id="sentence" aria-label="Sentence"></p>
+<div class="row">
+    <button type="button" id="speak" class="main">Speak</button>
+    <label><input type="checkbox" id="local"> On this device only</label>
+    <button type="button" id="install" hidden>Download the language</button>
+</div>
+<p class="box" id="text" aria-live="polite"></p>
+<p class="box" id="match"></p>
+
+<h2>Other tests</h2>
+<div class="row"><button type="button" id="mic">Microphone only</button><span id="micresult"></span></div>
+
+<h2>Report</h2>
+<textarea id="report" readonly aria-label="Report"></textarea>
+<div class="row"><button type="button" id="copy">Copy the report</button><span id="copied"></span></div>
+
+<script>
+const get = (id) => document.getElementById(id);
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SENTENCES = {
+    en: ['I have a plan for my birthday.', 'My mother is a doctor.', 'We went to the river last summer.',
+        'Could you tell me the way to the station?', 'She has been learning English for three years.'],
+    ja: ['誕生日の計画があります。', '私の母は医者です。', '駅はどこですか。'],
+};
+const report = [];
+let recognition = null;
+
+// Add a line to the report.
+const log = (text) => {
+    report.push(text);
+    get('report').value = report.join('\n');
+};
+
+// Show a fact about the browser.
+const addFact = (name, value) => {
+    const row = get('facts').insertRow();
+    row.insertCell().textContent = name;
+    row.insertCell().textContent = value;
+    log(`${name}: ${value}`);
+};
+
+const getPolicy = (feature) => {
+    const policy = document.permissionsPolicy || document.featurePolicy;
+    return policy ? (policy.allowsFeature(feature) ? 'yes' : 'NO') : 'unknown';
+};
+
+const getVoices = () => window.speechSynthesis ? speechSynthesis.getVoices() : [];
+
+// Can the language be recognised, and on this device?
+const checkLanguage = async() => {
+    const lang = get('lang').value;
+    get('install').hidden = true;
+    if (!Recognition || !Recognition.available) {
+        log(`${lang}: the browser does not say whether it can work on this device`);
+        get('local').disabled = true;
+        return;
+    }
+    for (const processLocally of [false, true]) {
+        try {
+            const state = await Recognition.available({langs: [lang], processLocally});
+            log(`${lang}, ${processLocally ? 'on this device' : 'any way'}: ${state}`);
+            if (processLocally) {
+                get('install').hidden = state !== 'downloadable';
+                get('local').disabled = state === 'unavailable';
+            }
+        } catch (error) {
+            log(`${lang}: available() failed: ${error.name} ${error.message}`);
+        }
+    }
+};
+
+const chooseSentence = () => {
+    const list = SENTENCES[get('lang').value.substring(0, 2)];
+    const index = list.indexOf(get('sentence').value);
+    get('sentence').value = list[(index + 1) % list.length];
+    get('text').textContent = '';
+    get('match').textContent = '';
+};
+
+// Split a sentence into words, or characters if the language has no spaces, without capitals and punctuation.
+const split = (text, lang) => {
+    const clean = text.normalize('NFKC').toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}' ]/gu, ' ').trim();
+    return lang.startsWith('ja') ? [...clean.replace(/\s+/g, '')] : clean.split(/\s+/).filter(Boolean);
+};
+
+// Which words of the sentence were heard, in the right order?
+const compare = (wanted, heard) => {
+    const table = Array.from({length: wanted.length + 1}, () => new Array(heard.length + 1).fill(0));
+    for (let i = wanted.length - 1; i >= 0; i--) {
+        for (let j = heard.length - 1; j >= 0; j--) {
+            table[i][j] = wanted[i] === heard[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+        }
+    }
+    const result = [];
+    let j = 0;
+    wanted.forEach((word, i) => {
+        while (j < heard.length && word !== heard[j] && table[i][j + 1] === table[i][j]) {
+            j++;
+        }
+        const right = j < heard.length && word === heard[j];
+        result.push(right);
+        j += right ? 1 : 0;
+    });
+    return result;
+};
+
+const showMatch = (text) => {
+    const lang = get('lang').value;
+    const wanted = split(get('sentence').value, lang);
+    const right = compare(wanted, split(text, lang));
+    get('match').replaceChildren(...wanted.flatMap((word, i) => {
+        const span = document.createElement('span');
+        span.textContent = word;
+        span.className = right[i] ? 'heard' : 'missed';
+        return [span, lang.startsWith('ja') ? '' : ' '];
+    }));
+    const percent = Math.round(100 * right.filter(Boolean).length / wanted.length);
+    get('match').append(` (${percent}%)`);
+    return percent;
+};
+
+const speak = () => {
+    if (recognition) {
+        recognition.stop();
+        return;
+    }
+    const start = performance.now();
+    const time = () => `${((performance.now() - start) / 1000).toFixed(1)}s`;
+    let text = '';
+    log(`--- ${get('lang').value}${get('local').checked ? ', on this device' : ''}: "${get('sentence').value}"`);
+    get('text').textContent = '…';
+    get('match').textContent = '';
+    try {
+        recognition = new Recognition();
+        recognition.lang = get('lang').value;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 3;
+        if (get('local').checked) {
+            recognition.processLocally = true;
+        }
+        ['start', 'audiostart', 'speechstart', 'speechend', 'nomatch'].forEach((name) => {
+            recognition.addEventListener(name, () => log(`${time()} ${name}`));
+        });
+        recognition.onresult = (e) => {
+            text = [...e.results].map((result) => result[0].transcript).join(' ');
+            get('text').textContent = text;
+            const last = e.results[e.results.length - 1];
+            if (last.isFinal) {
+                const others = [...last].map((item) => `"${item.transcript}" ${item.confidence.toFixed(2)}`);
+                log(`${time()} final: ${others.join(' | ')}`);
+            }
+        };
+        recognition.onerror = (e) => {
+            log(`${time()} ERROR: ${e.error} ${e.message || ''}`);
+            get('text').textContent = `Error: ${e.error}`;
+        };
+        recognition.onend = () => {
+            recognition = null;
+            get('speak').textContent = 'Speak';
+            log(`${time()} end${text ? `, match ${showMatch(text)}%` : ', nothing was heard'}`);
+        };
+        recognition.start();
+        get('speak').textContent = 'Stop';
+    } catch (error) {
+        recognition = null;
+        log(`start() failed: ${error.name} ${error.message}`);
+        get('text').textContent = `Error: ${error.name}`;
+    }
+};
+
+const testMicrophone = async() => {
+    let result = 'works';
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+        stream.getTracks().forEach((track) => track.stop());
+    } catch (error) {
+        result = `${error.name}: ${error.message}`;
+    }
+    get('micresult').textContent = result;
+    log(`Microphone only: ${result}`);
+};
+
+const listen = () => {
+    if (!window.speechSynthesis) {
+        log('Listen: not possible');
+        return;
+    }
+    const utterance = new SpeechSynthesisUtterance(get('sentence').value);
+    utterance.lang = get('lang').value;
+    utterance.onend = () => log(`Listen: ${utterance.lang} was spoken`);
+    utterance.onerror = (e) => log(`Listen: ERROR ${e.error}`);
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utterance);
+};
+
+const install = async() => {
+    const lang = get('lang').value;
+    get('install').disabled = true;
+    try {
+        log(`Download ${lang}: ${await Recognition.install({langs: [lang], processLocally: true})}`);
+    } catch (error) {
+        log(`Download ${lang}: ${error.name} ${error.message}`);
+    }
+    get('install').disabled = false;
+    checkLanguage();
+};
+
+const copy = async() => {
+    get('report').select();
+    try {
+        await navigator.clipboard.writeText(get('report').value);
+        get('copied').textContent = 'Copied';
+    } catch (error) {
+        get('copied').textContent = document.execCommand('copy') ? 'Copied' : 'Please copy the text yourself';
+    }
+};
+
+addFact('Browser', navigator.userAgent);
+addFact('Secure page', window.isSecureContext ? 'yes' : 'NO: the microphone needs https');
+addFact('In a frame', window.self === window.top ? 'no' : 'yes');
+addFact('Microphone allowed here', getPolicy('microphone'));
+addFact('Speech to text', Recognition ? (window.SpeechRecognition ? 'yes' : 'yes (webkit)') : 'NO');
+addFact('On this device', Recognition && Recognition.available ? 'maybe: see the report' : 'no');
+addFact('Text to speech', window.speechSynthesis ? 'yes' : 'NO');
+// Some browsers only have their list of voices a little later.
+setTimeout(() => ['en', 'ja'].forEach((lang) => {
+    addFact(`Voices: ${lang}`, getVoices().filter((voice) => voice.lang.toLowerCase().startsWith(lang)).length);
+}), 1000);
+
+get('speak').disabled = !Recognition;
+get('speak').addEventListener('click', speak);
+get('another').addEventListener('click', chooseSentence);
+get('listen').addEventListener('click', listen);
+get('mic').addEventListener('click', testMicrophone);
+get('install').addEventListener('click', install);
+get('copy').addEventListener('click', copy);
+get('lang').addEventListener('change', () => {
+    get('local').checked = false;
+    chooseSentence();
+    checkLanguage();
+});
+chooseSentence();
+checkLanguage();
+</script>
+</body>
+</html>

@@ -17,6 +17,7 @@
 namespace vocabgame_quiz;
 
 use mod_vocab\mobile_support;
+use mod_vocab\opening;
 use mod_vocab\progress;
 use mod_vocab\question_banks;
 
@@ -586,6 +587,16 @@ class game extends \mod_vocab\gamebase {
                   JOIN {question} q ON q.id = qa.questionid
                  WHERE q.qtype $typesql AND qa.questionusageid = ?";
         return !$DB->record_exists_sql($sql, array_merge($params, [$attempt->uniqueid]));
+    }
+
+    /**
+     * Students can see their results after the games close.
+     *
+     * @param int $userid
+     * @return string
+     */
+    public function get_page_action(int $userid): string {
+        return optional_param('review', 0, PARAM_INT) ? opening::VIEW : opening::PLAY;
     }
 
     /**

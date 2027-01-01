@@ -186,7 +186,8 @@ final class mobile_support_test extends \advanced_testcase {
         $this->assertStringContainsString('mobile_view_game', $gethtml(), 'It is open.');
         $DB->set_field('vocab', 'activityclose', time() - 1, ['id' => $this->vocab->id]);
         $html = $gethtml();
-        $this->assertStringContainsString(get_string('mobilenotavailable', 'mod_vocab'), $html);
+        $vocab = $DB->get_record('vocab', ['id' => $this->vocab->id]);
+        $this->assertStringContainsString(opening::get_message($vocab, opening::VIEW), $html);
         $this->assertStringNotContainsString('mobile_view_game', $html);
     }
 

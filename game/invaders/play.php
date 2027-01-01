@@ -43,8 +43,8 @@ $PAGE->set_url($game->get_url());
 $PAGE->set_title(format_string($vocab->name) . ': ' . $game->get_label());
 $PAGE->set_heading(format_string($course->fullname));
 if (class_exists('\\core\\output\\activity_header')) {
-    // Leave out the activity's description, so that there is room for the whole game on the screen (Moodle >= 4.0).
-    $PAGE->activityheader->set_description('');
+    // Leave out the activity's description and dates, so that there is room for the whole game on the screen (Moodle >= 4.0).
+    $PAGE->activityheader->set_attrs(['description' => '', 'hidecompletion' => true]);
 }
 
 // Continue the student's round, or start a new one.

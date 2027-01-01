@@ -507,17 +507,33 @@ abstract class gamebase {
 
     /**
      * Check that a user can use this game: students cannot use hidden games,
-     * or games at stages that the activity does not use.
+     * or games at stages that the activity does not use, and only while the games are open.
+     *
+     * @param string $action what for: one of the constants of \mod_vocab\opening.
      */
-    public function require_access(): void {
-        require_capability('mod/vocab:attempt', $this->context);
+    public function require_access(string $action = opening::PLAY): void {
         if (has_capability('mod/vocab:manage', $this->context)) {
-            return;
+            return; // Teachers can try every game, at any time.
         }
+        require_capability('mod/vocab:attempt', $this->context);
+        $url = new \moodle_url('/mod/vocab/view.php', ['id' => $this->cm->id]);
         if (empty($this->instance->enabled) || !isset($this->get_progress()->get_stages()[$this->instance->stage])) {
-            $url = new \moodle_url('/mod/vocab/view.php', ['id' => $this->cm->id]);
             throw new \moodle_exception('errorgamenotavailable', 'mod_vocab', $url);
         }
+        if ($reason = opening::get_reason($this->vocab, $action)) {
+            throw new \moodle_exception($reason[0], 'mod_vocab', $url, $reason[1]);
+        }
+    }
+
+    /**
+     * What is the student doing on the game's page (see render_game())? Games with pages that show the results of an
+     * attempt can override this: students can still see them after the games close.
+     *
+     * @param int $userid
+     * @return string one of the constants of \mod_vocab\opening.
+     */
+    public function get_page_action(int $userid): string {
+        return opening::PLAY;
     }
 
     /**

@@ -197,7 +197,6 @@ class mod_vocab_renderer extends plugin_renderer_base {
      */
     public function view_page_guest() {
         $output = '';
-        $output .= $this->view_information();
         $message = html_writer::tag('p', get_string('guestsnotallowed', 'vocab')) . "\n" .
                    html_writer::tag('p', get_string('liketologin')) . "\n";
         $output .= $this->confirm($message, get_login_url(), get_local_referer(false));
@@ -211,7 +210,6 @@ class mod_vocab_renderer extends plugin_renderer_base {
      */
     public function view_page_notenrolled() {
         $output = '';
-        $output .= $this->view_information();
         $message = html_writer::tag('p', get_string('youneedtoenrol', 'vocab')) . "\n" .
                    html_writer::tag('p', $this->continue_button($this->vocab->course_url())) . "\n";
         $output .= $this->box($message, 'generalbox', 'notice');
@@ -233,15 +231,29 @@ class mod_vocab_renderer extends plugin_renderer_base {
     }
 
     /**
-     * Get information about the activity, e.g. access messages.
-     * (Not finished: it shows a placeholder message.)
+     * Say when the games open, or when they close or closed. Teachers can always play them.
+     *
+     * @return string HTML, or '' if the games have no such dates.
+     */
+    public function view_information() {
+        if ($this->vocab->is_demo() || !$message = \mod_vocab\opening::get_notice($this->vocab)) {
+            return '';
+        }
+        if ($this->vocab->can_manage() && \mod_vocab\opening::get_reason($this->vocab, \mod_vocab\opening::PLAY)) {
+            $message .= ' ' . $this->vocab->get_string('gamesopenforteachers');
+        }
+        return $this->notification($message, \core\output\notification::NOTIFY_INFO);
+    }
+
+    /**
+     * Get the content of the activity's page for students while it is closed.
      *
      * @return string HTML
      */
-    public function view_information() {
-        $output = '';
-        $output = html_writer::tag('p', 'Vocab information goes here (may add access messages later).');
-        return $output;
+    public function view_page_closed() {
+        $message = \mod_vocab\opening::get_message($this->vocab, \mod_vocab\opening::VIEW);
+        return $this->notification($message, \core\output\notification::NOTIFY_INFO)
+            . $this->continue_button($this->vocab->course_url());
     }
 
     /**
@@ -1015,6 +1027,11 @@ class mod_vocab_renderer extends plugin_renderer_base {
             $userid = $this->get_userid();
             $vocab = $progress->get_vocab();
             $stages = $progress->get_stages();
+            $closed = '';
+            if (!$this->vocab->playable) {
+                $open = \mod_vocab\opening::get_times($this->vocab, \mod_vocab\opening::PLAY)[0];
+                $closed = ($open > time() ? 'notopen' : 'closed');
+            }
             foreach ($progress->get_game_instances() as $instance) {
                 if (!isset($stages[$instance->stage])) {
                     continue; // Games at stages that the activity does not use are not offered.
@@ -1022,7 +1039,7 @@ class mod_vocab_renderer extends plugin_renderer_base {
                 if (!$game = \mod_vocab\gamebase::create($vocab, $this->vocab->cm, $instance)) {
                     continue;
                 }
-                [$playable, $reason] = $progress->get_game_state($game, $userid);
+                [$playable, $reason] = $closed ? [false, $closed] : $progress->get_game_state($game, $userid);
                 $label = $game->get_short_label();
                 if (\mod_vocab\progress::get_unfinished_attempt($instance->id, $userid)) {
                     $label .= ' - ' . $this->vocab->get_string('gameresume');

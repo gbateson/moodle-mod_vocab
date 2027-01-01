@@ -18,6 +18,7 @@ namespace vocabgame_crossword;
 
 use mod_vocab\glossary;
 use mod_vocab\letters;
+use mod_vocab\opening;
 use mod_vocab\progress;
 use mod_vocab\pronunciation;
 
@@ -466,6 +467,23 @@ class game extends \mod_vocab\dictionarygame {
      */
     public static function supports_app(): bool {
         return true;
+    }
+
+    /**
+     * Students can see a finished crossword after the games close.
+     *
+     * @param int $userid
+     * @return string
+     */
+    public function get_page_action(int $userid): string {
+        global $DB;
+        $params = [
+            'id' => optional_param('attemptid', 0, PARAM_INT),
+            'gameinstanceid' => $this->instance->id,
+            'userid' => $userid,
+            'status' => progress::ATTEMPT_FINISHED,
+        ];
+        return $DB->record_exists('vocab_game_attempts', $params) ? opening::VIEW : opening::PLAY;
     }
 
     /**

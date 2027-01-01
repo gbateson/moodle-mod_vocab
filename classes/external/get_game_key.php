@@ -21,6 +21,7 @@ use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
 use mod_vocab\mobile_support;
+use mod_vocab\opening;
 
 /**
  * Web service function mod_vocab_get_game_key: get a single-use key that opens a game in a frame in the Moodle app
@@ -51,7 +52,8 @@ class get_game_key extends external_api {
     public static function execute(int $instanceid): array {
         global $USER;
         ['instanceid' => $instanceid] = self::validate_parameters(self::execute_parameters(), ['instanceid' => $instanceid]);
-        $game = mobile_support::get_game($instanceid);
+        // The page may show results, after the games close. If not, game/frame.php says that they are closed.
+        $game = mobile_support::get_game($instanceid, opening::VIEW);
         self::validate_context($game->get_context());
         return ['key' => mobile_support::create_key((int) $USER->id, $instanceid)];
     }

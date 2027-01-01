@@ -255,37 +255,10 @@ class activity {
             $this->context = \context_system::instance();
         }
 
-        // Cache the time stamp so that the same value is used in comparisons.
-        $time = time();
-
-        // Set "viewable" to true if user can view the first page of the activity.
-        if ($this->can_manage()) {
-            // A teacher/admin can always view.
-            $this->viewable = true;
-        } else if ($this->activityopen && $this->activityopen > $time) {
-            // The activity is not open yet!
-            $this->viewable = false;
-        } else if ($this->activityclose && $this->activityclose < $time) {
-            // The activity is already closed!
-            $this->viewable = false;
-        } else {
-            $this->viewable = $this->can_view();
-        }
-
-        // Set "playable" to true if the user can access the games.
-        if ($this->can_manage()) {
-            // A teacher/admin can always play the games.
-            $this->playable = true;
-        } else if ($this->gamesopen && $this->gamesopen > $time) {
-            // The games are not open yet!
-            $this->playable = false;
-        } else if ($this->gamesclose && $this->gamesclose < $time) {
-            // The games are already closed!
-            $this->playable = false;
-        } else {
-            // Otherwise, the games are playable if the activity is viewable.
-            $this->playable = $this->viewable;
-        }
+        // Teachers can always view the activity and play its games. For students, they may not be open now.
+        $manage = $this->can_manage();
+        $this->viewable = $manage || ($this->can_view() && !opening::get_reason($this, opening::VIEW));
+        $this->playable = $manage || ($this->viewable && !opening::get_reason($this, opening::PLAY));
 
         $this->config = get_config($this->plugin);
     }

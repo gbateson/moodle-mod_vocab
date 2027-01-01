@@ -27,6 +27,7 @@
 namespace mod_vocab\output;
 
 use mod_vocab\mobile_support;
+use mod_vocab\opening;
 use mod_vocab\progress;
 
 /**
@@ -77,6 +78,7 @@ class mobile {
             'message' => '',
         ];
         if ($vocab->viewable) {
+            $data['message'] = opening::get_notice($vocab);
             $renderer = $PAGE->get_renderer('mod_vocab');
             $renderer->attach_activity($vocab);
             $counts = progress::create((int) $vocab->id)->get_counts((int) $USER->id);
@@ -101,7 +103,7 @@ class mobile {
                 }
             }
         } else {
-            $data['message'] = get_string('mobilenotavailable', 'mod_vocab');
+            $data['message'] = opening::get_message($vocab, opening::VIEW) ?: get_string('mobilenotavailable', 'mod_vocab');
         }
         return [
             'templates' => [
@@ -122,7 +124,7 @@ class mobile {
     public static function mobile_view_game($args) {
         global $CFG, $OUTPUT;
         $instanceid = (int) $args['instanceid'];
-        $game = mobile_support::get_game($instanceid);
+        $game = mobile_support::get_game($instanceid, opening::VIEW); // The frame says so if the games are closed.
         $data = ['containerid' => "mod_vocab-game-$instanceid-" . random_string(10)];
         require_login($game->get_cm()->course, false, $game->get_cm(), true, true);
         return [

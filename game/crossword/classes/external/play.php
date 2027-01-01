@@ -78,7 +78,7 @@ class play extends external_api {
         if (!$game instanceof \vocabgame_crossword\game) {
             throw new \invalid_parameter_exception('This is not a crossword game');
         }
-        $game->require_access();
+        $game->require_access(\mod_vocab\opening::SAVE);
         if ($attempt->status != progress::ATTEMPT_INPROGRESS) {
             // E.g. it was finished in another window, or the last reply was lost.
             return ['finished' => true, 'corrected' => false, 'squares' => [], 'hints' => []];

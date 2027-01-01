@@ -2,7 +2,8 @@
 
 Status: 2027-01-01. "Grow a Word" can be played, with one theme (step 1). Teachers can
 make crosswords, and students can do them (step 4). All the games work in the mobile app
-(step 5), including "Word Invaders". The next step is the Knowledge Tree and Forest (step 2).
+(step 5), including "Word Invaders". The Knowledge Tree and Forest (step 2) is paused.
+The next games are for the produce stage: see [plan-produce-games.md](plan-produce-games.md).
 
 ## Goal
 

@@ -39,7 +39,7 @@ $game = \mod_vocab\gamebase::create($vocab, $cm, $instance);
 if (!$game instanceof \vocabgame_crossword\game) {
     throw new moodle_exception('invalidrecord', 'error', '', 'vocab_game_instances');
 }
-$game->require_access();
+$game->require_access($game->get_page_action((int) $USER->id));
 
 $url = $game->get_url();
 if ($crosswordid) {
@@ -54,8 +54,8 @@ $PAGE->set_url(new moodle_url($url, $attemptid ? ['attemptid' => $attemptid] : [
 $PAGE->set_title(format_string($vocab->name) . ': ' . $game->get_label());
 $PAGE->set_heading(format_string($course->fullname));
 if (class_exists('\\core\\output\\activity_header')) {
-    // Leave out the activity's description, so that there is room for the crossword on the screen (Moodle >= 4.0).
-    $PAGE->activityheader->set_description('');
+    // Leave out the activity's description and dates, so that there is room for the crossword on the screen (Moodle >= 4.0).
+    $PAGE->activityheader->set_attrs(['description' => '', 'hidecompletion' => true]);
 }
 [$html] = $game->render_game((int) $USER->id);
 

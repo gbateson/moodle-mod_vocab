@@ -177,6 +177,23 @@ Students see a tile for each game instance:
 Students choose which game to play. An attempt that is not finished can be
 resumed.
 
+#### When the games are open
+
+Teachers can set when the activity opens and closes, and when its games do
+(`\mod_vocab\opening`). Games can only be played while the activity is open too.
+These dates do not apply to teachers.
+
+- Before the games open, students see the activity, its word list and when the
+  games will open. The games are greyed out.
+- After they close, students can still see their progress and their results, but
+  cannot start a game or go on with one. What is already on the screen can be
+  finished and saved for 10 more minutes. Later answers are not saved.
+- While the activity itself is closed, students only see when it opens, or closed.
+- The course page shows the dates, and the activity's page says when the games open or close.
+- `play.php`, the app's frame and the web service functions all check the dates,
+  with `gamebase::require_access()`. It is told what the student is doing: seeing
+  results, playing, or saving.
+
 ### Choosing the words for an attempt
 
 When an attempt starts, the activity chooses its words from those available
@@ -530,5 +547,6 @@ New and changed tables:
    stage (done).
 6. **Reports**, in which teachers can also change scores, mark words as
    completed and delete attempts (done, see "Reports").
-7. Then more games, one at a time (see [plan-knowledge-forest.md](docs/plan-knowledge-forest.md)),
-   and later a chat with an AI (produce).
+7. Then more games, one at a time (see [plan-knowledge-forest.md](plan-knowledge-forest.md)).
+   For the produce stage, "How do you say that?" and a chat with an AI
+   (see [plan-produce-games.md](plan-produce-games.md)).

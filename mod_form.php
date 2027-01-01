@@ -463,6 +463,19 @@ class mod_vocab_mod_form extends moodleform_mod {
         if (empty($stages)) {
             $errors['stage_' . \mod_vocab\progress::STAGE_LEARN . '_group'] = get_string('errornostages', $plugin);
         }
+        foreach (['activity', 'games'] as $name) {
+            $close = $data[$name . 'close'] ?? 0;
+            if ($close && $close <= ($data[$name . 'open'] ?? 0)) {
+                $errors[$name . 'close'] = get_string('errorclosebeforeopen', $plugin);
+            }
+        }
+        if (empty($errors['activityclose']) && empty($errors['gamesclose'])) {
+            // E.g. the games open after the activity closes.
+            [$open, $close] = \mod_vocab\opening::get_times((object) $data, \mod_vocab\opening::PLAY);
+            if ($close && $close <= $open) {
+                $errors[empty($data['gamesopen']) ? 'gamesclose' : 'gamesopen'] = get_string('errorgamesneveropen', $plugin);
+            }
+        }
         return $errors;
     }
 

@@ -67,7 +67,7 @@ class set_mark extends external_api {
         if (!$game instanceof \vocabgame_glossary\game) {
             throw new \invalid_parameter_exception('This game is not a glossary');
         }
-        $game->require_access();
+        $game->require_access(\mod_vocab\opening::SAVE);
         $game->set_mark((int) $USER->id, $params['wordinstanceid'], $params['mark'], $params['marked']);
     }
 

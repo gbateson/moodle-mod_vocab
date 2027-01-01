@@ -128,6 +128,30 @@ function vocab_update_instance($data, $mform) {
 }
 
 /**
+ * Get what the course page needs to know about an activity: its name, its description, and when it and its games open and
+ * close (see \mod_vocab\dates).
+ *
+ * @param stdClass $cm the record of the course module.
+ * @return cached_cm_info|false
+ */
+function vocab_get_coursemodule_info($cm) {
+    global $DB;
+    $dates = ['activityopen', 'activityclose', 'gamesopen', 'gamesclose'];
+    $fields = 'id, name, intro, introformat, ' . implode(', ', $dates);
+    if (!$vocab = $DB->get_record('vocab', ['id' => $cm->instance], $fields)) {
+        return false;
+    }
+    $info = new cached_cm_info();
+    $info->name = $vocab->name;
+    if ($cm->showdescription) {
+        // Filters are applied when it is shown.
+        $info->content = format_module_intro('vocab', $vocab, $cm->id, false);
+    }
+    $info->customdata = array_filter(array_intersect_key((array) $vocab, array_flip($dates)));
+    return $info;
+}
+
+/**
  * Save the stages of an activity, from its settings form.
  *
  * @param stdClass $data from the settings form, with the activity's id.

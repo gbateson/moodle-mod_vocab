@@ -74,7 +74,7 @@ abstract class save_round_answers extends external_api {
         if (!$game instanceof $class) {
             throw new \invalid_parameter_exception("This game is not a $class");
         }
-        $game->require_access();
+        $game->require_access(\mod_vocab\opening::SAVE);
         if ($attempt->status != progress::ATTEMPT_INPROGRESS) {
             // E.g. the round was finished in another window, or the reply to the last answer was lost.
             return ['finished' => true];

@@ -96,10 +96,11 @@ class mobile_support {
      * Get a game that the current user can play in the app.
      *
      * @param int $instanceid
+     * @param string|null $action what for: one of the constants of \mod_vocab\opening, or null for what the page shows.
      * @return gamebase
      * @throws \moodle_exception if they cannot.
      */
-    public static function get_game(int $instanceid): gamebase {
+    public static function get_game(int $instanceid, ?string $action = null): gamebase {
         global $DB, $USER;
         $instance = $DB->get_record('vocab_game_instances', ['id' => $instanceid], '*', MUST_EXIST);
         $vocab = $DB->get_record('vocab', ['id' => $instance->vocabid], '*', MUST_EXIST);
@@ -111,7 +112,7 @@ class mobile_support {
         if (!$game || !$game::supports_app()) {
             throw new \moodle_exception('errorgamenotavailable', 'mod_vocab');
         }
-        $game->require_access();
+        $game->require_access($action ?? $game->get_page_action((int) $USER->id));
         $game->set_in_app();
         return $game;
     }

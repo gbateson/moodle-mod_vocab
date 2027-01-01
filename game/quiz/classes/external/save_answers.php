@@ -71,7 +71,7 @@ class save_answers extends external_api {
         if (!$game instanceof \vocabgame_quiz\game) {
             throw new \invalid_parameter_exception('This is not a quiz game');
         }
-        $game->require_access();
+        $game->require_access(\mod_vocab\opening::SAVE);
         if ($attempt->status != progress::ATTEMPT_INPROGRESS) {
             // E.g. it was finished on the website, or the last reply was lost.
             return ['finished' => true];
