@@ -25,6 +25,7 @@
  */
 
 import {call as fetchMany} from 'core/ajax';
+import Pending from 'core/pending';
 
 /** Resolves the promise of the token. */
 let resolveToken = null;
@@ -77,8 +78,15 @@ const callWithToken = async(methodname, args) => {
         'requests[0][function]': methodname,
         'requests[0][arguments]': JSON.stringify(args),
     });
-    const reply = await fetch(`${M.cfg.wwwroot}/webservice/rest/server.php`, {method: 'POST', body, credentials: 'omit'});
-    const result = await reply.json();
+    // As with core/ajax, tests wait for the reply.
+    const pending = new Pending(`mod_vocab/server:${methodname}`);
+    let result;
+    try {
+        const reply = await fetch(`${M.cfg.wwwroot}/webservice/rest/server.php`, {method: 'POST', body, credentials: 'omit'});
+        result = await reply.json();
+    } finally {
+        pending.resolve();
+    }
     const response = result.responses ? result.responses[0] : {error: true, exception: JSON.stringify(result)};
     if (response.error) {
         const exception = JSON.parse(response.exception);
@@ -146,8 +154,15 @@ export const goTo = async(url) => {
         window.location.assign(url);
         return;
     }
-    const instanceid = Number(frame.dataset.instanceid);
-    const {key} = await call('mod_vocab_get_game_key', {instanceid});
-    const params = Object.fromEntries(new URL(url, window.location.href).searchParams);
-    openFrame({...params, instanceid, key});
+    // If all goes well, this is pending until the next page replaces this one, so that tests do not go on with this one.
+    const pending = new Pending('mod_vocab/server:goTo');
+    try {
+        const instanceid = Number(frame.dataset.instanceid);
+        const {key} = await call('mod_vocab_get_game_key', {instanceid});
+        const params = Object.fromEntries(new URL(url, window.location.href).searchParams);
+        openFrame({...params, instanceid, key});
+    } catch (error) {
+        pending.resolve();
+        throw error;
+    }
 };
