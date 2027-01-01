@@ -62,7 +62,7 @@ Feature: Do a crossword made from the words of a Vocabulary activity
     And I press "Show a letter (this word will then score 90%)"
     Then "//span[@data-x='4'][@data-y='0'][contains(@class, 'vocabgame-crossword-fixed')]/span[text()='r']" "xpath_element" should exist
     And I should see "Show a letter (this word will then score 80%)"
-    When I press "Choose another crossword"
+    When I click on "Choose another crossword" "link"
     And I click on "Continue" "link"
     Then "//span[@data-x='3'][@data-y='0']/span[text()='e']" "xpath_element" should exist
     # There is a mistake in "cake", so its wrong letter is removed when the grid is full.
@@ -78,7 +78,7 @@ Feature: Do a crossword made from the words of a Vocabulary activity
     When I type "a"
     Then I should see "Score: 95%"
     And I should see "tiger"
-    When I press "Choose another crossword"
+    When I click on "Choose another crossword" "link"
     Then I should see "Best score: 95%"
     And I should see "You can try this again after"
     And "Try again" "link" should not exist
@@ -91,3 +91,29 @@ Feature: Do a crossword made from the words of a Vocabulary activity
     And I click on "Finish" "button" in the "Finish now" "dialogue"
     Then I should see "Score: 25%"
     And I should see "cake"
+
+  @javascript
+  Scenario: A student does a crossword in the Moodle app, which gives the game no session
+    Given I open the "crossword" game of "vocab1" in the Moodle app as "student1"
+    And I should see "4 words"
+    And the whole game should be shown in the Moodle app
+    # Each page needs another key: the list, the crossword and its result.
+    When I click on "Start" "link"
+    Then I should see "1 Across: A big wild cat with stripes. (5)"
+    And the whole game should be shown in the Moodle app
+    # The letters and the hint are saved with the app's token.
+    When I click on "[data-action='letter'][data-letter='t']" "css_element"
+    And I press "Show a letter (this word will then score 90%)"
+    Then I should see "Show a letter (this word will then score 80%)"
+    When I click on "Choose another crossword" "link"
+    And I click on "Continue" "link"
+    Then "//span[@data-x='0'][@data-y='0']/span[text()='t']" "xpath_element" should exist
+    And I should see "Show a letter (this word will then score 80%)"
+    When I press "Finish now"
+    And I click on "Finish" "button" in the "Finish now" "dialogue"
+    Then I should see "Score: 0%"
+    And the whole game should be shown in the Moodle app
+    When I click on "Choose another crossword" "link"
+    Then I should see "Best score: 0%"
+    When I click on "See the answers" "link"
+    Then I should see "Score: 0%"

@@ -24,7 +24,8 @@
 
 import $ from 'jquery';
 import ModalEvents from 'core/modal_events';
-import {getFrame, setToken} from 'mod_vocab/server';
+import Notification from 'core/notification';
+import {getFrame, goTo, setToken} from 'mod_vocab/server';
 
 /** How often to check the height, in milliseconds. */
 const INTERVAL = 300;
@@ -46,6 +47,24 @@ const showOnScreen = (popup) => {
         }
     });
     observer.observe(document.documentElement);
+};
+
+/**
+ * Links to other pages of the same game, e.g. to another crossword, need a new key, because the frame has no session.
+ *
+ * @param {MouseEvent} e
+ */
+const followLink = (e) => {
+    const link = e.target.closest('a[href]');
+    if (!link || e.defaultPrevented) {
+        return;
+    }
+    const url = new URL(link.href);
+    const isgame = link.href.startsWith(`${M.cfg.wwwroot}/mod/vocab/game/`) && url.pathname.endsWith('/play.php');
+    if (isgame && url.searchParams.get('instanceid') === getFrame().dataset.instanceid) {
+        e.preventDefault();
+        goTo(link.href).catch(Notification.exception);
+    }
 };
 
 /**
@@ -75,6 +94,10 @@ export const init = (instanceid) => {
             send({height});
         }
     };
+    document.addEventListener('click', followLink);
+    // Follow the link that was clicked before this was ready, if any (see game/frame.php).
+    frame.dataset.ready = 1;
+    frame.querySelector('a[data-clicked]')?.click();
     $(document).on(ModalEvents.shown, (e) => showOnScreen(e.target));
     checkHeight();
     setInterval(checkHeight, INTERVAL);

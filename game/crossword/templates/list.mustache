@@ -21,11 +21,9 @@
 
     Context variables required for this template:
     * choices - number, title, best (score), closed (why it cannot be done now), action and url, resulturl
-    * manageurl - the page where teachers make crosswords (optional)
 
     Example context (json):
     {
-        "manageurl": "",
         "choices": [
             {"number": 1, "title": "6 words", "best": "", "closed": "", "action": "Start", "url": "#", "resulturl": ""},
             {"number": 2, "title": "8 words", "best": "Best score: 85%", "closed": "You can try this again after 2 January, 10:00",
@@ -34,7 +32,6 @@
     }
 }}
 <div class="vocabgame-crossword mb-3">
-    {{#manageurl}}<p><a href="{{manageurl}}">{{#str}} makecrosswords, vocabgame_crossword {{/str}}</a></p>{{/manageurl}}
     {{^choices}}<p>{{#str}} nocrosswords, vocabgame_crossword {{/str}}</p>{{/choices}}
     {{#choices.0}}<p>{{#str}} choose, vocabgame_crossword {{/str}}</p>{{/choices.0}}
     <ol class="list-group vocabgame-crossword-choices">

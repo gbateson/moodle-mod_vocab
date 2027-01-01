@@ -22,10 +22,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {call as fetchMany} from 'core/ajax';
 import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {getString, getStrings} from 'core/str';
+import {call, goTo} from 'mod_vocab/server';
 import {init as initSpeaker} from 'mod_vocab/speaker';
 
 const COMPONENT = 'vocabgame_crossword';
@@ -278,7 +278,7 @@ class Crossword {
                 return {x, y, letter};
             });
             const args = {attemptid: this.region.dataset.attemptid, letters, ...more};
-            const result = await fetchMany([{methodname: 'vocabgame_crossword_play', args}])[0];
+            const result = await call('vocabgame_crossword_play', args);
             sent.forEach(([place, letter]) => {
                 // The student may have changed this square while it was being sent.
                 if (this.unsaved.get(place) === letter) {
@@ -315,7 +315,7 @@ class Crossword {
      */
     async update(result) {
         if (result.finished) {
-            window.location.assign(this.region.dataset.resulturl);
+            await goTo(this.region.dataset.resulturl);
             return;
         }
         result.squares.forEach(({x, y, letter, fixed}) => {

@@ -380,7 +380,7 @@ We use the third, because our games are mostly JavaScript. SpeakUp questions
 
 1. The shared code and "Grow a Word" — made, to be tried on phones.
 2. Flashcards, memory game and glossary — made, to be tried on phones.
-3. Crossword, which has several pages.
+3. Crossword, which has several pages — made.
 4. Quiz. It is the hardest, because it sends ordinary web forms, which need a session.
 
 **To check on real phones**, both Android and iPhone:

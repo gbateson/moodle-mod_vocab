@@ -460,6 +460,51 @@ class game extends \mod_vocab\dictionarygame {
     }
 
     /**
+     * The game can be played in the Moodle app.
+     *
+     * @return bool
+     */
+    public static function supports_app(): bool {
+        return true;
+    }
+
+    /**
+     * Get the page that the student wants: the list of crosswords, a crossword to do, or a finished one. The page's
+     * parameters are crosswordid, to start a crossword or continue it, and attemptid, to continue it or show its result.
+     *
+     * @param int $userid
+     * @return string[] [HTML, ""], as the list can always be shown.
+     */
+    public function render_game(int $userid): array {
+        global $DB, $OUTPUT, $PAGE;
+        $crosswordid = optional_param('crosswordid', 0, PARAM_INT);
+        $attemptid = optional_param('attemptid', 0, PARAM_INT);
+        $plugin = static::get_component();
+        $attempt = null;
+        $html = '';
+        if ($crosswordid) {
+            if (!$attempt = $this->start_crossword($crosswordid, $userid)) {
+                $html = $OUTPUT->notification(get_string('notavailable', $plugin), \core\output\notification::NOTIFY_WARNING);
+            }
+        } else if ($attemptid) {
+            $params = ['id' => $attemptid, 'gameinstanceid' => $this->instance->id, 'userid' => $userid];
+            $attempt = $DB->get_record('vocab_game_attempts', $params, '*', MUST_EXIST);
+        }
+        if (!$attempt) {
+            return [$html . $OUTPUT->render_from_template("$plugin/list", $this->export_list($userid)), ''];
+        }
+        if ($attempt->status == progress::ATTEMPT_FINISHED) {
+            $html = $this->render_attempt($attempt);
+        } else {
+            $regionid = \html_writer::random_id('vocabgame-crossword-');
+            $PAGE->requires->js_call_amd("$plugin/play", 'init', [$regionid]);
+            $html = $OUTPUT->render_from_template("$plugin/play", ['regionid' => $regionid] + $this->export_play($attempt));
+        }
+        $link = \html_writer::link($this->get_url(), get_string('chooseanother', $plugin), ['class' => 'btn btn-secondary']);
+        return [$html . $link, ''];
+    }
+
+    /**
      * Get the list of crosswords, for templates/list.mustache.
      *
      * @param int $userid

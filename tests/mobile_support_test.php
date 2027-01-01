@@ -226,11 +226,13 @@ final class mobile_support_test extends \advanced_testcase {
             $supported[] = $name;
             $functions = [];
             require("$CFG->dirroot/mod/vocab/game/$name/db/services.php");
+            // Teachers' pages are not in the app.
+            $functions = array_filter($functions, fn($details) => $details['capabilities'] === 'mod/vocab:attempt');
             $this->assertNotEmpty($functions, $name);
             foreach ($functions as $function => $details) {
                 $this->assertContains(MOODLE_OFFICIAL_MOBILE_SERVICE, $details['services'] ?? [], $function);
             }
         }
-        $this->assertEmpty(array_diff(['flashcards', 'glossary', 'grow', 'memory'], $supported));
+        $this->assertEmpty(array_diff(['crossword', 'flashcards', 'glossary', 'grow', 'memory'], $supported));
     }
 }

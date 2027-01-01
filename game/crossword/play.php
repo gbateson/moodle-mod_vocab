@@ -27,7 +27,7 @@ require(__DIR__ . '/../../../../config.php');
 $id = required_param('id', PARAM_INT); // The course module id.
 $instanceid = required_param('instanceid', PARAM_INT);
 $crosswordid = optional_param('crosswordid', 0, PARAM_INT); // Start this crossword, or continue it.
-$attemptid = optional_param('attemptid', 0, PARAM_INT); // Continue this attempt, or show its result.
+$attemptid = optional_param('attemptid', 0, PARAM_INT); // Continue this attempt, or show its result (see render_game()).
 
 $cm = get_coursemodule_from_id('vocab', $id, 0, false, MUST_EXIST);
 $course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
@@ -50,9 +50,6 @@ if ($crosswordid) {
     redirect(new moodle_url($url, ['attemptid' => $attempt->id]));
 }
 
-$content = '';
-$buttonurl = $url;
-$buttontext = get_string('chooseanother', 'vocabgame_crossword');
 $PAGE->set_url(new moodle_url($url, $attemptid ? ['attemptid' => $attemptid] : []));
 $PAGE->set_title(format_string($vocab->name) . ': ' . $game->get_label());
 $PAGE->set_heading(format_string($course->fullname));
@@ -60,30 +57,17 @@ if (class_exists('\\core\\output\\activity_header')) {
     // Leave out the activity's description, so that there is room for the crossword on the screen (Moodle >= 4.0).
     $PAGE->activityheader->set_description('');
 }
-
-if ($attemptid) {
-    $params = ['id' => $attemptid, 'gameinstanceid' => $instance->id, 'userid' => $USER->id];
-    $attempt = $DB->get_record('vocab_game_attempts', $params, '*', MUST_EXIST);
-    if ($attempt->status == \mod_vocab\progress::ATTEMPT_FINISHED) {
-        $content = $game->render_attempt($attempt);
-    } else {
-        $data = $game->export_play($attempt);
-        $data['regionid'] = html_writer::random_id('vocabgame-crossword-');
-        $PAGE->requires->js_call_amd('vocabgame_crossword/play', 'init', [$data['regionid']]);
-        $content = $OUTPUT->render_from_template('vocabgame_crossword/play', $data);
-    }
-} else {
-    $data = $game->export_list((int) $USER->id);
-    if (has_capability('mod/vocab:manage', $game->get_context())) {
-        $data['manageurl'] = $game->get_prepare_link()[0]->out(false);
-    }
-    $content = $OUTPUT->render_from_template('vocabgame_crossword/list', $data);
-    $buttonurl = new moodle_url('/mod/vocab/view.php', ['id' => $cm->id]);
-    $buttontext = get_string('returntoactivity', 'vocabgame_crossword');
-}
+[$html] = $game->render_game((int) $USER->id);
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(format_string($game->get_label()), 3);
-echo $content;
-echo $OUTPUT->single_button($buttonurl, $buttontext, 'get');
+if (!$attemptid && has_capability('mod/vocab:manage', $game->get_context())) {
+    [$manageurl, $managetext] = $game->get_prepare_link();
+    echo html_writer::tag('p', html_writer::link($manageurl, $managetext));
+}
+echo $html;
+if (!$attemptid) {
+    $viewurl = new moodle_url('/mod/vocab/view.php', ['id' => $cm->id]);
+    echo $OUTPUT->single_button($viewurl, get_string('returntoactivity', 'vocabgame_crossword'), 'get');
+}
 echo $OUTPUT->footer();

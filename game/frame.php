@@ -58,6 +58,17 @@ if ($reason !== '') {
 }
 $PAGE->requires->js_call_amd('mod_vocab/frame', 'init', [$instanceid]);
 
+// A link may be clicked before the JavaScript is ready. It would then open the login page, as there is no session, so
+// mod_vocab/frame follows it when it is ready.
+$keeplinks = "document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href]');
+    if (link && !document.getElementById('mod_vocab-frame').dataset.ready) {
+        e.preventDefault();
+        link.dataset.clicked = 1;
+    }
+});";
+
 echo $OUTPUT->header();
+echo html_writer::script($keeplinks);
 echo html_writer::div($html, 'p-2', ['id' => 'mod_vocab-frame', 'data-instanceid' => $instanceid]);
 echo $OUTPUT->footer();

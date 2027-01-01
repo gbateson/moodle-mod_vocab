@@ -63,6 +63,10 @@ function receive(e) {
         return;
     }
     if (data.ready) {
+        if (ready) {
+            // The game has gone to another page, e.g. the results, which the student should see from the top.
+            container.scrollIntoView();
+        }
         ready = true;
         showMessage(container, '');
         iframe.contentWindow.postMessage({type: 'mod_vocab_token', token: site.getToken()}, origin);

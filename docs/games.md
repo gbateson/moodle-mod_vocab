@@ -371,7 +371,8 @@ frames. To make a game work in the app:
   `'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE]` in `db/services.php`.
 - The JavaScript uses `call()` of `mod_vocab/server`, not `core/ajax`, and `goTo()` to go
   to another page of the game. `mod_vocab/answers` and `mod_vocab/speaker` do so already.
-- Nothing on the page needs a session, e.g. forms, or links to other pages of the site.
+- Nothing on the page needs a session, e.g. forms, or links to other pages of the site. Links
+  to the game's own `play.php` work, with any parameters: `mod_vocab/frame` gets a new key.
 - A Behat scenario starts with `I open the "grow" game of "vocab1" in the Moodle app as
   "student1"`.
 
