@@ -463,7 +463,8 @@ recall stage, the letters of a word, and at the produce stage, the words of a sa
 - **Clues.** Teachers choose the meaning (the gloss and definition of a word, or the translation of a
   sentence), the audio of the word or sentence, or both. With only the audio, students can show the meaning.
 - **Tiles** are chosen with a click, a tap or the keyboard, not dragged. Each goes into the first empty place.
-  For words, students can also type the letters.
+  Students can also type: a letter places the first tile that starts with it, and Backspace takes the last one
+  out. If several words of a sentence start with that letter, Backspace and the same letter give the next one.
 - **Some parts are always shown:** the punctuation at the start and the end of a sentence, and hyphens and
   spaces in words. The capital letter at the start of a sentence is a small help on purpose: it also makes only
   one order right in sentences such as "Yesterday I went home".

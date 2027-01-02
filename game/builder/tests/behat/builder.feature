@@ -118,8 +118,13 @@ Feature: Build the words of a Vocabulary activity, and sentences, from tiles
     And I click on "Word Builder" "link" in the ".vocab-stage-produce" "css_element"
     Then I should see "私の母は医者です。"
     And the slots should contain "_ _ _ _ _ ."
-    When I choose the tiles "My mother is a doctor"
-    And I press "Check"
+    # The first letter of a word places it. If several words start with it, each of them can be reached.
+    When I type "m" and take the word out again until the slots contain "mother _ _ _ _ ."
+    And I press the backspace key
+    And I type "m" and take the word out again until the slots contain "My _ _ _ _ ."
+    And I type "mixad"
+    Then the slots should contain "My mother is a doctor ."
+    When I press "Check"
     Then I should see "Well done!"
     When I press "Continue"
     Then I should see "You built 1 of 1 sentences."

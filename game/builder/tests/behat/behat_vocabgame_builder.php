@@ -61,4 +61,21 @@ class behat_vocabgame_builder extends behat_base {
             return true;
         });
     }
+
+    /**
+     * Type a letter. If it places the wrong word, take the word out with Backspace, and type the letter again.
+     *
+     * @When /^I type "(?P<letter>[^"]*)" and take the word out again until the slots contain "(?P<text>[^"]*)"$/
+     * @param string $letter
+     * @param string $expected see the_slots_should_contain().
+     */
+    public function i_type_until_the_slots_contain(string $letter, string $expected): void {
+        $this->execute('behat_general::i_type', [$letter]);
+        $slots = $this->find_all('css', '.vocabgame-builder-answer > button');
+        if (trim(end($slots)->getText()) !== explode(' ', $expected)[0]) {
+            $this->execute('behat_general::i_press_named_key', ['', 'backspace']);
+            $this->execute('behat_general::i_type', [$letter]);
+        }
+        $this->the_slots_should_contain($expected);
+    }
 }

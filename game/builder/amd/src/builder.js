@@ -44,6 +44,7 @@ class Round {
         this.state = null;
         this.busy = false;
         this.tiles = []; // Each has text, and slot: the number of the slot that it is in, or -1.
+        this.takenout = -1; // The tile that the Backspace key has just taken out.
     }
 
     /**
@@ -118,6 +119,7 @@ class Round {
     setState(state) {
         this.state = state;
         this.tiles = state.tiles.map((text) => ({text, slot: -1}));
+        this.takenout = -1;
         // The tiles that are in the right place stay there.
         state.slots.forEach(({text, right}, slot) => {
             if (right) {
@@ -212,6 +214,7 @@ class Round {
             return;
         }
         this.tiles[number].slot = slot;
+        this.takenout = -1;
         this.change();
         // The focus goes to the next tile, or to "Check" when there are no more.
         const buttons = [...this.get('tiles').children].filter((button) => !button.classList.contains('vocabgame-builder-used'));
@@ -266,7 +269,24 @@ class Round {
     }
 
     /**
-     * Use the student's keyboard: letters place tiles, and Backspace takes the last one out.
+     * Find the tile that a key places: the first one that is not in a slot, and starts with that letter. If Backspace has
+     * just taken such a tile out, it is the next one, so that students can reach every word that starts with the letter.
+     *
+     * @param {String} key
+     * @returns {Number|undefined} the number of the tile.
+     */
+    findTile(key) {
+        const letter = key.normalize('NFC').toLowerCase();
+        const numbers = [...this.tiles.keys()].filter((number) => {
+            const {text, slot} = this.tiles[number];
+            // Words may have a quotation mark at the start.
+            return slot === -1 && text.normalize('NFC').toLowerCase().replace(/^[^\p{L}\p{N}]+/u, '').startsWith(letter);
+        });
+        return numbers.includes(this.takenout) ? (numbers.find((number) => number > this.takenout) ?? numbers[0]) : numbers[0];
+    }
+
+    /**
+     * Use the student's keyboard: the first letter of a tile places it, and Backspace takes the last one out.
      *
      * @param {KeyboardEvent} e
      */
@@ -280,11 +300,11 @@ class Round {
             if (number !== undefined) {
                 e.preventDefault();
                 this.remove(number);
+                this.takenout = number;
             }
-        } else if (!this.sentences && e.key !== ' ') {
-            const key = e.key.toLowerCase();
-            const number = this.tiles.findIndex(({text, slot}) => slot === -1 && text.toLowerCase() === key);
-            if (number !== -1) {
+        } else if ([...e.key].length === 1 && e.key !== ' ') { // Not "Enter", "Tab", etc.
+            const number = this.findTile(e.key);
+            if (number !== undefined) {
                 e.preventDefault();
                 this.place(number);
             }

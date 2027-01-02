@@ -54,6 +54,8 @@ $string['noneright'] = 'Not yet. None of these are in the right place. Try again
 $string['pluginname'] = 'Word Builder';
 $string['pluginname_help'] = 'Students put jumbled tiles in order. At the recall stage, they build a word from its letters. At the produce stage, they build a sentence from its words. They see the meaning, or hear the word or sentence. After the first try, the tiles that are in the right place stay there, and they can try once more.
 
+Students can click the tiles, or use the keyboard: the first letter of a tile puts it in the next empty place, and the Backspace key takes the last one out. If this was the wrong word, the same letter then gives the next word that starts with it.
+
 Words need 3 to 20 letters, and sentences need 4 to 10 words. Words with Chinese characters, and sentences that are written without spaces, cannot be used.';
 $string['privacy:metadata'] = 'The "Word Builder" game stores no personal data itself. Attempts and progress are stored by the Vocabulary activity.';
 $string['problemdrafts'] = '{$a->count} items in the dictionary entries of these words are drafts, so students cannot see them. <a href="{$a->url}">Review and approve them</a>.';
