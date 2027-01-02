@@ -23,7 +23,7 @@ Learning a word goes through four stages, in this order:
 | Learn | Meets it: its meaning, sound, picture and use | Flashcards (image, audio, definition, example sentence) |
 | Recognize | Picks it out from choices | Quiz (multiple choice), "Word Invaders", matching |
 | Recall | Brings it to mind without choices | "Grow a Word", Wordle, jumbled letters, cloze, crossword |
-| Produce | Uses it to communicate | Jumbled sentences, writing, speaking (SpeakUp), chat with an AI |
+| Produce | Uses it to communicate | Jumbled sentences, writing, speaking (SpeakUp), "How do you say that?", chat with an AI |
 
 Teachers choose which stages an activity uses. Every stage is optional, but
 at least one must be chosen. Stages that are not chosen are skipped.
@@ -176,6 +176,10 @@ Students see a tile for each game instance:
 
 Students choose which game to play. An attempt that is not finished can be
 resumed.
+
+Teachers can play the games of every stage, without passing words at the earlier
+ones (`mod/vocab:preview`). To see what students see, they can switch their role to
+student, or log in as a student.
 
 #### When the games are open
 
@@ -424,6 +428,30 @@ four words fall. Students shoot the word that matches the clue, before the words
 - **Points** are for quick shots, and for right shots in a row. They are only for fun: they are not
   saved, and there are no rankings or lives.
 
+### How do you say that?
+
+"How do you say that?" (`vocabgame_say`) is a game for the produce stage. Students see a sentence in
+their own language, and say it in the language that they are learning. See also
+[plan-produce-games.md](plan-produce-games.md).
+
+- **Prompts.** Teachers choose one: the translation of the sentence, the translation spoken by the
+  browser, or the sentence with a gap for the word, with its meaning.
+- **Speaking.** `mod_vocab/listener` uses the browser's own speech recognition, if it has one. Some
+  browsers send the recording to the company that made them. Students are told this before the first
+  recording, unless the browser can do it on the device. They can always type instead, and teachers can
+  choose "Typing only". If speaking does not work, the game changes to typing.
+- **Comparing** is done by the server (`\vocabgame_say\sentence`). Capitals, punctuation, short forms
+  ("I'm"), numbers ("three" and "3") and British or American spelling do not matter. Browsers suggest
+  several texts for what they heard, and the best one counts.
+- **A sentence passes** if it has the word, in the form that it has in the sentence, and enough of the rest
+  (70%, or as the teacher chose). Extra words make the percentage lower.
+- **Two tries.** After the first, the words that were right are shown, with gaps for the others. Students
+  can say "That is not what I said" up to twice for each sentence: that try does not count.
+- **Quick starts** are only for fun: there is no time limit, and they are not saved.
+- **The sentence is not in the page** until the student has finished with it.
+- **Words need a sample sentence** of 3 to 12 words (4 to 40 characters in Japanese) that contains the
+  word, with a translation, unless the prompt has a gap. Teachers are told which words have none.
+
 ### Games in the Moodle app
 
 The app lists the games of an activity, and shows each game in a frame, from
@@ -465,6 +493,7 @@ them. Other shared parts:
 - `\mod_vocab\glossary`, `\mod_vocab\pronunciation` and
   `\mod_vocab\word_marks`: the entries, the audio files and the marks.
 - `templates/speak_button.mustache` and `amd/src/speaker.js`: the audio buttons.
+- `amd/src/listener.js`: what students say, as text.
 - The `vocab-level-` classes in `styles.css`: the colors of the levels.
 
 ## Reports
@@ -548,5 +577,5 @@ New and changed tables:
 6. **Reports**, in which teachers can also change scores, mark words as
    completed and delete attempts (done, see "Reports").
 7. Then more games, one at a time (see [plan-knowledge-forest.md](plan-knowledge-forest.md)).
-   For the produce stage, "How do you say that?" and a chat with an AI
+   For the produce stage, "How do you say that?" (made) and a chat with an AI
    (see [plan-produce-games.md](plan-produce-games.md)).

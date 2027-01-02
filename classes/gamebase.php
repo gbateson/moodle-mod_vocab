@@ -512,7 +512,7 @@ abstract class gamebase {
      * @param string $action what for: one of the constants of \mod_vocab\opening.
      */
     public function require_access(string $action = opening::PLAY): void {
-        if (has_capability('mod/vocab:manage', $this->context)) {
+        if (has_any_capability(['mod/vocab:manage', 'mod/vocab:preview'], $this->context)) {
             return; // Teachers can try every game, at any time.
         }
         require_capability('mod/vocab:attempt', $this->context);

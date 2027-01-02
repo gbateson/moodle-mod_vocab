@@ -244,7 +244,20 @@ class progress {
     }
 
     /**
-     * Get the words that a student has reached at a stage: those passed at every earlier stage. They may be completed.
+     * Can a user play the games of later stages with words that they have not passed at the earlier ones? Teachers can, so
+     * that they can try every game. When they switch their role to student, the order of the stages counts for them too.
+     *
+     * @param int $userid
+     * @return bool
+     */
+    protected function can_skip_stages(int $userid): bool {
+        $cm = get_coursemodule_from_instance('vocab', $this->vocab->id);
+        return $cm && has_capability('mod/vocab:preview', \context_module::instance($cm->id), $userid);
+    }
+
+    /**
+     * Get the words that a user has reached at a stage: those passed at every earlier stage, or all words for teachers
+     * (see can_skip_stages()). They may be completed.
      *
      * @param int $userid
      * @param string $stage
@@ -254,6 +267,9 @@ class progress {
         $stages = array_keys($this->get_stages());
         if (!in_array($stage, $stages, true)) {
             return [];
+        }
+        if ($this->can_skip_stages($userid)) {
+            return array_keys($this->get_words());
         }
         $earlier = array_slice($stages, 0, array_search($stage, $stages));
         $progress = $this->get_progress($userid);

@@ -256,7 +256,7 @@ class activity {
         }
 
         // Teachers can always view the activity and play its games. For students, they may not be open now.
-        $manage = $this->can_manage();
+        $manage = $this->can_manage() || $this->can('preview');
         $this->viewable = $manage || ($this->can_view() && !opening::get_reason($this, opening::VIEW));
         $this->playable = $manage || ($this->viewable && !opening::get_reason($this, opening::PLAY));
 

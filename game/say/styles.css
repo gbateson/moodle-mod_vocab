@@ -1,0 +1,103 @@
+.vocabgame-say {
+    max-width: 640px;
+}
+/* Elements with Bootstrap's display classes must still be hidden by the "hidden" attribute. */
+.vocabgame-say [hidden] {
+    display: none !important; /* stylelint-disable-line declaration-no-important */
+}
+.vocabgame-say-prompt {
+    position: relative;
+    margin-bottom: 1.25rem;
+    padding: 1rem;
+    border-radius: 16px;
+    background: #e7f1ff;
+    color: #1d2125;
+    font-size: 1.4rem;
+}
+/* The tail of the speech bubble. */
+.vocabgame-say-prompt::after {
+    content: "";
+    position: absolute;
+    bottom: -12px;
+    left: calc(50% - 12px);
+    border: 12px solid transparent;
+    border-top-color: #e7f1ff;
+    border-bottom: 0;
+}
+
+/* The time for a quick start. */
+.vocabgame-say-timer {
+    overflow: hidden;
+    height: 6px;
+    margin: 0 auto 1rem;
+    max-width: 320px;
+    border-radius: 3px;
+    background: #dee2e6;
+}
+.vocabgame-say-timer span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: #f0ad00;
+    transform-origin: left;
+    animation: vocabgame-say-timer 10s linear forwards;
+}
+
+@keyframes vocabgame-say-timer {
+    to {
+        transform: scaleX(0);
+    }
+}
+
+/* The sentence. */
+.vocabgame-say-sentence {
+    font-size: 1.4rem;
+}
+.vocabgame-say-heard {
+    color: #146c36;
+    font-weight: 600;
+}
+.vocabgame-say-missed {
+    color: #a8430f;
+    text-decoration: underline dotted;
+}
+.vocabgame-say-gap {
+    color: #6a737b;
+}
+
+.vocabgame-say-microphone {
+    min-width: 11rem;
+    border-radius: 2rem;
+}
+.vocabgame-say-microphone svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: currentcolor;
+    vertical-align: middle;
+}
+.vocabgame-say-listening .vocabgame-say-microphone {
+    animation: vocabgame-say-listening 1.2s ease-out infinite;
+}
+
+@keyframes vocabgame-say-listening {
+    from {
+        box-shadow: 0 0 0 0 rgba(15, 108, 191, 0.6);
+    }
+    to {
+        box-shadow: 0 0 0 18px rgba(15, 108, 191, 0);
+    }
+}
+.vocabgame-say-form {
+    display: flex;
+    gap: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vocabgame-say-timer {
+        display: none;
+    }
+    .vocabgame-say-listening .vocabgame-say-microphone {
+        animation: none;
+        outline: 4px solid #f0ad00;
+    }
+}

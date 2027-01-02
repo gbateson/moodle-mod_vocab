@@ -1,0 +1,104 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_say/say
+
+    A round of "How do you say that?". The prompts are hidden; amd/src/say.js shows them one at a time. The sentences are
+    not in the page: the server sends them when the student has finished with them.
+
+    Context variables required for this template:
+    * regionid - the id of the region, for the JavaScript
+    * attemptid - the round
+    * playurl - the page that starts another round
+    * speaking - 1 if students can speak, or 0 if they can only type
+    * quicktime - the time for a quick start, in seconds, or 0
+    * wordlang, glosslang - the language of the sentences, and of the translations
+    * words - a list with: wordinstanceid; answer (1, 0 or "" if it is not finished); word (if it is finished); state (see
+      classes/external/reply.php, as JSON); prompt, promptlang; spoken (see mod_vocab/speak_button, or null if the prompt is
+      text); clue, cluelang (the meaning of the word, if the prompt has a gap)
+
+    Example context (json):
+    {
+        "regionid": "vocabgame-say-1", "attemptid": 1, "playurl": "#", "speaking": 1, "quicktime": 10, "wordlang": "en", "glosslang": "ja",
+        "words": [{
+            "wordinstanceid": 5, "answer": "", "word": "", "state": "{}", "prompt": "私の母は医者です。", "promptlang": "ja",
+            "spoken": null, "clue": ""
+        }]
+    }
+}}
+<div id="{{regionid}}" class="vocabgame-say mb-3" data-attemptid="{{attemptid}}" data-wordlang="{{wordlang}}" data-speaking="{{speaking}}" data-quicktime="{{quicktime}}">
+    <div class="card" data-region="game">
+        <div class="card-body text-center">
+            <p class="small mb-2" data-region="count"></p>
+            {{#words}}
+            <div data-region="word" data-wordinstanceid="{{wordinstanceid}}" data-word="{{word}}" data-answer="{{answer}}" data-state="{{state}}" tabindex="-1" hidden>
+                <div class="vocabgame-say-prompt" data-region="prompt">
+                    <span data-region="prompttext" lang="{{promptlang}}" {{#spoken}}hidden{{/spoken}}>{{prompt}}</span>
+                    {{#spoken}}
+                    {{> mod_vocab/speak_button }}
+                    <button type="button" class="btn btn-link btn-sm" data-action="showprompt">{{#str}} showprompt, vocabgame_say {{/str}}</button>
+                    {{/spoken}}
+                    {{#clue}}<div class="small" lang="{{cluelang}}">({{clue}})</div>{{/clue}}
+                </div>
+            </div>
+            {{/words}}
+            <div class="vocabgame-say-timer" data-region="timer" aria-hidden="true" hidden><span></span></div>
+            <div class="p-2 mb-2" data-region="result" tabindex="-1">
+                <p class="mb-2" data-region="message" role="status"></p>
+                <p class="vocabgame-say-sentence" lang="{{wordlang}}" data-region="sentence" hidden></p>
+                <div data-region="answer" hidden>
+                    <p class="mb-1">{{> mod_vocab/speak_button }} <span lang="{{glosslang}}" data-region="translation"></span></p>
+                    <p class="mb-1 small" data-region="reply"></p>
+                    <p class="mb-2 small"><strong lang="{{wordlang}}" data-region="answerword"></strong> <span lang="{{glosslang}}" data-region="gloss"></span> <span lang="{{wordlang}}" data-region="definition"></span></p>
+                    <button type="button" class="btn btn-primary btn-lg" data-action="next">{{#str}} continue, core {{/str}}</button>
+                </div>
+            </div>
+            <div data-region="controls">
+                <div class="alert alert-info text-left text-start" data-region="privacy" hidden>
+                    <p>{{#str}} privacynote, vocabgame_say {{/str}}</p>
+                    <button type="button" class="btn btn-primary" data-action="agree">{{#str}} speakok, vocabgame_say {{/str}}</button>
+                </div>
+                <div class="mb-3" data-region="microphone" hidden>
+                    <button type="button" class="btn btn-primary btn-lg vocabgame-say-microphone" data-action="microphone">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm7-4a7 7 0 0 1-6 6.9V21h3v2H8v-2h3v-3.1A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z"/></svg>
+                        <span data-region="microphonelabel">{{#str}} speak, vocabgame_say {{/str}}</span>
+                    </button>
+                </div>
+                <form class="vocabgame-say-form mb-3" data-region="form" hidden>
+                    <input type="text" class="form-control" lang="{{wordlang}}" data-region="input" maxlength="500" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="{{#str}} typesentence, vocabgame_say {{/str}}" placeholder="{{#str}} typesentence, vocabgame_say {{/str}}">
+                    <button type="submit" class="btn btn-primary">{{#str}} check, vocabgame_say {{/str}}</button>
+                </form>
+                <button type="button" class="btn btn-outline-primary btn-sm mb-1" data-action="misheard" hidden>{{#str}} misheard, vocabgame_say {{/str}}</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm mb-1" data-action="type" hidden>{{#str}} typeinstead, vocabgame_say {{/str}}</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm mb-1" data-action="talk" hidden>{{#str}} speakinstead, vocabgame_say {{/str}}</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm mb-1" data-action="giveup" hidden>{{#str}} showanswer, vocabgame_say {{/str}}</button>
+            </div>
+        </div>
+    </div>
+    <div class="card" data-region="summary" tabindex="-1" hidden>
+        <div class="card-body text-center">
+            <h4>{{#str}} roundfinished, vocabgame_say {{/str}}</h4>
+            <p class="lead" data-region="score"></p>
+            <p data-region="quickscore" hidden></p>
+            <div data-region="missed" hidden>
+                <h5>{{#str}} wordstorevise, vocabgame_say {{/str}}</h5>
+                <ul class="list-unstyled" lang="{{wordlang}}"></ul>
+            </div>
+            <a class="btn btn-primary" href="{{playurl}}" data-action="newround">{{#str}} newround, vocabgame_say {{/str}}</a>
+        </div>
+    </div>
+</div>

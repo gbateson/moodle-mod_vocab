@@ -64,6 +64,32 @@ final class progress_test extends \advanced_testcase {
     }
 
     /**
+     * Teachers can play at every stage at once, unless they switch their role to student.
+     */
+    public function test_teachers_skip_stages(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$progress, $words, $studentid] = $this->make_activity([
+            progress::STAGE_RECOGNIZE => [1, 2],
+            progress::STAGE_RECALL => [1, 1],
+        ]);
+        $courseid = (int) $progress->get_vocab()->course;
+        foreach (['teacher', 'editingteacher'] as $role) {
+            $user = $this->getDataGenerator()->create_and_enrol(get_course($courseid), $role);
+            $available = $progress->get_available_words((int) $user->id, progress::STAGE_RECALL);
+            $this->assertSame($words, array_keys($available), $role);
+        }
+        $this->assertSame([], $progress->get_available_words($studentid, progress::STAGE_RECALL));
+
+        $this->setUser($user);
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'student']);
+        role_switch($roleid, \context_course::instance($courseid));
+        $this->assertSame([], $progress->get_available_words((int) $user->id, progress::STAGE_RECALL));
+        role_switch(0, \context_course::instance($courseid));
+        $this->assertCount(3, $progress->get_available_words((int) $user->id, progress::STAGE_RECALL));
+    }
+
+    /**
      * Words pass and complete stages, and later stages offer only words passed at the earlier ones.
      */
     public function test_stages(): void {

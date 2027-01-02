@@ -1,6 +1,8 @@
 # Plan: games for the produce stage
 
-Status: 2027-01-02. Nothing is built yet, except a page that tests speech in browsers (step 1).
+Status: 2027-01-03. "How do you say that?" can be played (step 2). How it works now is in
+[games.md](games.md). The speech test page (step 1) is made, but its results are still to come: they
+may change the part of the sentence that must match. The next step is the chat (step 3).
 
 ## Goal
 
@@ -22,10 +24,10 @@ jumbled sentences.
    - its translation, as text;
    - its translation, spoken by the browser;
    - the sentence itself, with gaps.
-2. The student presses the microphone and says the sentence. A countdown encourages a quick reply.
-   Students can choose more time, or no limit, as in Word Invaders.
-3. The browser turns the speech into text. The words that were heard turn green, and the others
-   are shown. The browser reads the sentence aloud.
+2. The student presses the microphone and says the sentence. A bar encourages a quick start. It is only for
+   fun: there is no time limit.
+3. The browser turns the speech into text. The words that were heard turn green. The others
+   are gaps after the first try, and are shown at the end, when the browser reads the sentence aloud.
 4. Students have two tries.
 
 ### Scoring
