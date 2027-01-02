@@ -1,0 +1,88 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_builder/builder
+
+    A round of "Word Builder", in which students put jumbled letters or words in order. amd/src/builder.js shows the tiles.
+
+    Context variables required for this template:
+    * regionid - the id of the region, for the JavaScript
+    * attemptid - the round
+    * playurl - the page that starts another round
+    * sentences - whether students build sentences, and not words
+    * words - wordinstanceid, answer (1, 0 or ""), word (if it has an answer), state (see classes/external/check.php, as JSON),
+      gloss and definition (the clue), audio (for mod_vocab/speak_button, or null), hidetext (whether the clue is only audio)
+    * wordlang, glosslang
+
+    Example context (json):
+    {
+        "regionid": "vocabgame-builder-1", "attemptid": 1, "playurl": "#", "sentences": false, "wordlang": "en", "glosslang": "ja",
+        "words": [{
+            "wordinstanceid": 5, "answer": "", "word": "", "state": "{}", "gloss": "医者",
+            "definition": "A person who helps sick people.", "audio": null, "hidetext": false
+        }]
+    }
+}}
+<div id="{{regionid}}" class="vocabgame-builder mb-3 {{#sentences}}vocabgame-builder-sentences{{/sentences}}" data-attemptid="{{attemptid}}" data-wordlang="{{wordlang}}" data-sentences="{{#sentences}}1{{/sentences}}">
+    <div class="card" data-region="game">
+        <div class="card-body text-center">
+            <p class="small mb-2" data-region="count"></p>
+            {{#words}}
+            <div class="vocabgame-builder-clue" data-region="word" data-wordinstanceid="{{wordinstanceid}}" data-word="{{word}}" data-answer="{{answer}}" data-state="{{state}}" tabindex="-1" hidden>
+                <div data-region="cluetext" {{#hidetext}}hidden{{/hidetext}}>
+                    {{#gloss}}<div class="vocabgame-builder-gloss" lang="{{glosslang}}">{{gloss}}</div>{{/gloss}}
+                    {{#definition}}<div lang="{{wordlang}}">{{definition}}</div>{{/definition}}
+                </div>
+                {{#audio}}
+                <div class="vocabgame-builder-audio" data-region="clueaudio">{{#str}} listen, mod_vocab {{/str}} {{> mod_vocab/speak_button }}</div>
+                {{/audio}}
+                {{#hidetext}}<button type="button" class="btn btn-link btn-sm" data-action="showclue">{{#str}} showmeaning, vocabgame_builder {{/str}}</button>{{/hidetext}}
+            </div>
+            {{/words}}
+            <div class="vocabgame-builder-answer" role="group" lang="{{wordlang}}" data-region="slots" aria-label="{{#str}} youranswer, vocabgame_builder {{/str}}"></div>
+            <div class="sr-only visually-hidden" role="status" lang="{{wordlang}}" data-region="announcement"></div>
+            <div class="p-2" data-region="result" tabindex="-1">
+                <p class="mb-2" data-region="message" role="status"></p>
+                <div data-region="answer" hidden>
+                    <p class="mb-1"><strong lang="{{wordlang}}" data-region="answerword"></strong> <span lang="{{glosslang}}" data-region="gloss"></span>{{> mod_vocab/speak_button }}</p>
+                    <p class="mb-1 small" lang="{{wordlang}}" data-region="definition"></p>
+                    <p class="mb-2 small" lang="{{glosslang}}" data-region="translation"></p>
+                    <button type="button" class="btn btn-primary btn-lg" data-action="next">{{#str}} continue, core {{/str}}</button>
+                </div>
+            </div>
+            <div data-region="controls">
+                <div class="vocabgame-builder-tiles" role="group" lang="{{wordlang}}" data-region="tiles" aria-label="{{#str}} tiles, vocabgame_builder {{/str}}"></div>
+                <button type="button" class="btn btn-primary btn-lg mb-2" data-action="check">{{#str}} check, vocabgame_builder {{/str}}</button>
+                <div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm mb-1" data-action="clear">{{#str}} clear, vocabgame_builder {{/str}}</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm mb-1" data-action="giveup">{{#str}} showanswer, vocabgame_builder {{/str}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="card" data-region="summary" tabindex="-1" hidden>
+        <div class="card-body text-center">
+            <h4>{{#str}} roundfinished, vocabgame_builder {{/str}}</h4>
+            <p class="lead" data-region="score"></p>
+            <div data-region="missed" hidden>
+                <h5>{{#str}} wordstorevise, vocabgame_builder {{/str}}</h5>
+                <ul class="list-unstyled" lang="{{wordlang}}"></ul>
+            </div>
+            <a class="btn btn-primary" href="{{playurl}}" data-action="newround">{{#str}} newround, vocabgame_builder {{/str}}</a>
+        </div>
+    </div>
+</div>

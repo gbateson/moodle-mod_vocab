@@ -1,0 +1,82 @@
+.vocabgame-builder {
+    max-width: 640px;
+}
+/* Elements with Bootstrap's display classes must still be hidden by the "hidden" attribute. */
+.vocabgame-builder [hidden] {
+    display: none !important; /* stylelint-disable-line declaration-no-important */
+}
+.vocabgame-builder-clue {
+    margin-bottom: 1rem;
+    padding: 0.75rem;
+    border-radius: 12px;
+    background: #fff4d6;
+    color: #1d2125;
+}
+.vocabgame-builder-gloss {
+    font-size: 1.4rem;
+}
+
+/* The word or sentence, and the tiles under it. */
+.vocabgame-builder-answer,
+.vocabgame-builder-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+}
+.vocabgame-builder-answer {
+    min-height: 3.2rem;
+    margin-bottom: 0.75rem;
+}
+.vocabgame-builder-tiles {
+    margin: 0.25rem 0 1rem;
+}
+.vocabgame-builder-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #b98a2f;
+    border-bottom-width: 4px;
+    border-radius: 8px;
+    background: #ffe3a3;
+    color: #1d2125;
+    font-size: 1.4rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+button.vocabgame-builder-tile:hover {
+    background: #ffd676;
+}
+button.vocabgame-builder-tile:focus {
+    outline: 3px solid #0f6cbf;
+    outline-offset: 1px;
+}
+.vocabgame-builder-sentences .vocabgame-builder-tile {
+    min-width: 3.5rem;
+    font-size: 1.15rem;
+}
+.vocabgame-builder-tile.vocabgame-builder-empty {
+    border: 2px dashed #8f959e;
+    background: transparent;
+}
+.vocabgame-builder-tile.vocabgame-builder-used {
+    visibility: hidden;
+}
+.vocabgame-builder-tile.vocabgame-builder-right {
+    border-color: #2e7d1f;
+    background: #d3efcb;
+}
+.vocabgame-builder-tile.vocabgame-builder-missed {
+    border-color: #a8430f;
+    border-style: dashed;
+    background: #fde9df;
+}
+.vocabgame-builder-fixed {
+    min-width: 0.6rem;
+    font-size: 1.4rem;
+    font-weight: 600;
+}

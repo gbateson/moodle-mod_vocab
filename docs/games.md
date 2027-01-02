@@ -22,8 +22,8 @@ Learning a word goes through four stages, in this order:
 |---|---|---|
 | Learn | Meets it: its meaning, sound, picture and use | Flashcards (image, audio, definition, example sentence) |
 | Recognize | Picks it out from choices | Quiz (multiple choice), "Word Invaders", matching |
-| Recall | Brings it to mind without choices | "Grow a Word", Wordle, jumbled letters, cloze, crossword |
-| Produce | Uses it to communicate | Jumbled sentences, writing, speaking (SpeakUp), "How do you say that?", chat with an AI |
+| Recall | Brings it to mind without choices | "Grow a Word", Wordle, Word Builder (letters), cloze, crossword |
+| Produce | Uses it to communicate | Word Builder (sentences), writing, speaking (SpeakUp), "How do you say that?", chat with an AI |
 
 Teachers choose which stages an activity uses. Every stage is optional, but
 at least one must be chosen. Stages that are not chosen are skipped.
@@ -451,6 +451,25 @@ their own language, and say it in the language that they are learning. See also
 - **The sentence is not in the page** until the student has finished with it.
 - **Words need a sample sentence** of 3 to 12 words (4 to 40 characters in Japanese) that contains the
   word, with a translation, unless the prompt has a gap. Teachers are told which words have none.
+
+### Word Builder
+
+"Word Builder" (`vocabgame_builder`) is a game for two stages. Students put jumbled tiles in order: at the
+recall stage, the letters of a word, and at the produce stage, the words of a sample sentence.
+
+- **Clues.** Teachers choose the meaning (the gloss and definition of a word, or the translation of a
+  sentence), the audio of the word or sentence, or both. With only the audio, students can show the meaning.
+- **Tiles** are chosen with a click, a tap or the keyboard, not dragged. Each goes into the first empty place.
+  For words, students can also type the letters.
+- **Some parts are always shown:** the punctuation at the start and the end of a sentence, and hyphens and
+  spaces in words. The capital letter at the start of a sentence is a small help on purpose: it also makes only
+  one order right in sentences such as "Yesterday I went home".
+- **Two tries.** After the first, the tiles that are in the right place stay there. A word scores 1 if it is
+  right by the second try, or 0. The server checks the order (`\vocabgame_builder\puzzle`), and tiles with the same
+  text can be used for each other.
+- **Words that can be used** have 3 to 20 letters, and no Chinese characters. Sentences have 4 to 10 words, and a
+  translation if the clue is only the meaning. Languages that are written without spaces have no suitable
+  sentences. Teachers are told which words cannot be used.
 
 ### Chat
 

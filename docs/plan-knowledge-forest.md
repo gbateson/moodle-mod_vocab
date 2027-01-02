@@ -218,7 +218,7 @@ student added, e.g. "You added 5 steps to the forest."
 - PHPUnit tests: steps, skipped stages, mastered words, teachers' attempts,
   students who left, long word lists. Behat: the tree and forest after a game.
 
-### 3. Word Builder (`game/builder`, recall and produce)
+### 3. Word Builder (`game/builder`, recall and produce) — done
 
 Students tap jumbled tiles to put them in order.
 

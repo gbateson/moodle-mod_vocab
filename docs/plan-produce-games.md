@@ -2,8 +2,8 @@
 
 Status: 2027-01-03. "How do you say that?" (step 2) and "Chat" (step 3) can be played. How they work
 now is in [games.md](games.md). The speech test page (step 1) is made, but its results are still to
-come: they may change the part of the sentence that must match. The chat can also be spoken. Word Builder's
-tiles (step 4) are still to do.
+come: they may change the part of the sentence that must match. The chat can also be spoken, and
+Word Builder (step 4) can be played, with jumbled sentences at this stage.
 
 ## Goal
 
@@ -97,7 +97,8 @@ used has no score, so it comes back later. Teachers can change scores, as in the
    to be tried in browsers, on phones and in the Moodle app.)
 2. "How do you say that?", with typing for those who cannot speak.
 3. Chat, with typing.
-4. Speaking in the chat (made), and Word Builder's tiles as another way to answer.
+4. Speaking in the chat, and Word Builder (both made). Its tiles could also become another way to answer in "How do
+   you say that?".
 
 ## Results of the speech test
 

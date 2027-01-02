@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
+    <!-- Tile of the "Word Builder" game (vocabgame_builder): a wall of bricks, and one more that is coming. See docs/games.md. -->
+    <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff8e6"/>
+            <stop offset="1" stop-color="#ffe3a3"/>
+        </linearGradient>
+    </defs>
+    <rect width="300" height="180" fill="url(#sky)"/>
+    <rect y="160" width="300" height="20" fill="#8a6a2b"/>
+    <g stroke="#8a3d12" stroke-width="3">
+        <rect x="44" y="118" width="66" height="42" rx="6" fill="#e2703a"/>
+        <rect x="116" y="118" width="66" height="42" rx="6" fill="#3a9a00"/>
+        <rect x="188" y="118" width="66" height="42" rx="6" fill="#1144ff"/>
+        <rect x="80" y="70" width="66" height="42" rx="6" fill="#1144ff"/>
+        <rect x="186" y="22" width="66" height="42" rx="6" fill="#e2703a" transform="rotate(14 219 43)"/>
+    </g>
+    <rect x="152" y="70" width="66" height="42" rx="6" fill="none" stroke="#8a6a2b" stroke-width="3" stroke-dasharray="8 6"/>
+    <!-- The letters are drawn, so that they look the same with any font. -->
+    <g fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M66 150 L77 127 L88 150 M70 142 H84"/>
+        <path d="M140 128 V150 H150 Q160 150 160 144 Q160 139 150 139 H140 M140 128 H149 Q157 128 157 133.5 Q157 139 149 139"/>
+        <path d="M232 132 Q226 127 219 127 Q208 128 208 139 Q208 150 219 151 Q226 151 232 146"/>
+        <path d="M104 80 V102 H110 Q122 102 122 91 Q122 80 110 80 Z"/>
+        <path d="M228 33 H212 V55 H228 M212 44 H225" transform="rotate(14 219 43)"/>
+    </g>
+</svg>
