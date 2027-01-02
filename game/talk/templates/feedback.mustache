@@ -1,0 +1,52 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+{{!
+    @template vocabgame_talk/feedback
+
+    What the student did well in a conversation, and what they can do better.
+
+    Context variables required for this template:
+    * good - one thing that went well, or ""
+    * hasbetter, better - sentences of the student: said, better
+    * hasmissed, missed - words that were not used: word, question
+    * wordlang
+
+    Example context (json):
+    {
+        "wordlang": "en", "good": "You asked a lot of questions.", "hasbetter": true, "hasmissed": true,
+        "better": [{"said": "I go there yesterday.", "better": "I went there yesterday."}],
+        "missed": [{"word": "river", "question": "Where did you swim?"}]
+    }
+}}
+{{#good}}
+<p><span aria-hidden="true">👍</span> {{good}}</p>
+{{/good}}
+{{#hasbetter}}
+<h5>{{#str}} better, vocabgame_talk {{/str}}</h5>
+<ul class="list-unstyled" lang="{{wordlang}}">
+    {{#better}}
+    <li class="mb-2"><span aria-hidden="true">💬</span> {{said}}<br><span aria-hidden="true">➜</span> <strong>{{better}}</strong></li>
+    {{/better}}
+</ul>
+{{/hasbetter}}
+{{#hasmissed}}
+<h5>{{#str}} missed, vocabgame_talk {{/str}}</h5>
+<ul class="list-unstyled" lang="{{wordlang}}">
+    {{#missed}}
+    <li class="mb-2"><strong>{{word}}</strong>: {{question}}</li>
+    {{/missed}}
+</ul>
+{{/hasmissed}}

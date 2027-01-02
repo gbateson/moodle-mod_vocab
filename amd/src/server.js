@@ -63,6 +63,23 @@ export const setToken = (value) => {
 export const getToken = () => tokenPromise;
 
 /**
+ * Get the request that calls a web service function with the app's token.
+ *
+ * @param {String} wstoken
+ * @param {String} methodname
+ * @param {Object} args
+ * @returns {URLSearchParams}
+ */
+const getTokenRequest = (wstoken, methodname, args) => new URLSearchParams({
+    // This function of the app's service takes the arguments as JSON, so lists and objects can be empty, or in others.
+    wstoken,
+    'wsfunction': 'tool_mobile_call_external_functions',
+    'moodlewsrestformat': 'json',
+    'requests[0][function]': methodname,
+    'requests[0][arguments]': JSON.stringify(args),
+});
+
+/**
  * Call a web service function with the app's token.
  *
  * @param {String} methodname
@@ -70,14 +87,7 @@ export const getToken = () => tokenPromise;
  * @returns {Promise<*>}
  */
 const callWithToken = async(methodname, args) => {
-    // This function of the app's service takes the arguments as JSON, so lists and objects can be empty, or in others.
-    const body = new URLSearchParams({
-        'wstoken': await tokenPromise,
-        'wsfunction': 'tool_mobile_call_external_functions',
-        'moodlewsrestformat': 'json',
-        'requests[0][function]': methodname,
-        'requests[0][arguments]': JSON.stringify(args),
-    });
+    const body = getTokenRequest(await tokenPromise, methodname, args);
     // As with core/ajax, tests wait for the reply.
     const pending = new Pending(`mod_vocab/server:${methodname}`);
     let result;
@@ -105,6 +115,22 @@ const callWithToken = async(methodname, args) => {
 export const call = (methodname, args) => (
     getFrame() ? callWithToken(methodname, args) : fetchMany([{methodname, args}])[0]
 );
+
+/**
+ * Call a web service function while the page is being closed, when nothing can wait for its result.
+ *
+ * @param {String} methodname
+ * @param {Object} args
+ */
+export const callOnExit = (methodname, args) => {
+    if (getFrame()) {
+        navigator.sendBeacon(`${M.cfg.wwwroot}/webservice/rest/server.php`, getTokenRequest(token, methodname, args));
+        return;
+    }
+    const url = `${M.cfg.wwwroot}/lib/ajax/service.php?sesskey=${M.cfg.sesskey}&info=${methodname}`;
+    const body = JSON.stringify([{index: 0, methodname, args}]);
+    navigator.sendBeacon(url, new Blob([body], {type: 'application/json'}));
+};
 
 /**
  * Get the address from which a file of the site, e.g. audio, can be loaded.

@@ -18,6 +18,7 @@
 
 require_once(__DIR__ . '/../../../../lib/behat/behat_base.php');
 
+use Behat\Gherkin\Node\PyStringNode;
 use Behat\Mink\Exception\ExpectationException;
 
 /**
@@ -167,5 +168,15 @@ class behat_mod_vocab extends behat_base {
             }
         }
         return $url;
+    }
+
+    /**
+     * Set what the AI will reply, as tests have no AI (see \mod_vocab\aipartner::send()).
+     *
+     * @Given /^the AI will reply:$/
+     * @param PyStringNode $replies one on each line. An empty line, or the end, means that the AI does not answer.
+     */
+    public function the_ai_will_reply(PyStringNode $replies): void {
+        set_config('testreplies', json_encode(array_map('trim', $replies->getStrings())), 'mod_vocab');
     }
 }

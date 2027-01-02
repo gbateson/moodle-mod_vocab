@@ -14,27 +14,22 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-// NOTE: no MOODLE_INTERNAL test here, this file may be required by behat before including /config.php.
-
-use Behat\Gherkin\Node\PyStringNode;
-
-require_once(__DIR__ . '/../../../../../../lib/behat/behat_base.php');
+namespace vocabgame_talk\privacy;
 
 /**
- * Steps for testing the game "Chat".
+ * The "Talk" game stores no personal data itself: attempts and progress are stored by the Vocabulary activity.
  *
- * @package    vocabgame_chat
+ * @package    vocabgame_talk
  * @copyright  2027 Gordon Bateson
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class behat_vocabgame_chat extends behat_base {
+class provider implements \core_privacy\local\metadata\null_provider {
     /**
-     * Set what the AI will reply, as tests have no AI (see \vocabgame_chat\partner::send()).
+     * Get the reason why this plugin stores no data.
      *
-     * @Given /^the AI will reply:$/
-     * @param PyStringNode $replies one on each line. An empty line, or the end, means that the AI does not answer.
+     * @return string
      */
-    public function the_ai_will_reply(PyStringNode $replies): void {
-        set_config('testreplies', json_encode(array_map('trim', $replies->getStrings())), 'vocabgame_chat');
+    public static function get_reason(): string {
+        return 'privacy:metadata';
     }
 }

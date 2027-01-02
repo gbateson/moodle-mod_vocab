@@ -357,7 +357,7 @@ final class game_test extends \advanced_testcase {
         ], '');
         $this->assertSame(['choice', 4, 0], [$settings['mode'], $settings['voice'], $settings['hidetext']]);
         $this->assertSame(
-            ['wordcount' => 1, 'turns' => 10, 'situations' => 'A cafe', 'feedbacklang' => 'glosslang', 'provider' => 3],
+            ['turns' => 10, 'wordcount' => 1, 'situations' => 'A cafe', 'feedbacklang' => 'glosslang', 'provider' => 3],
             array_intersect_key($settings, array_flip(['wordcount', 'turns', 'situations', 'feedbacklang', 'provider']))
         );
         $this->assertSame([progress::STAGE_PRODUCE], game::get_supported_stages());

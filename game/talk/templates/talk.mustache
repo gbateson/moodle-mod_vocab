@@ -1,0 +1,120 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+{{!
+    @template vocabgame_talk/talk
+
+    A live spoken conversation with an AI, in which the student uses some words. See amd/src/talk.js.
+
+    Context variables required for this template:
+    * regionid - the id of the region, for the JavaScript
+    * attemptid - the conversation
+    * playurl - the page that starts another conversation
+    * words - the words to use: word, gloss, definition, forms (JSON)
+    * state - see classes/external/talk_api.php, as JSON
+    * service - the service of the AI that talks (see amd/src/services.js)
+    * hidetext - whether the text of what is said is hidden at first
+    * length - how long a conversation lasts, e.g. 3 mins
+    * policy - the AI policy, if the student must still accept it: text (HTML), notices (where the data goes); or null
+    * prepareaction - "accept" if there is a policy, or "prepare"
+    * previous - if the student tries again, the feedback of the last time (see vocabgame_talk/feedback); or null
+    * wordlang, glosslang
+
+    Example context (json):
+    {
+        "regionid": "vocabgame-talk-1", "attemptid": 1, "playurl": "#", "state": "{}", "service": "openai", "hidetext": true,
+        "length": "3 mins", "wordlang": "en", "glosslang": "ja", "policy": null, "prepareaction": "prepare", "previous": null,
+        "words": [{"word": "doctor", "gloss": "医者", "definition": "A person who helps sick people.", "forms": "[\"doctor\"]"}]
+    }
+}}
+<div id="{{regionid}}" class="vocabgame-talk mb-3" data-attemptid="{{attemptid}}" data-playurl="{{playurl}}" data-service="{{service}}" data-hidetext="{{#hidetext}}1{{/hidetext}}" data-state="{{state}}">
+    <p class="mb-1" id="{{regionid}}-words">{{#str}} usewords, vocabgame_talk {{/str}}</p>
+    <ul class="vocabgame-talk-words list-unstyled" aria-labelledby="{{regionid}}-words">
+        {{#words}}
+        <li data-word="{{word}}" data-forms="{{forms}}" title="{{definition}}"><strong lang="{{wordlang}}">{{word}}</strong> {{#gloss}}<span lang="{{glosslang}}">{{gloss}}</span>{{/gloss}} <span data-region="used" hidden><span aria-hidden="true">✓</span><span class="sr-only visually-hidden">{{#str}} wordused, vocabgame_talk {{/str}}</span></span></li>
+        {{/words}}
+    </ul>
+
+    <div class="card" data-region="start" hidden>
+        <div class="card-body">
+            <p>{{#str}} intro, vocabgame_talk, {{length}} {{/str}}</p>
+            <p>{{#str}} privacynote, vocabgame_talk {{/str}}</p>
+            {{#policy}}
+            <h4>{{#str}} policy, tool_aibridge {{/str}}</h4>
+            <div>{{{text}}}</div>
+            {{#notices}}<p class="small mb-1">{{.}}</p>{{/notices}}
+            <p class="mt-2"><strong>{{#str}} policystart, vocabgame_talk {{/str}}</strong></p>
+            {{/policy}}
+            <button type="button" class="btn btn-primary btn-lg mt-2" data-action="{{prepareaction}}">{{#str}} start, vocabgame_talk {{/str}}</button>
+        </div>
+    </div>
+
+    <p class="vocabgame-talk-situation" data-region="situation" hidden>
+        <span data-region="situationtext"></span><br>
+        <small>{{#str}} youtalkto, vocabgame_talk {{/str}} <strong lang="{{wordlang}}" data-region="character"></strong></small>
+    </p>
+
+    <div class="alert alert-warning" data-region="error" role="alert" hidden>
+        <p class="mb-1" data-region="errortext"></p>
+        <button type="button" class="btn btn-primary btn-sm" data-action="assess" hidden>{{#str}} getresults, vocabgame_talk {{/str}}</button>
+    </div>
+
+    <div data-region="ready" hidden>
+        {{#previous}}
+        <div class="card mb-3">
+            <div class="card-body">
+                <h4>{{#str}} lasttime, vocabgame_talk {{/str}}</h4>
+                {{> vocabgame_talk/feedback }}
+            </div>
+        </div>
+        {{/previous}}
+        <p class="small">{{#str}} talkhint, vocabgame_talk {{/str}}</p>
+        <button type="button" class="btn btn-primary btn-lg" data-action="talk"><span aria-hidden="true">🎤</span> {{#str}} talk, vocabgame_talk {{/str}}</button>
+        {{#previous}}
+        <button type="button" class="btn btn-link" data-action="skip">{{#str}} skip, vocabgame_talk {{/str}}</button>
+        {{/previous}}
+        <p class="small mt-2" data-region="left" hidden></p>
+    </div>
+
+    <div data-region="live" hidden>
+        <div class="vocabgame-talk-clock">
+            <div class="vocabgame-talk-bar" data-region="bar" aria-hidden="true" hidden><div></div></div>
+            <strong role="timer" aria-label="{{#str}} timeleft, vocabgame_talk {{/str}}" data-region="time"></strong>
+        </div>
+        <p role="status" data-region="status"></p>
+        <div class="mb-2">
+            <button type="button" class="btn btn-danger mr-2 me-2" data-action="stop">{{#str}} stop, vocabgame_talk {{/str}}</button>
+            <button type="button" class="btn btn-outline-secondary" data-action="text"><span data-region="textlabel">{{#hidetext}}{{#str}} showtext, vocabgame_talk {{/str}}{{/hidetext}}{{^hidetext}}{{#str}} hidetextnow, vocabgame_talk {{/str}}{{/hidetext}}</span></button>
+        </div>
+        <div class="vocabgame-talk-lines" lang="{{wordlang}}" tabindex="0" role="region" aria-label="{{#str}} conversation, vocabgame_talk {{/str}}" data-region="lines" hidden></div>
+    </div>
+
+    <div class="vocabgame-talk-waiting" data-region="waiting" role="status" hidden>
+        <span aria-hidden="true"><i></i><i></i><i></i></span> <span>{{#str}} waiting, vocabgame_talk {{/str}}</span>
+    </div>
+
+    <div class="card mt-3" data-region="summary" tabindex="-1" hidden>
+        <div class="card-body">
+            <div data-region="results"></div>
+            <details class="mb-3">
+                <summary>{{#str}} conversation, vocabgame_talk {{/str}}</summary>
+                <div data-region="transcript"></div>
+            </details>
+            <button type="button" class="btn btn-primary mr-2 me-2" data-action="again">{{#str}} tryagain, vocabgame_talk {{/str}}</button>
+            <a class="btn btn-outline-primary" href="{{playurl}}" data-action="newround">{{#str}} newtalk, vocabgame_talk {{/str}}</a>
+        </div>
+    </div>
+    <audio data-region="audio" autoplay></audio>
+</div>

@@ -17,9 +17,6 @@
 namespace vocabgame_chat;
 
 use core_text;
-use tool_aibridge\action\generate_text;
-use tool_aibridge\library\parser;
-use tool_aibridge\manager;
 
 /**
  * The AI that students talk to, through the AI bridge (tool_aibridge), which has the providers, the limits and the log.
@@ -32,65 +29,15 @@ use tool_aibridge\manager;
  * @copyright  2027 Gordon Bateson
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class partner {
+class partner extends \mod_vocab\aipartner {
     /** What the AI can say about a word, and its score. Words that were not used have no score. */
     const VERDICTS = ['right' => 1.0, 'nearly' => 0.5, 'wrong' => 0.0, 'unused' => null];
-
-    /** The most characters in a text of the AI. */
-    const MAX_LENGTH = 600;
 
     /** The rules for a spoken conversation. */
     const SPOKEN_RULES = "- This is a spoken conversation. The student hears your messages, so write only what you would say, with "
         . "no emoji, symbols or abbreviations.\n"
         . "- The computer turns the student's speech into text, and may mishear. Ignore capitals, punctuation and "
         . "spelling. If a word makes no sense, but sounds like one that does, the student probably said that one.\n";
-
-    /** How many times a request is sent, if the reply cannot be used. */
-    const TRIES = 2;
-
-    /** @var \context_module where the requests are made. */
-    protected $context;
-
-    /** @var int the student, whose limits count. */
-    protected $userid;
-
-    /** @var int the provider, or 0 for any. */
-    protected $providerid;
-
-    /** @var array wordlang and feedbacklang (language codes), level, and spoken (bool, whether the student speaks). */
-    protected $settings;
-
-    /** @var string[] the words: word => its meaning. */
-    protected $words;
-
-    /** @var string the code of the last error of the AI bridge, or "badreply". */
-    protected $errorcode = '';
-
-    /**
-     * Constructor.
-     *
-     * @param \context_module $context
-     * @param int $userid
-     * @param int $providerid
-     * @param array $settings wordlang, feedbacklang, level and spoken.
-     * @param string[] $words word => its meaning.
-     */
-    public function __construct(\context_module $context, int $userid, int $providerid, array $settings, array $words) {
-        $this->context = $context;
-        $this->userid = $userid;
-        $this->providerid = max(0, $providerid);
-        $this->settings = $settings;
-        $this->words = $words;
-    }
-
-    /**
-     * Get the code of the error, after a function returned null.
-     *
-     * @return string
-     */
-    public function get_errorcode(): string {
-        return $this->errorcode;
-    }
 
     /**
      * Start a conversation.
@@ -224,13 +171,8 @@ class partner {
      */
     protected function get_rules(): string {
         $wordlang = self::get_language_name($this->settings['wordlang']);
-        $words = [];
-        foreach ($this->words as $word => $meaning) {
-            $words[] = '- ' . json_encode((string) $word, JSON_UNESCAPED_UNICODE)
-                . ($meaning === '' ? '' : ' (' . json_encode($meaning, JSON_UNESCAPED_UNICODE) . ')');
-        }
         return "You play a role in a short conversation with a student who is learning $wordlang. The student practises these "
-            . "target words:\n" . implode("\n", $words) . "\n\n"
+            . "target words:\n" . $this->export_words() . "\n\n"
             . "Rules:\n"
             . "- Write in $wordlang, at CEFR level {$this->settings['level']} or below, in one to three short sentences.\n"
             . "- Stay in your role. Be friendly, and show interest in what the student writes. End with a question, or something "
@@ -262,94 +204,5 @@ class partner {
         return 'The situation: ' . json_encode($conversation->get_situation(), JSON_UNESCAPED_UNICODE) . "\n"
             . 'Your role: ' . json_encode($conversation->get_character(), JSON_UNESCAPED_UNICODE) . "\n\n"
             . "The conversation so far, with one message on each line:\n" . implode("\n", $lines) . "\n\n";
-    }
-
-    /**
-     * Send a prompt, and read the reply.
-     *
-     * @param string $purpose for the log of the AI bridge.
-     * @param string $prompt
-     * @param \Closure $read (array $json): ?array, which returns null if the reply cannot be used.
-     * @return array|null null if there was an error (see get_errorcode()).
-     */
-    protected function ask(string $purpose, string $prompt, \Closure $read): ?array {
-        \core_php_time_limit::raise(300);
-        for ($i = 0; $i < self::TRIES; $i++) {
-            $text = $this->send($purpose, $prompt);
-            if ($text === null) {
-                return null;
-            }
-            $json = json_decode(parser::clean($text, 'json'), true);
-            $result = is_array($json) ? $read($json) : null;
-            if ($result !== null) {
-                $this->errorcode = '';
-                return $result;
-            }
-        }
-        $this->errorcode = 'badreply';
-        return null;
-    }
-
-    /**
-     * Send a prompt to the AI bridge.
-     *
-     * @param string $purpose
-     * @param string $prompt
-     * @return string|null the reply, or null if there was an error.
-     */
-    protected function send(string $purpose, string $prompt): ?string {
-        if (defined('BEHAT_SITE_RUNNING')) {
-            // Browser tests have no AI: they give the replies (see tests/behat/behat_vocabgame_chat.php).
-            $replies = (array) json_decode((string) get_config('vocabgame_chat', 'testreplies'), true);
-            $reply = array_shift($replies);
-            set_config('testreplies', json_encode($replies), 'vocabgame_chat');
-            $this->errorcode = $reply ? '' : 'noproviders';
-            return $reply ?: null;
-        }
-        $action = new generate_text($this->context->id, $this->userid, $prompt, $this->get_rules());
-        $action->set_purpose('vocabgame_chat', $purpose);
-        // Some providers were set up for SpeakUp, and have these in their request.
-        $action->set_token('RUBRIC', $action->get_full_prompt());
-        $action->set_token('TRANSCRIPT', '');
-        $response = manager::process($action, $this->providerid);
-        $this->errorcode = $response->get_errorcode();
-        return $response->get_success() ? $response->get_content() : null;
-    }
-
-    /**
-     * Get the English name of a language.
-     *
-     * @param string $lang e.g. "en".
-     * @return string
-     */
-    protected static function get_language_name(string $lang): string {
-        $names = get_string_manager()->get_list_of_languages('en');
-        return $names[strtolower(preg_replace('/[_-].*$/', '', $lang))] ?? $lang;
-    }
-
-    /**
-     * Get a text of a reply, as plain text on one line.
-     *
-     * @param array $json
-     * @param string $name
-     * @return string "" if there is none.
-     */
-    protected static function get_text(array $json, string $name): string {
-        if (!isset($json[$name]) || !is_scalar($json[$name])) {
-            return '';
-        }
-        $text = trim(preg_replace('/\s+/u', ' ', (string) $json[$name]));
-        return core_text::substr($text, 0, self::MAX_LENGTH);
-    }
-
-    /**
-     * Get a list of objects in a reply.
-     *
-     * @param array $json
-     * @param string $name
-     * @return array[]
-     */
-    protected static function get_items(array $json, string $name): array {
-        return is_array($json[$name] ?? null) ? array_filter($json[$name], 'is_array') : [];
     }
 }

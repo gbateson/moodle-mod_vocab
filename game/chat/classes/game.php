@@ -17,13 +17,9 @@
 namespace vocabgame_chat;
 
 use mod_vocab\aibridge;
-use mod_vocab\dictionary;
 use mod_vocab\glossary;
 use mod_vocab\progress;
-use tool_aibridge\core_bridge;
-use tool_aibridge\manager;
 use tool_aibridge\policy;
-use tool_aibridge\provider;
 
 /**
  * "Chat": students use the words in a short conversation with an AI, which plays a role, e.g. a waiter in a cafe.
@@ -36,7 +32,7 @@ use tool_aibridge\provider;
  * @copyright  2027 Gordon Bateson
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class game extends \mod_vocab\roundgame {
+class game extends \mod_vocab\aigame {
     /** Start the conversation. */
     const ACTION_START = 'start';
 
@@ -55,12 +51,6 @@ class game extends \mod_vocab\roundgame {
     /** What students can do. */
     const ACTIONS = [self::ACTION_START, self::ACTION_ACCEPT, self::ACTION_SAY, self::ACTION_RETRY, self::ACTION_FINISH];
 
-    /** The comments are in the students' language. */
-    const FEEDBACK_GLOSSLANG = 'glosslang';
-
-    /** The comments are in the language that the students are learning. */
-    const FEEDBACK_WORDLANG = 'wordlang';
-
     /** Students type and read. */
     const MODE_TYPED = 'typed';
 
@@ -70,47 +60,11 @@ class game extends \mod_vocab\roundgame {
     /** Students choose how to have each conversation. */
     const MODE_CHOICE = 'choice';
 
-    /** The default number of words in a conversation. */
-    const DEFAULT_WORD_COUNT = 3;
-
-    /** The choices for the number of words in a conversation. */
-    const WORD_COUNTS = [1, 2, 3, 4, 5];
-
     /** The default number of messages that the student can send. */
     const DEFAULT_TURNS = 6;
 
     /** The choices for the number of messages. */
     const TURNS = [3, 4, 5, 6, 8, 10];
-
-    /** The levels of the sample sentences, which have the forms of the words. */
-    const DEFAULT_SAMPLE_LEVELS = ['A1', 'A2'];
-
-    /**
-     * Students use the words to communicate.
-     *
-     * @return string[]
-     */
-    public static function get_supported_stages(): array {
-        return [progress::STAGE_PRODUCE];
-    }
-
-    /**
-     * As with the quiz, the game is closed when all the words are completed.
-     *
-     * @return bool
-     */
-    public static function is_always_open(): bool {
-        return false;
-    }
-
-    /**
-     * The game can be played in the Moodle app.
-     *
-     * @return bool
-     */
-    public static function supports_app(): bool {
-        return true;
-    }
 
     /*////////////////////////////////////////
     // Settings.
@@ -156,11 +110,7 @@ class game extends \mod_vocab\roundgame {
         $mform->setDefault($name, 1);
         $mform->hideIf($name, $modename, 'eq', self::MODE_TYPED);
 
-        $name = $prefix . 'wordcount';
-        $counts = array_combine(self::WORD_COUNTS, self::WORD_COUNTS);
-        $mform->addElement('select', $name, get_string('wordcount', $plugin), $counts);
-        $mform->setType($name, PARAM_INT);
-        $mform->setDefault($name, self::DEFAULT_WORD_COUNT);
+        self::add_word_count_setting($mform, $prefix);
 
         $name = $prefix . 'turns';
         $mform->addElement('select', $name, get_string('turns', $plugin), array_combine(self::TURNS, self::TURNS));
@@ -168,34 +118,7 @@ class game extends \mod_vocab\roundgame {
         $mform->setType($name, PARAM_INT);
         $mform->setDefault($name, self::DEFAULT_TURNS);
 
-        $name = $prefix . 'situations';
-        $mform->addElement('textarea', $name, get_string('situations', $plugin), ['rows' => 3, 'cols' => 50]);
-        $mform->addHelpButton($name, 'situations', $plugin);
-        $mform->setType($name, PARAM_TEXT);
-
-        $name = $prefix . 'level';
-        $mform->addElement('select', $name, get_string('level', $plugin), dictionary::get_level_menu());
-        $mform->setType($name, PARAM_ALPHANUMEXT);
-        $mform->setDefault($name, self::DEFAULT_LEVEL);
-
-        $name = $prefix . 'feedbacklang';
-        $mform->addElement('select', $name, get_string('feedbacklang', $plugin), [
-            self::FEEDBACK_GLOSSLANG => get_string('feedbackglosslang', $plugin),
-            self::FEEDBACK_WORDLANG => get_string('feedbackwordlang', $plugin),
-        ]);
-        $mform->setType($name, PARAM_ALPHA);
-        $mform->setDefault($name, self::FEEDBACK_GLOSSLANG);
-
-        $name = $prefix . 'provider';
-        $providers = [aibridge::AUTOMATIC => get_string('aibridgeautomatic', 'mod_vocab')];
-        foreach (self::get_providers($context) as $id => $provider) {
-            $providers[$id] = $provider->get_name();
-        }
-        $mform->addElement('select', $name, get_string('provider', $plugin), $providers);
-        $mform->addHelpButton($name, 'provider', $plugin);
-        $mform->setType($name, PARAM_INT);
-        $mform->setDefault($name, aibridge::AUTOMATIC);
-
+        self::add_conversation_settings($mform, $prefix, $context);
         self::add_material_settings($mform, $prefix, $context);
     }
 
@@ -207,49 +130,14 @@ class game extends \mod_vocab\roundgame {
      * @return array
      */
     public static function get_settings(\stdClass $data, string $prefix): array {
-        $feedbacklang = (string) ($data->{$prefix . 'feedbacklang'} ?? '');
         $mode = (string) ($data->{$prefix . 'mode'} ?? '');
         $settings = [
             'mode' => in_array($mode, [self::MODE_TYPED, self::MODE_SPOKEN], true) ? $mode : self::MODE_CHOICE,
             'voice' => (int) ($data->{$prefix . 'voice'} ?? aibridge::AUTOMATIC),
             'hidetext' => (int) ($data->{$prefix . 'hidetext'} ?? 1),
-            'wordcount' => max(1, (int) ($data->{$prefix . 'wordcount'} ?? self::DEFAULT_WORD_COUNT)),
             'turns' => min(max(self::TURNS), max(1, (int) ($data->{$prefix . 'turns'} ?? self::DEFAULT_TURNS))),
-            'situations' => trim((string) ($data->{$prefix . 'situations'} ?? '')),
-            'level' => (string) ($data->{$prefix . 'level'} ?? self::DEFAULT_LEVEL),
-            'feedbacklang' => $feedbacklang === self::FEEDBACK_WORDLANG ? $feedbacklang : self::FEEDBACK_GLOSSLANG,
-            'provider' => (int) ($data->{$prefix . 'provider'} ?? aibridge::AUTOMATIC),
         ];
-        // There are no settings for the sample sentences and the audio.
-        return $settings + array_diff_key(parent::get_settings($data, $prefix), ['levels' => '', 'audio' => '']);
-    }
-
-    /**
-     * There is nothing to check.
-     *
-     * @param \stdClass $data
-     * @return array field name => error.
-     */
-    public static function validate_settings(\stdClass $data): array {
-        return [];
-    }
-
-    /**
-     * Get the providers that students can use: those that are shared with them. Teachers' own ones are not.
-     * Some were made to assess files, e.g. recordings, and do not work without one, so they are not included.
-     *
-     * @param \context $context
-     * @return provider[] provider id => provider.
-     */
-    protected static function get_providers(\context $context): array {
-        if (!manager::is_external_allowed()) {
-            return [];
-        }
-        $providers = provider::get_shared($context, [provider::CAPABILITY_TEXT, provider::CAPABILITY_MULTIMODAL]);
-        return array_filter($providers, fn($provider) => !preg_match(
-            '/\{\{FILE_(BASE64|URI)\}\}/',
-            (string) $provider->get_record()->requesttemplate
-        ));
+        return $settings + parent::get_settings($data, $prefix);
     }
 
     /*////////////////////////////////////////
@@ -257,38 +145,13 @@ class game extends \mod_vocab\roundgame {
     ////////////////////////////////////////*/
 
     /**
-     * Words are ready when they have a meaning, if the AI bridge is turned on.
-     *
-     * @param int[] $wordinstanceids
-     * @return int[]
-     */
-    public function get_ready_words(array $wordinstanceids): array {
-        return aibridge::is_enabled() ? parent::get_ready_words($wordinstanceids) : [];
-    }
-
-    /**
-     * Tell teachers if there is no AI for the students.
+     * Tell teachers if the AI that speaks cannot be used.
      *
      * @return string[]
      */
     public function get_problems(): array {
         $problems = parent::get_problems();
         $plugin = static::get_component();
-        $providers = self::get_providers($this->context);
-        $providerid = (int) $this->get_config('provider', aibridge::AUTOMATIC);
-        if (!aibridge::is_enabled()) {
-            $problems[] = get_string('problemdisabled', $plugin);
-        } else if ($providerid > 0) {
-            if (!isset($providers[$providerid])) {
-                $problems[] = get_string('problemprovider', $plugin);
-            }
-        } else if (!$providers) {
-            $iscore = get_config('tool_aibridge', 'coreroute') !== core_bridge::ROUTE_NEVER
-                && core_bridge::is_action_available('\\core_ai\\aiactions\\generate_text');
-            if (!$iscore) {
-                $problems[] = get_string('problemnoproviders', $plugin);
-            }
-        }
         $voiceid = (int) $this->get_config('voice', aibridge::AUTOMATIC);
         if ($voiceid > 0 && $this->get_mode() !== self::MODE_TYPED && !isset(voice::get_providers($this->context)[$voiceid])) {
             $problems[] = get_string('problemvoice', $plugin);
@@ -338,50 +201,20 @@ class game extends \mod_vocab\roundgame {
     }
 
     /**
-     * Get the words of a conversation.
-     *
-     * @param \stdClass $attempt
-     * @return array word => [id (the word instance id), gloss, definition, forms (string[])].
-     */
-    protected function get_chat_words(\stdClass $attempt): array {
-        [$records, $entries] = $this->get_round_words($attempt);
-        $words = [];
-        foreach ($records as $id => $record) {
-            $sense = $entries[$record->wordid][0];
-            $samples = array_merge([], ...array_values($sense['samples']));
-            $words[$record->word] = [
-                'id' => (int) $id,
-                'gloss' => $sense['gloss'],
-                'definition' => $sense['definition'],
-                'forms' => array_values(array_unique(array_merge([$record->word], array_column($samples, 'form')))),
-            ];
-        }
-        return $words;
-    }
-
-    /**
      * Get the AI for a conversation.
      *
      * @param \stdClass $attempt
-     * @param array $words see get_chat_words().
+     * @param array $words see get_conversation_words().
      * @param bool $spoken
      * @return partner
      */
     protected function get_partner(\stdClass $attempt, array $words, bool $spoken): partner {
-        [$wordlang, $glosslang] = glossary::get_languages($this->vocab);
-        $feedbacklang = $this->get_config('feedbacklang', self::FEEDBACK_GLOSSLANG);
-        $settings = [
-            'wordlang' => $wordlang,
-            'feedbacklang' => $feedbacklang === self::FEEDBACK_WORDLANG ? $wordlang : $glosslang,
-            'level' => (string) $this->get_config('level', self::DEFAULT_LEVEL),
-            'spoken' => $spoken,
-        ];
         return new partner(
             $this->context,
             (int) $attempt->userid,
             (int) $this->get_config('provider', aibridge::AUTOMATIC),
-            $settings,
-            array_map(fn($word) => $word['definition'] !== '' ? $word['definition'] : $word['gloss'], $words)
+            $this->get_language_settings() + ['spoken' => $spoken],
+            self::get_meanings($words)
         );
     }
 
@@ -392,17 +225,6 @@ class game extends \mod_vocab\roundgame {
      */
     protected function get_turns(): int {
         return max(1, (int) $this->get_config('turns', self::DEFAULT_TURNS));
-    }
-
-    /**
-     * Choose one of the situations of the teacher.
-     *
-     * @return string "" if the AI chooses a situation.
-     */
-    protected function choose_situation(): string {
-        $lines = preg_split('/\R/u', (string) $this->get_config('situations', ''));
-        $lines = array_values(array_filter(array_map('trim', $lines), 'strlen'));
-        return $lines ? $lines[array_rand($lines)] : '';
     }
 
     /**
@@ -446,7 +268,7 @@ class game extends \mod_vocab\roundgame {
             $conversation->set_spoken($mode === self::MODE_SPOKEN || ($mode === self::MODE_CHOICE && $spoken));
             $this->save_conversation($attempt, $conversation);
         }
-        $words = $this->get_chat_words($attempt);
+        $words = $this->get_conversation_words($attempt);
         $isopen = ($conversation->get_phase() === conversation::PHASE_OPEN);
         if ($action === self::ACTION_SAY) {
             if (!$isopen || $conversation->is_waiting() || trim($text) === '') {
@@ -470,7 +292,7 @@ class game extends \mod_vocab\roundgame {
      *
      * @param \stdClass $attempt
      * @param conversation $conversation
-     * @param array $words see get_chat_words().
+     * @param array $words see get_conversation_words().
      * @return array [\stdClass the attempt as it is now, string the code of the error, or ""].
      */
     protected function ask_partner(\stdClass $attempt, conversation $conversation, array $words): array {
@@ -520,7 +342,7 @@ class game extends \mod_vocab\roundgame {
      *
      * @param \stdClass $attempt
      * @param conversation $conversation
-     * @param array $words see get_chat_words().
+     * @param array $words see get_conversation_words().
      */
     protected function finish_chat(\stdClass $attempt, conversation $conversation, array $words): void {
         global $DB;
@@ -611,7 +433,7 @@ class game extends \mod_vocab\roundgame {
     public function export_round(\stdClass $attempt): array {
         [$wordlang, $glosslang] = array_map(fn($lang) => str_replace('_', '-', $lang), glossary::get_languages($this->vocab));
         $words = [];
-        foreach ($this->get_chat_words($attempt) as $word => $item) {
+        foreach ($this->get_conversation_words($attempt) as $word => $item) {
             $words[] = ['word' => (string) $word, 'gloss' => $item['gloss'], 'definition' => $item['definition']];
         }
         $userid = (int) $attempt->userid;

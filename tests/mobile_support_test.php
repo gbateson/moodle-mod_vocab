@@ -295,7 +295,7 @@ final class mobile_support_test extends \advanced_testcase {
                 $this->assertContains(MOODLE_OFFICIAL_MOBILE_SERVICE, $details['services'] ?? [], $function);
             }
         }
-        $games = ['builder', 'chat', 'crossword', 'flashcards', 'glossary', 'grow', 'invaders', 'memory', 'quiz', 'say'];
+        $games = ['builder', 'chat', 'crossword', 'flashcards', 'glossary', 'grow', 'invaders', 'memory', 'quiz', 'say', 'talk'];
         $this->assertEmpty(array_diff($games, $supported));
     }
 }
