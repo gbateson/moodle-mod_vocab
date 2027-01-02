@@ -1,0 +1,88 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_chat/chat
+
+    A conversation with an AI, in which the student uses some words. amd/src/chat.js shows its messages.
+
+    Context variables required for this template:
+    * regionid - the id of the region, for the JavaScript
+    * attemptid - the conversation
+    * playurl - the page that starts another conversation
+    * words - the words to use: word, gloss, definition
+    * state - see classes/external/talk.php, as JSON
+    * maxlength - the most characters in a message
+    * policy - the AI policy, if the student must still accept it: text (HTML), notices (where the data goes); or null
+    * wordlang, glosslang
+
+    Example context (json):
+    {
+        "regionid": "vocabgame-chat-1", "attemptid": 1, "playurl": "#", "state": "{}", "maxlength": 300,
+        "wordlang": "en", "glosslang": "ja", "policy": null,
+        "words": [{"word": "doctor", "gloss": "医者", "definition": "A person who helps sick people."}]
+    }
+}}
+<div id="{{regionid}}" class="vocabgame-chat mb-3" data-attemptid="{{attemptid}}" data-wordlang="{{wordlang}}" data-state="{{state}}">
+    <p class="mb-1" id="{{regionid}}-words">{{#str}} usewords, vocabgame_chat {{/str}}</p>
+    <ul class="vocabgame-chat-words list-unstyled" aria-labelledby="{{regionid}}-words">
+        {{#words}}
+        <li data-word="{{word}}" title="{{definition}}"><strong lang="{{wordlang}}">{{word}}</strong> {{#gloss}}<span lang="{{glosslang}}">{{gloss}}</span>{{/gloss}} <span data-region="used" hidden><span aria-hidden="true">✓</span><span class="sr-only visually-hidden">{{#str}} wordused, vocabgame_chat {{/str}}</span></span></li>
+        {{/words}}
+    </ul>
+
+    <div class="card" data-region="start" hidden>
+        <div class="card-body">
+            <p>{{#str}} intro, vocabgame_chat {{/str}}</p>
+            <p>{{#str}} privacynote, vocabgame_chat {{/str}}</p>
+            {{#policy}}
+            <h4>{{#str}} policy, tool_aibridge {{/str}}</h4>
+            <div>{{{text}}}</div>
+            {{#notices}}<p class="small mb-1">{{.}}</p>{{/notices}}
+            {{/policy}}
+            <button type="button" class="btn btn-primary btn-lg mt-2" data-action="{{#policy}}accept{{/policy}}{{^policy}}start{{/policy}}">{{#policy}}{{#str}} acceptstart, vocabgame_chat {{/str}}{{/policy}}{{^policy}}{{#str}} start, vocabgame_chat {{/str}}{{/policy}}</button>
+        </div>
+    </div>
+
+    <div data-region="talk" hidden>
+        <p class="vocabgame-chat-situation" data-region="situation"></p>
+        <div class="vocabgame-chat-log" role="log" lang="{{wordlang}}" tabindex="0" data-region="log" aria-label="{{#str}} conversation, vocabgame_chat {{/str}}"></div>
+    </div>
+    <div class="vocabgame-chat-typing" data-region="typing" role="status" hidden>
+        <span aria-hidden="true"><i></i><i></i><i></i></span> <span>{{#str}} waiting, vocabgame_chat {{/str}}</span>
+    </div>
+    <div class="alert alert-warning" data-region="error" role="alert" hidden>
+        <p data-region="errortext"></p>
+        <button type="button" class="btn btn-primary btn-sm" data-action="retry">{{#str}} tryagain, vocabgame_chat {{/str}}</button>
+    </div>
+    <form data-region="form" hidden>
+        <div class="vocabgame-chat-input">
+            <textarea class="form-control" rows="2" maxlength="{{maxlength}}" lang="{{wordlang}}" data-region="input" aria-label="{{#str}} yourmessage, vocabgame_chat {{/str}}" placeholder="{{#str}} yourmessage, vocabgame_chat {{/str}}"></textarea>
+            <button type="submit" class="btn btn-primary">{{#str}} send, vocabgame_chat {{/str}}</button>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-2">
+            <span class="small" data-region="turns"></span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="finish" hidden>{{#str}} finish, vocabgame_chat {{/str}}</button>
+        </div>
+    </form>
+    <div class="card mt-3" data-region="summary" tabindex="-1" hidden>
+        <div class="card-body">
+            <div data-region="results"></div>
+            <a class="btn btn-primary" href="{{playurl}}" data-action="newround">{{#str}} newchat, vocabgame_chat {{/str}}</a>
+        </div>
+    </div>
+    <span data-region="speaker" hidden>{{> mod_vocab/speak_button }}</span>
+</div>

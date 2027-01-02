@@ -458,6 +458,8 @@ export const init = (regionid) => {
         e.preventDefault();
         round.submit();
     });
+    // This is not in the template, because HTML validators do not know it.
+    round.get('input').setAttribute('autocorrect', 'off');
     round.get('input').addEventListener('input', () => round.stopTimer());
     round.showNextWord(false);
 };

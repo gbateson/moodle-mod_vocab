@@ -1,0 +1,106 @@
+.vocabgame-chat {
+    max-width: 640px;
+}
+/* Elements with Bootstrap's display classes must still be hidden by the "hidden" attribute. */
+.vocabgame-chat [hidden] {
+    display: none !important; /* stylelint-disable-line declaration-no-important */
+}
+
+/* The words to use. They turn green when they are used. */
+.vocabgame-chat-words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+.vocabgame-chat-words li {
+    padding: 0.25rem 0.75rem;
+    border: 2px solid #8f959e;
+    border-radius: 1.25rem;
+}
+.vocabgame-chat-words .vocabgame-chat-used {
+    border-color: #2e7d1f;
+    background: #e6f4e2;
+    color: #1d2125;
+}
+
+/* The conversation. */
+.vocabgame-chat-situation {
+    padding: 0.5rem 0.75rem;
+    border-left: 4px solid #1144ff;
+    background: #f3f6ff;
+    color: #1d2125;
+}
+.vocabgame-chat-log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    overflow-y: auto;
+    max-height: 45vh;
+    margin-bottom: 0.75rem;
+}
+.vocabgame-chat-log.vocabgame-chat-report {
+    max-height: none;
+}
+.vocabgame-chat-message {
+    align-self: flex-start;
+    max-width: 85%;
+    padding: 0.5rem 0.75rem;
+    border-radius: 4px 16px 16px;
+    background: #e7f1ff;
+    color: #1d2125;
+    overflow-wrap: anywhere;
+}
+.vocabgame-chat-message.vocabgame-chat-student {
+    align-self: flex-end;
+    border-radius: 16px 4px 16px 16px;
+    background: #e6f4e2;
+}
+.vocabgame-chat-name {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.vocabgame-chat-input {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-end;
+}
+
+/* The AI is thinking. */
+.vocabgame-chat-typing {
+    margin-bottom: 0.75rem;
+}
+.vocabgame-chat-typing i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 3px;
+    border-radius: 50%;
+    background: #1144ff;
+    animation: vocabgame-chat-typing 1.2s infinite;
+}
+.vocabgame-chat-typing i:nth-child(2) {
+    animation-delay: 0.2s;
+}
+.vocabgame-chat-typing i:nth-child(3) {
+    animation-delay: 0.4s;
+}
+
+@keyframes vocabgame-chat-typing {
+    0%,
+    60%,
+    100% {
+        opacity: 0.25;
+    }
+
+    30% {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vocabgame-chat-typing i {
+        animation: none;
+    }
+}

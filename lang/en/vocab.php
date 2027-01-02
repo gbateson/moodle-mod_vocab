@@ -307,6 +307,7 @@ $string['privacy:attempt'] = 'Attempt {$a}';
 $string['privacy:metadata:core_question'] = 'Games that use questions, e.g. the quiz, store the students\' answers with the question engine.';
 $string['privacy:metadata:core_userkey'] = 'When a student opens a game in the Moodle app, a key that can be used once, within a few minutes, identifies the student.';
 $string['privacy:metadata:vocab_game_attempts'] = 'Students\' attempts at the games in Vocabulary activities.';
+$string['privacy:metadata:vocab_game_attempts:data'] = 'What the student did in the game, e.g. their answers, or the messages that they wrote in a conversation with an AI.';
 $string['privacy:metadata:vocab_game_attempts:score'] = 'The score for the attempt, from 0 to 100.';
 $string['privacy:metadata:vocab_game_attempts:stage'] = 'The stage of learning at which the game was played.';
 $string['privacy:metadata:vocab_game_attempts:status'] = 'Whether the attempt is finished.';

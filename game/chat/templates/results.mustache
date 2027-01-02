@@ -1,0 +1,48 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template vocabgame_chat/results
+
+    How the student used each word in a conversation, and some tips from the AI.
+
+    Context variables required for this template:
+    * results - word, form (as the student wrote it, or ""), verdict, color (success, warning, danger or secondary), isdark
+      (whether the text of the verdict is dark), comment
+    * hastips, tips
+    * wordlang
+
+    Example context (json):
+    {
+        "wordlang": "en", "hastips": true, "tips": ["Use \"a\" before the names of jobs."],
+        "results": [{
+            "word": "doctor", "form": "doctor", "verdict": "Right", "color": "success", "isdark": false, "comment": "Good sentence!"
+        }]
+    }
+}}
+<h4>{{#str}} results, vocabgame_chat {{/str}}</h4>
+<ul class="list-unstyled">
+    {{#results}}
+    <li class="mb-2"><strong lang="{{wordlang}}">{{word}}</strong> <span class="badge badge-{{color}} bg-{{color}} {{#isdark}}text-dark{{/isdark}}{{^isdark}}text-white{{/isdark}}">{{verdict}}</span>{{#comment}}<br>{{comment}}{{/comment}}</li>
+    {{/results}}
+</ul>
+{{#hastips}}
+<h5>{{#str}} tips, vocabgame_chat {{/str}}</h5>
+<ul>
+    {{#tips}}<li>{{.}}</li>{{/tips}}
+</ul>
+{{/hastips}}
+<p class="small">{{#str}} aimistakes, vocabgame_chat {{/str}}</p>

@@ -598,6 +598,16 @@ abstract class gamebase {
     }
 
     /**
+     * Get what a student wrote in an attempt, e.g. in a conversation, for a privacy request.
+     *
+     * @param \stdClass $attempt
+     * @return array name => value, or [] if the game keeps nothing that the student wrote.
+     */
+    public static function export_personal_data(\stdClass $attempt): array {
+        return [];
+    }
+
+    /**
      * An attempt at this game was deleted by a teacher, e.g. to let the game forget that it counted.
      *
      * @param \stdClass $attempt the attempt, as it was.

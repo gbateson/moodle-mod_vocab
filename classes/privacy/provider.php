@@ -27,6 +27,7 @@ use core_privacy\local\request\plugin\provider as plugin_provider;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use mod_vocab\gamebase;
 use mod_vocab\progress;
 use mod_vocab\word_marks;
 
@@ -57,6 +58,7 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
             'status' => 'privacy:metadata:vocab_game_attempts:status',
             'timestarted' => 'privacy:metadata:vocab_game_attempts:timestarted',
             'timecompleted' => 'privacy:metadata:vocab_game_attempts:timecompleted',
+            'data' => 'privacy:metadata:vocab_game_attempts:data',
         ], 'privacy:metadata:vocab_game_attempts');
         $collection->add_database_table('vocab_word_attempts', [
             'score' => 'privacy:metadata:vocab_word_attempts:score',
@@ -265,7 +267,9 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
                         'changes' => array_map([self::class, 'export_change'], $changes[$score->id] ?? []),
                     ];
                 }
-                $attempts[] = (object) [
+                $class = gamebase::get_class($attempt->game);
+                $details = $class ? $class::export_personal_data($attempt) : [];
+                $attempts[] = (object) ([
                     'game' => $attempt->game,
                     'stage' => progress::get_stage_name($attempt->stage),
                     'score' => $attempt->score,
@@ -273,7 +277,7 @@ class provider implements metadata_provider, plugin_provider, userlist_provider 
                     'timestarted' => transform::datetime($attempt->timestarted),
                     'timecompleted' => $attempt->timecompleted ? transform::datetime($attempt->timecompleted) : '',
                     'words' => $scores,
-                ];
+                ] + array_filter(['details' => $details]));
                 if ($attempt->uniqueid) {
                     $options = new \question_display_options();
                     $options->context = $context;

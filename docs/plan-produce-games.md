@@ -1,8 +1,8 @@
 # Plan: games for the produce stage
 
-Status: 2027-01-03. "How do you say that?" can be played (step 2). How it works now is in
-[games.md](games.md). The speech test page (step 1) is made, but its results are still to come: they
-may change the part of the sentence that must match. The next step is the chat (step 3).
+Status: 2027-01-03. "How do you say that?" (step 2) and "Chat" (step 3) can be played. How they work
+now is in [games.md](games.md). The speech test page (step 1) is made, but its results are still to
+come: they may change the part of the sentence that must match. Step 4 is still to do.
 
 ## Goal
 
@@ -11,7 +11,7 @@ now. This plan adds two games:
 
 1. **"How do you say that?"** Students say a whole sentence in the language that they are learning,
    straight after they see or hear it in their own language.
-2. **"Chat"** (a working title). Students use the words in a short conversation with an AI.
+2. **"Chat"**. Students use the words in a short conversation with an AI.
 
 Word Builder, in [plan-knowledge-forest.md](plan-knowledge-forest.md), is also for this stage, with
 jumbled sentences.
@@ -66,8 +66,8 @@ dictionary has these already, and can have missing ones made by AI, for a teache
 
 1. The teacher chooses a situation, e.g. "at a cafe", or lets the AI choose one that suits the words.
 2. The AI plays a character, and writes at the student's level. Its replies are short.
-3. The student sees 3 to 5 target words, and tries to use them in about 6 turns. Each word lights up
-   when it is used. This is checked without AI.
+3. The student sees 1 to 5 target words, and tries to use them in about 6 turns. Each word lights up
+   when it is used. This is checked without AI, and the AI adds forms that the dictionary does not have.
 4. At the end, the AI says for each word whether it was used correctly, and gives one or two tips.
 
 Students type at first, which works everywhere. Speaking can be added later, with what was made for
@@ -75,7 +75,8 @@ Students type at first, which works everywhere. Speaking can be added later, wit
 
 ### Scoring
 
-The AI returns a score for each target word, in a fixed format that the server checks. A word that was not
+The AI returns a verdict for each target word, in a fixed format that the server checks. The verdict gives
+the score. A word that was not
 used has no score, so it comes back later. Teachers can change scores, as in the other games.
 
 ### Safety, privacy and cost

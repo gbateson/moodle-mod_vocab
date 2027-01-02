@@ -309,6 +309,7 @@ $string['privacy:attempt'] = '受験 {$a}';
 $string['privacy:metadata:core_question'] = 'クイズなど問題を使うゲームは、学生の解答を問題エンジンに保存します。';
 $string['privacy:metadata:core_userkey'] = '学生がMoodleアプリでゲームを開くとき、数分以内に1回だけ使えるキーで学生を識別します。';
 $string['privacy:metadata:vocab_game_attempts'] = '語彙アクティビティのゲームへの学生の受験。';
+$string['privacy:metadata:vocab_game_attempts:data'] = 'ゲームの中で学生がしたこと。たとえば、解答や、AIとの会話で書いたメッセージです。';
 $string['privacy:metadata:vocab_game_attempts:score'] = '受験の得点（0～100）。';
 $string['privacy:metadata:vocab_game_attempts:stage'] = 'ゲームを遊んだ学習の段階。';
 $string['privacy:metadata:vocab_game_attempts:status'] = '受験が終了したかどうか。';

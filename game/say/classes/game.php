@@ -450,6 +450,17 @@ class game extends \mod_vocab\roundgame {
     }
 
     /**
+     * Get what the student last said or typed, for a privacy request.
+     *
+     * @param \stdClass $attempt
+     * @return array
+     */
+    public static function export_personal_data(\stdClass $attempt): array {
+        $text = (string) (json_decode((string) $attempt->data, true)['current']['text'] ?? '');
+        return $text === '' ? [] : ['lastreply' => $text];
+    }
+
+    /**
      * Get the words of a round, for templates/say.mustache.
      *
      * @param \stdClass $attempt

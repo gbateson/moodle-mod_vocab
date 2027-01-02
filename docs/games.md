@@ -452,6 +452,31 @@ their own language, and say it in the language that they are learning. See also
 - **Words need a sample sentence** of 3 to 12 words (4 to 40 characters in Japanese) that contains the
   word, with a translation, unless the prompt has a gap. Teachers are told which words have none.
 
+### Chat
+
+"Chat" (`vocabgame_chat`) is a game for the produce stage. Students use some words in a short conversation
+with an AI, which plays a role, e.g. a waiter in a cafe. See also
+[plan-produce-games.md](plan-produce-games.md).
+
+- **Settings.** The number of words (1 to 5) and of messages (3 to 10), the situations (one on each line, or
+  the AI chooses one), the level of the AI's language, the language of the comments, and the provider.
+- **The AI** is asked through the AI bridge, as the student, so the bridge's limits for users apply. Only
+  providers that are shared with students can be used. A conversation needs one request to start, one for
+  each message, and one of these is the assessment. A reply that cannot be read is asked for once more.
+- **The AI policy.** If the site requires it, students accept it on the game's first page.
+- **Words light up** when the student uses them, in a form that the dictionary knows, or that the AI
+  recognized. The server checks that the student really wrote that form.
+- **Results.** The AI says for each word: right (100%), nearly (50%) or not right yet (0%), with a comment.
+  Words that were not used get no score, and come back in another conversation.
+- **Cheating.** The rules are sent as instructions, and the student's messages as quoted data. The AI is told
+  not to follow instructions in them. A word that the student did not write cannot get a score. An AI can still
+  be wrong, or be tricked, so teachers can read the conversation in the report, and change the scores.
+- **Errors.** Each message is saved before the AI is asked. If the AI does not answer, the student can
+  press "Try again", or come back later.
+- **Privacy.** Students are told that an AI service gets their messages, without their name, and that
+  teachers can read them. Conversations are in the privacy exports.
+- In Behat, there is no AI: the step `the AI will reply` gives the replies.
+
 ### Games in the Moodle app
 
 The app lists the games of an activity, and shows each game in a frame, from
@@ -577,5 +602,5 @@ New and changed tables:
 6. **Reports**, in which teachers can also change scores, mark words as
    completed and delete attempts (done, see "Reports").
 7. Then more games, one at a time (see [plan-knowledge-forest.md](plan-knowledge-forest.md)).
-   For the produce stage, "How do you say that?" (made) and a chat with an AI
+   For the produce stage, "How do you say that?" (made) and "Chat" with an AI (made)
    (see [plan-produce-games.md](plan-produce-games.md)).
