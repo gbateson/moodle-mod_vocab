@@ -8,11 +8,12 @@ Word Builder (step 4) can be played, with jumbled sentences at this stage.
 ## Goal
 
 At the produce stage, students use each word to communicate. Only the quiz can be used there
-now. This plan adds two games:
+now. This plan adds three games:
 
 1. **"How do you say that?"** Students say a whole sentence in the language that they are learning,
    straight after they see or hear it in their own language.
 2. **"Chat"**. Students use the words in a short conversation with an AI.
+3. **"Talk"**. Students talk with an AI, live, as on the phone.
 
 Word Builder, in [plan-knowledge-forest.md](plan-knowledge-forest.md), is also for this stage, with
 jumbled sentences.
@@ -72,8 +73,8 @@ dictionary has these already, and can have missing ones made by AI, for a teache
 4. At the end, the AI says for each word whether it was used correctly, and gives one or two tips.
 
 Students type, which works everywhere, or speak, with what was made for "How do you say that?". The AI
-then has a natural voice. A live voice AI, which can be interrupted, would need another kind of
-connection than the AI bridge has.
+then has a natural voice. A live voice AI, which can be interrupted, needs another kind of connection (see
+"Talk" below).
 
 ### Scoring
 
@@ -91,6 +92,56 @@ used has no score, so it comes back later. Teachers can change scores, as in the
 - The student's name is not sent. The chats are included in Moodle's privacy exports and deletions.
 - If the AI does not answer, the student keeps the chat, and can go on later.
 
+## 3. Talk (`game/talk`): next
+
+A live conversation, in which the AI answers at once and can be interrupted. This is not made yet, and the
+points marked "?" are to be decided or checked.
+
+### The connection
+
+- The chat sends one request for each message, through the AI bridge. Talk needs a connection between the
+  student's browser and the AI provider that stays open, and carries sound both ways (WebRTC).
+- The Moodle server only opens the conversation: it checks that the student may play, sends the
+  instructions (role, level, target words) with the secret API key, and passes the provider's answer to the
+  browser. The key never reaches the browser, and no extra server software is needed.
+- This is a new kind of provider and request in the AI bridge (`tool_aibridge`), e.g. "live".
+
+| Provider | Connection | Price in January 2027, according to its website |
+|---|---|---|
+| OpenAI GPT-Live (`gpt-live-1.2`) | WebRTC, opened by the server | $0.05 for each active minute, $0.02 on standby |
+| OpenAI Realtime (`gpt-realtime-2.1`, `-mini`) | WebRTC | By tokens: about $0.10 a minute or more, by our estimate. The mini model costs about a third |
+| Gemini Live (`gemini-live-1`) | WebRTC or WebSocket, with a temporary token | $0.005 a minute heard, $0.018 a minute spoken. Has a free tier, but Google may use its data |
+
+### How it is played
+
+1. As in the chat: a situation, a role for the AI, and 1 to 5 target words, which light up when they are said.
+2. The student presses "Start", and talks. Text of what was said can be shown, or hidden until the end.
+3. The conversation ends after a time that the teacher chooses, e.g. 3 minutes, or when the student ends it.
+4. The text is then assessed through the AI bridge with an ordinary request, as in the chat.
+
+### To decide or check
+
+- **Cost.** Conversations are limited by time, e.g. 3 minutes, with a limit of minutes for each student and day,
+  and for the site. The browser ends the conversation, and the server must be able to end it too, in case the
+  browser does not. OpenAI Realtime has a request for this (`/v1/realtime/calls/{id}/hangup`). Whether it works for
+  GPT-Live is to be tested: without it, a conversation can last 2 hours, which cannot be changed.
+- **Trust.** The text of the conversation comes from the browser, so a student could change it (?).
+- **Privacy.** The student's voice goes to the provider. This needs the bridge's policy. OpenAI does not use it for
+  training, but keeps logs for up to 30 days, in the US or Europe. Its rules about age are to be checked (?). The
+  terms of Gemini do not allow apps that people under 18 are likely to use.
+- **Our own server** keeps everything private: speech to text, a small language model and text to speech
+  (e.g. Pipecat, with Whisper, Qwen and Kokoro), which answer in about a second. It needs a computer with a GPU of
+  about 24 GB, and how many students can talk at once is to be tested (?).
+- **Where it works.** Browsers on computers and phones, and the Moodle app, where the microphone is still to
+  be tested (?). School networks may block WebRTC (?).
+- **Without a microphone**, students play the chat instead.
+
+### Steps
+
+1. A test page that opens one live conversation, to hear how fast and natural it is, and where it works.
+2. Live providers, and limits of minutes, in the AI bridge.
+3. The game.
+
 ## Steps
 
 1. **Speech test page**, `tests/fixtures/speech.html`: where does speech recognition work, and how well? (Made;
@@ -99,6 +150,7 @@ used has no score, so it comes back later. Teachers can change scores, as in the
 3. Chat, with typing.
 4. Speaking in the chat, and Word Builder (both made). Its tiles could also become another way to answer in "How do
    you say that?".
+5. Talk (see its own steps above). This is next.
 
 ## Results of the speech test
 

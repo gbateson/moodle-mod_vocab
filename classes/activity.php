@@ -783,6 +783,22 @@ class activity {
     }
 
     /**
+     * Get a query for the students in the chosen group, or in all groups. Those who are suspended are left out.
+     *
+     * @return array|null [SQL, parameters], or null if the teacher cannot see any students.
+     */
+    public function get_students_sql(): ?array {
+        $groupid = (int) groups_get_activity_group($this->cm, true);
+        if (
+            !$groupid && groups_get_activity_groupmode($this->cm) == SEPARATEGROUPS
+            && !has_capability('moodle/site:accessallgroups', $this->context)
+        ) {
+            return null; // The teacher is in no group.
+        }
+        return get_enrolled_sql($this->context, 'mod/vocab:attempt', $groupid, true);
+    }
+
+    /**
      * Is this activity in demonstration mode, in which made-up words and results are shown?
      *
      * @return bool

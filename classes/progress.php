@@ -258,6 +258,53 @@ class progress {
     }
 
     /**
+     * Are a user's attempts previews? They are if the user can preview the games, and is not also enrolled as a student.
+     * This is so for all of them, even for those that were made in the role of a student.
+     *
+     * @param int $userid
+     * @return bool
+     */
+    public function is_previewer(int $userid): bool {
+        global $DB;
+        if (!$this->can_preview($userid)) {
+            return false;
+        }
+        // Unlike is_enrolled(), this does not say that administrators are students.
+        $cm = get_coursemodule_from_instance('vocab', $this->vocab->id);
+        [$sql, $params] = get_enrolled_sql(\context_module::instance($cm->id), 'mod/vocab:attempt');
+        return !$DB->record_exists_select('user', "id = :previewerid AND id IN ($sql)", $params + ['previewerid' => $userid]);
+    }
+
+    /**
+     * Get the teachers who have previewed the games of this activity, or marked its words (see is_previewer()).
+     *
+     * @return int[] user ids.
+     */
+    public function get_previewers(): array {
+        global $DB;
+        $sql = "SELECT vga.userid
+                  FROM {vocab_game_attempts} vga
+                  JOIN {vocab_game_instances} vgi ON vgi.id = vga.gameinstanceid
+                 WHERE vgi.vocabid = ?
+                 UNION
+                SELECT vws.userid
+                  FROM {vocab_word_stages} vws
+                  JOIN {vocab_word_instances} vwi ON vwi.id = vws.wordinstanceid
+                 WHERE vwi.vocabid = ?
+                 UNION
+                SELECT vwm.userid
+                  FROM {vocab_word_marks} vwm
+                  JOIN {vocab_word_instances} vwi ON vwi.id = vwm.wordinstanceid
+                 WHERE vwi.vocabid = ?";
+        $userids = $DB->get_fieldset_sql($sql, array_fill(0, 3, $this->vocab->id));
+        // Most of them are students, who are left out by one query.
+        $cm = get_coursemodule_from_instance('vocab', $this->vocab->id);
+        [$sql, $params] = get_enrolled_sql(\context_module::instance($cm->id), 'mod/vocab:attempt');
+        $userids = array_diff($userids, $DB->get_fieldset_sql($sql, $params));
+        return array_values(array_filter(array_map('intval', $userids), [$this, 'can_preview']));
+    }
+
+    /**
      * Get the words that a user has reached at a stage: those passed at every earlier stage, or all words for teachers
      * (see can_preview()). They may be completed.
      *
@@ -417,7 +464,7 @@ class progress {
     }
 
     /**
-     * Get statistics about each word in the word list, from everyone's games in this activity.
+     * Get statistics about each word in the word list, from the games in this activity. Teachers' previews do not count.
      *
      * @param \context $context the activity's context, in which students are enrolled.
      * @return \stdClass[] word id => object with:
@@ -429,14 +476,18 @@ class progress {
     public function get_word_statistics(\context $context): array {
         global $DB;
 
+        $previewers = $this->get_previewers() ?: [0];
+        [$previewsql, $previewparams] = $DB->get_in_or_equal($previewers, SQL_PARAMS_NAMED, 'previewer', false);
         $sql = "SELECT vwi.id, COUNT(DISTINCT vwu.id) AS usagecount, COUNT(vwa.score) AS scorecount,
                        SUM(CASE WHEN vwa.score >= :minscore THEN 1 ELSE 0 END) AS successcount
                   FROM {vocab_word_instances} vwi
                   JOIN {vocab_word_usages} vwu ON vwu.wordinstanceid = vwi.id
+                  JOIN {vocab_game_attempts} vga ON vga.id = vwu.gameattemptid
              LEFT JOIN {vocab_word_attempts} vwa ON vwa.wordusageid = vwu.id
-                 WHERE vwi.vocabid = :vocabid
+                 WHERE vwi.vocabid = :vocabid AND vga.userid $previewsql
               GROUP BY vwi.id";
-        $usages = $DB->get_records_sql($sql, ['minscore' => $this->get_success_score(), 'vocabid' => $this->vocab->id]);
+        $params = ['minscore' => $this->get_success_score(), 'vocabid' => $this->vocab->id] + $previewparams;
+        $usages = $DB->get_records_sql($sql, $params);
 
         $mastered = [];
         $studentcount = 0;
@@ -583,6 +634,28 @@ class progress {
             ];
         }
         return $summaries;
+    }
+
+    /**
+     * Count the results of many students together: each student's state of each word is one result.
+     *
+     * @param string $usersql a query for the ids of the students.
+     * @param array $params its parameters.
+     * @return \stdClass with students, started (how many of them have started at least one word), and the numbers
+     *      of results: total, completed, inprogress and notstarted.
+     */
+    public function get_class_counts(string $usersql, array $params): \stdClass {
+        global $DB;
+        $summaries = $this->get_student_summaries($usersql, $params);
+        $counts = (object) [
+            'students' => $DB->count_records_select('user', "id IN ($usersql)", $params),
+            'started' => count($summaries),
+            'completed' => array_sum(array_column($summaries, 'completed')),
+            'inprogress' => array_sum(array_column($summaries, 'inprogress')),
+        ];
+        $counts->total = $counts->students * count($this->get_words());
+        $counts->notstarted = $counts->total - $counts->completed - $counts->inprogress;
+        return $counts;
     }
 
     /**
@@ -1478,6 +1551,34 @@ class progress {
      * @param int[]|null $userids the students, or null for every student.
      */
     public static function delete_user_data(int $vocabid, ?array $userids = null): void {
+        global $DB;
+        if ($userids !== null && empty($userids)) {
+            return;
+        }
+        self::delete_results($vocabid, $userids);
+
+        // The changes that these users made to other students' scores and progress are kept, without their names.
+        if ($userids !== null) {
+            [$insql, $userparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'user');
+            $params = ['vocabid' => $vocabid] + $userparams;
+            $DB->set_field_select('vocab_word_stages', 'overriderid', 0, "overriderid $insql AND wordinstanceid IN
+                (SELECT id FROM {vocab_word_instances} WHERE vocabid = :vocabid)", $params);
+            $DB->set_field_select('vocab_score_changes', 'userid', 0, "userid $insql AND wordattemptid IN
+                (SELECT vwa.id
+                   FROM {vocab_word_attempts} vwa
+                   JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
+                   JOIN {vocab_word_instances} vwi ON vwi.id = vwu.wordinstanceid
+                  WHERE vwi.vocabid = :vocabid)", $params);
+        }
+    }
+
+    /**
+     * Delete users' own results in an activity: their game attempts, and their progress with the words.
+     *
+     * @param int $vocabid
+     * @param int[]|null $userids the users, or null for everyone.
+     */
+    public static function delete_results(int $vocabid, ?array $userids): void {
         global $CFG, $DB;
         require_once($CFG->libdir . '/questionlib.php');
         if ($userids !== null && empty($userids)) {
@@ -1511,19 +1612,6 @@ class progress {
         $DB->delete_records_select('vocab_word_stages', $wordsql, $params);
         $DB->delete_records_select('vocab_word_states', $wordsql, $params);
         $DB->delete_records_select('vocab_word_marks', $wordsql, $params);
-
-        // The changes that these users made to other students' scores and progress are kept, without their names.
-        if ($userids !== null) {
-            $params = ['vocabid' => $vocabid] + $userparams;
-            $DB->set_field_select('vocab_word_stages', 'overriderid', 0, "overriderid $insql AND wordinstanceid IN
-                (SELECT id FROM {vocab_word_instances} WHERE vocabid = :vocabid)", $params);
-            $DB->set_field_select('vocab_score_changes', 'userid', 0, "userid $insql AND wordattemptid IN
-                (SELECT vwa.id
-                   FROM {vocab_word_attempts} vwa
-                   JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid
-                   JOIN {vocab_word_instances} vwi ON vwi.id = vwu.wordinstanceid
-                  WHERE vwi.vocabid = :vocabid)", $params);
-        }
     }
 
     /**

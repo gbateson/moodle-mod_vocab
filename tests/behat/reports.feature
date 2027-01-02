@@ -106,6 +106,42 @@ Feature: See what students have done in a Vocabulary activity
     And "Cards" "table_row" should not exist
     And "Pairs" "table_row" should exist
 
+  Scenario: Teachers see the results of the class, and delete their previews
+    Given the following "mod_vocab > game attempts" exist:
+      | vocab  | user     | game  | words         | scores   |
+      | vocab1 | teacher1 | Pairs | apple, banana | 100, 100 |
+      | vocab1 | teacher2 | Cards | banana        | 0        |
+    When I am on the "vocab1" "Activity" page logged in as "teacher1"
+    Then I should see "Results for 2 students"
+    And I should see "Students who have started: 1"
+    And I should see "25%" in the ".vocab-results" "css_element"
+    And I should not see "100%" in the ".vocab-results" "css_element"
+    When I click on "Reports" "link" in the "region-main" "region"
+    Then "Teacher 1" "table_row" should not exist
+    When I click on "Teachers' previews" "link"
+    Then I should see "2" in the "Teacher 1" "table_row"
+    And "Ann Smith" "table_row" should not exist
+    # Teachers can look at a preview, as at the attempts of students.
+    When I click on "Teacher 2" "link" in the "region-main" "region"
+    Then "Cards" "table_row" should exist
+    When I click on "Teachers' previews" "link" in the ".vocab-report-breadcrumbs" "css_element"
+    # Non-editing teachers can only delete their own previews.
+    And I press "Delete my previews"
+    Then I should see "Teacher 1: 1"
+    And I should not see "Teacher 2: 1"
+    When I press "Continue"
+    Then I should see "The previews were deleted."
+    And "Teacher 1" "table_row" should not exist
+    And "Teacher 2" "table_row" should exist
+    When I am on the "vocab1" "Activity" page logged in as "teacher2"
+    And I click on "Reports" "link" in the "region-main" "region"
+    And I click on "Teachers' previews" "link"
+    And I press "Delete all previews"
+    And I press "Continue"
+    Then I should see "No teachers have previewed the games yet."
+    When I click on "Students" "link" in the "region-main" "region"
+    Then I should see "2" in the "Ann Smith" "table_row"
+
   @javascript
   Scenario: A student sees only their own report
     Given I am on the "vocab1" "Activity" page logged in as "student1"

@@ -663,4 +663,160 @@ final class report_test extends \advanced_testcase {
         $this->assertSame((string) $this->users['ann']->id, (string) $events[0]->get_url()->get_param('userid'));
         $this->assertEventContextNotUsed($events[0]);
     }
+
+    /**
+     * Play a game as a teacher.
+     *
+     * @param string $name of the user.
+     * @param string $scores of "apple" and "banana".
+     */
+    protected function preview(string $name, string $scores): void {
+        $this->getDataGenerator()->get_plugin_generator('mod_vocab')->create_game_attempt([
+            'vocabid' => $this->vocab->id, 'userid' => $this->users[$name]->id,
+            'game' => 'Pairs', 'words' => 'apple, banana', 'scores' => $scores,
+        ]);
+    }
+
+    /**
+     * Teachers see the results of the class in the chart, and students see their own. Previews do not count.
+     */
+    public function test_results_chart(): void {
+        global $DB, $PAGE;
+        $this->make_activity();
+        $this->preview('editor', '100, 100');
+        // A student who is suspended does not count.
+        $this->getDataGenerator()->create_and_enrol(
+            $this->course,
+            'student',
+            null,
+            'manual',
+            0,
+            0,
+            ENROL_USER_SUSPENDED
+        );
+        $view = function (string $name) use (&$PAGE): string {
+            $this->get_report($name); // This sets up the page.
+            $cm = get_fast_modinfo($this->course->id)->get_cm($this->vocab->cmid);
+            $renderer = $PAGE->get_renderer('mod_vocab');
+            $renderer->attach_activity(activity::create($this->course, $cm, $this->vocab));
+            return preg_replace('/\s+/', ' ', $renderer->view_results(['apple', 'banana', 'cherry']));
+        };
+        // Of the 9 results of 3 students with 3 words, 1 is completed, and 2 are in progress.
+        foreach (['teacher', 'editor'] as $name) {
+            $html = $view($name);
+            $this->assertStringContainsString('<h4>Results for 3 students</h4>', $html);
+            $this->assertStringContainsString('Students who have started: 2', $html);
+            $this->assertStringContainsString('Completed: 11.1%', $html);
+            $this->assertStringContainsString('In progress: 22.2%', $html);
+            $this->assertStringContainsString('Not started: 66.7%', $html);
+        }
+        $html = $view('ann');
+        $this->assertStringContainsString('Vocabulary results for Ann Student', $html);
+        $this->assertStringContainsString('Completed: 1/3 (33.3%)', $html);
+
+        // Teachers in the role of a student see their own results.
+        $this->setUser($this->users['editor']);
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'student']);
+        $cm = get_fast_modinfo($this->course->id)->get_cm($this->vocab->cmid);
+        $renderer = $PAGE->get_renderer('mod_vocab');
+        $renderer->attach_activity(activity::create($this->course, $cm, $this->vocab));
+        role_switch($roleid, \context_course::instance($this->course->id));
+        $html = preg_replace('/\s+/', ' ', $renderer->view_results(['apple', 'banana', 'cherry']));
+        $this->assertStringContainsString('Vocabulary results for ' . fullname($this->users['editor']), $html);
+        $this->assertStringContainsString('In progress: 2/3', $html);
+    }
+
+    /**
+     * The chart is about the chosen group, and says so if there are no students.
+     */
+    public function test_results_chart_groups(): void {
+        global $PAGE;
+        $this->make_activity(['groupmode' => SEPARATEGROUPS]);
+        $group = $this->getDataGenerator()->create_group(['courseid' => $this->course->id]);
+        groups_add_member($group->id, $this->users['ann']->id);
+        groups_add_member($group->id, $this->users['teacher']->id);
+        $view = function () use (&$PAGE): string {
+            $cm = get_fast_modinfo($this->course->id)->get_cm($this->vocab->cmid);
+            $renderer = $PAGE->get_renderer('mod_vocab');
+            $renderer->attach_activity(activity::create($this->course, $cm, $this->vocab));
+            return preg_replace('/\s+/', ' ', $renderer->view_results(['apple', 'banana', 'cherry']));
+        };
+        $this->get_report('teacher');
+        $html = $view();
+        $this->assertStringContainsString('Results for 1 student<', $html);
+        $this->assertStringContainsString('Completed: 33.3%', $html);
+        groups_remove_member($group->id, $this->users['teacher']->id);
+        $this->get_report('teacher');
+        $html = $view();
+        $this->assertStringContainsString('Results for 0 students', $html);
+        $this->assertStringContainsString(get_string('reportnostudents', 'mod_vocab'), $html);
+    }
+
+    /**
+     * Teachers' previews are in their own report, and are not counted for the class. Teachers can delete their own, and
+     * those who can delete attempts can delete all of them.
+     */
+    public function test_previews(): void {
+        global $DB;
+        $this->make_activity();
+        $progress = progress::create((int) $this->vocab->id);
+        $context = \context_module::instance($this->vocab->cmid);
+        $statistics = $progress->get_word_statistics($context);
+        $data = $this->get_report('teacher')->export_previews();
+        $this->assertSame(get_string('reportnopreviews', 'mod_vocab'), $data['sections'][0]['empty']);
+        $this->assertArrayNotHasKey('html', $data['sections'][0]);
+
+        $ids = [(int) $this->users['teacher']->id, (int) $this->users['editor']->id];
+        $this->preview('teacher', '0, 0');
+        $this->preview('editor', '100, 0');
+        $this->preview('editor', '100, 100');
+        // Administrators who are not students preview the games too.
+        $this->users['admin'] = get_admin();
+        $this->preview('admin', '100, 100');
+        $this->assertEqualsCanonicalizing(array_merge($ids, [(int) get_admin()->id]), $progress->get_previewers());
+        $this->assertEquals($statistics, $progress->get_word_statistics($context));
+        $this->assertCount(3, $this->get_cells($this->get_report('teacher')->export_students()['sections'][0]));
+
+        // A teacher who is also a student is a student.
+        $this->getDataGenerator()->enrol_user(get_admin()->id, $this->course->id, 'student');
+        $this->assertEqualsCanonicalizing($ids, $progress->get_previewers());
+
+        // What the editor changed in the results of students is kept.
+        $report = $this->get_report('editor');
+        $this->assertTrue($report->set_word_completed((int) $this->users['cat']->id, $this->ids['cherry'], true));
+
+        // A teacher who cannot delete attempts sees all previews, but can only delete their own.
+        $report = $this->get_report('teacher');
+        $data = $report->export_previews();
+        $this->assertCount(2, $data['sections'][0]['table']['rows']);
+        $this->assertStringContainsString(get_string('deletemypreviews', 'mod_vocab'), $data['sections'][0]['html']);
+        $this->assertSame([$ids[0]], array_keys($report->get_deletable_previewers()));
+        $this->assertFalse($report->can_delete_attempts($ids[1]));
+        $this->assertFalse($report->can_delete_attempts((int) $this->users['ann']->id));
+        try {
+            $report->delete_previews([$ids[1] => $this->users['editor']]);
+            $this->fail('A teacher deleted the previews of another teacher');
+        } catch (\required_capability_exception $e) {
+            $this->assertSame('nopermissions', $e->errorcode);
+        }
+        $sink = $this->redirectEvents();
+        $report->delete_previews($report->get_deletable_previewers());
+        $this->assertCount(1, array_filter($sink->get_events(), fn($event) => $event instanceof event\attempt_deleted));
+        $this->assertSame([$ids[1]], $progress->get_previewers());
+
+        // Students are never deleted in this way.
+        $report = $this->get_report('editor');
+        $this->assertStringContainsString(': 2', $report->describe_previews($report->get_deletable_previewers()));
+        $this->preview('teacher', '0, 0');
+        $count = $DB->count_records('vocab_game_attempts');
+        $this->assertCount(2, $report->get_deletable_previewers());
+        $report->delete_previews($report->get_deletable_previewers());
+        $this->assertSame([], $progress->get_previewers());
+        $this->assertSame($count - 3, $DB->count_records('vocab_game_attempts'));
+        $this->assertSame([3, 0, 0, 3], $progress->get_counts($ids[1]));
+        $this->assertSame([3, 1, 1, 1], $progress->get_counts((int) $this->users['ann']->id));
+        $this->assertTrue($DB->record_exists('vocab_word_stages', ['overriderid' => $ids[1]]));
+        $this->expectException(\required_capability_exception::class);
+        $report->delete_previews([$this->users['ann']->id => $this->users['ann']]);
+    }
 }

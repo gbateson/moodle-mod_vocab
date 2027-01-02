@@ -562,6 +562,7 @@ whole class down to one attempt:
 | Students | Each student's words completed, in progress and not started, attempts, grade and last activity | A student |
 | Words | For each word, how many students have completed or started it, and its success rate | A word |
 | Word | Each student's progress with one word | A student |
+| Teachers' previews | Each teacher's words completed, attempts and last activity | A teacher, as for a student |
 | Student | The student's progress with each word at each stage, their marks, and their attempts, by game | An attempt, a word |
 | Attempt | The score of each word, and what else the game can show | |
 
@@ -571,8 +572,26 @@ whole class down to one attempt:
 - The counts and grades of a class come from a few queries
   (`progress::get_student_summaries()`), and are the same as those that each
   student sees.
+- On the activity's page, teachers see a chart of the results of the class
+  (`progress::get_class_counts()`): each student's state of each word counts as
+  one result. It is about the chosen group, and includes students who have not
+  started, but not those who are suspended. Students see their own results.
 - A game can add its own details to the report about a finished attempt with
   `gamebase::render_attempt()`, e.g. the quiz shows its questions and answers.
+
+### Teachers' previews
+
+When teachers play a game, their attempts are saved like those of students. They
+are previews (`progress::is_previewer()`) if the teacher is not also enrolled as a
+student, even if the teacher had switched to the role of a student.
+
+- Previews are not in the reports about the class, its chart, or the statistics of
+  words in the word list tool.
+- "Delete all previews" deletes the attempts, the progress and the marks of the
+  teachers, so that they start from the beginning. What they changed in students'
+  results stays. Teachers can always delete their own previews. To delete
+  those of other teachers, they need `mod/vocab:deleteattempts`.
+- Previews of someone who is no longer a teacher in the course are not recognized.
 
 ### Changing scores and progress
 

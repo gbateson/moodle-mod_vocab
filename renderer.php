@@ -272,6 +272,7 @@ class mod_vocab_renderer extends plugin_renderer_base {
 
     /**
      * Get a pie chart of a user's results: how many words are completed, in progress and not started.
+     * Teachers see the results of the class instead: each student's state of each word is one result.
      *
      * @param array $words the words in the word list
      * @param stdClass|null $user the user, or null for the current user
@@ -280,17 +281,34 @@ class mod_vocab_renderer extends plugin_renderer_base {
     public function view_results($words, $user = null) {
         global $USER;
 
-        if ($user === null) {
-            $user = $USER;
-        }
-
         $output = '';
-
-        $title = $this->vocab->get_string('resultstitle', fullname($user));
+        $class = null;
+        if ($user === null && !$this->vocab->is_demo() && $this->vocab->can_viewreports()) {
+            $students = $this->vocab->get_students_sql() ?? ['SELECT id FROM {user} WHERE 1 = 0', []];
+            $class = $this->get_progress()->get_class_counts(...$students);
+            $title = ($class->students == 1)
+                ? $this->vocab->get_string('resultsforstudent')
+                : $this->vocab->get_string('resultsforclass', $class->students);
+        } else {
+            $title = $this->vocab->get_string('resultstitle', fullname($user ?? $USER));
+        }
         $output .= html_writer::tag('h4', $title);
 
-        [$total, $completed, $inprogress, $notstarted] = $this->get_wordcounts($words);
-        if ($total == 0) {
+        if ($class) {
+            $output .= groups_print_activity_menu($this->vocab->cm, $this->vocab->view_url(), true);
+            [$total, $completed, $inprogress, $notstarted] = [
+                $class->total, $class->completed, $class->inprogress, $class->notstarted,
+            ];
+            if ($class->students) {
+                $output .= html_writer::tag('p', $this->vocab->get_string('resultsstarted', $class->started), ['class' => 'mb-2']);
+            }
+        } else {
+            [$total, $completed, $inprogress, $notstarted] = $this->get_wordcounts($words);
+        }
+        $resultdesc = $class ? 'resultdescpercent' : 'resultdesc';
+        if ($class && $words && !$class->students) {
+            $output .= $this->notification($this->vocab->get_string('reportnostudents'), 'info');
+        } else if ($total == 0) {
             if ($this->vocab->can_manage()) {
                 $msg = $this->vocab->get_string('nowordsfound');
                 $output .= $this->notification($msg, 'warning');
@@ -319,21 +337,21 @@ class mod_vocab_renderer extends plugin_renderer_base {
 
             $delimiter = get_string('labelsep', 'langconfig');
             $a = (object)[
-                'completed' => $this->vocab->get_string('resultdesc', (object)[
+                'completed' => $this->vocab->get_string($resultdesc, (object)[
                     'label' => $this->vocab->get_string('completed'),
                     'delimiter' => $delimiter,
                     'number' => $completed,
                     'total' => $total,
                     'percent' => $completedpercent,
                 ]),
-                'inprogress' => $this->vocab->get_string('resultdesc', (object)[
+                'inprogress' => $this->vocab->get_string($resultdesc, (object)[
                     'label' => $this->vocab->get_string('inprogress'),
                     'delimiter' => $delimiter,
                     'number' => $inprogress,
                     'total' => $total,
                     'percent' => $inprogresspercent,
                 ]),
-                'notstarted' => $this->vocab->get_string('resultdesc', (object)[
+                'notstarted' => $this->vocab->get_string($resultdesc, (object)[
                     'label' => $this->vocab->get_string('notstarted'),
                     'delimiter' => $delimiter,
                     'number' => $notstarted,

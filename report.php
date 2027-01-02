@@ -28,7 +28,7 @@
 require(__DIR__ . '/../../config.php');
 
 $cmid = required_param('id', PARAM_INT); // The course module id.
-$tab = optional_param('tab', '', PARAM_ALPHA); // The report about the class: students (the default) or words.
+$tab = optional_param('tab', '', PARAM_ALPHA); // The report about the class: students (the default), words or previews.
 $wordinstanceid = optional_param('wordinstanceid', 0, PARAM_INT); // The report about a word.
 $userid = optional_param('userid', 0, PARAM_INT); // The report about a student.
 $instanceid = optional_param('instanceid', 0, PARAM_INT); // Show only the student's attempts at this game.
@@ -36,7 +36,8 @@ $attemptid = optional_param('attemptid', 0, PARAM_INT); // The report about an a
 $sort = optional_param('sort', '', PARAM_ALPHA);
 $desc = optional_param('desc', 0, PARAM_BOOL);
 $page = optional_param('page', 0, PARAM_INT);
-$action = optional_param('action', '', PARAM_ALPHA); // What a teacher changes: scores, delete, deleteselected, complete or undo.
+// What a teacher changes: scores, delete, deleteselected, deletepreviews, complete or undo.
+$action = optional_param('action', '', PARAM_ALPHA);
 
 $vocab = \mod_vocab\activity::create();
 $vocab->require_login();
@@ -61,8 +62,8 @@ if ($attemptid) {
     $name = 'word';
     $params = ['wordinstanceid' => $wordinstanceid];
 } else {
-    $name = ($tab === 'words') ? 'words' : 'students';
-    $params = ($name === 'words') ? ['tab' => 'words'] : [];
+    $name = in_array($tab, ['words', 'previews'], true) ? $tab : 'students';
+    $params = ($name === 'students') ? [] : ['tab' => $name];
 }
 $user = null;
 if ($userid) {
@@ -129,6 +130,20 @@ if ($action === 'scores' && $attempt) {
         new moodle_url($url, ['action' => 'deleteselected', 'confirmids' => implode(',', array_keys($attempts))]),
         $url
     );
+} else if ($action === 'deletepreviews' && $name === 'previews') {
+    if (!$users = $report->get_deletable_previewers()) {
+        redirect($url, get_string('reportnopreviews', 'mod_vocab'));
+    }
+    if (optional_param('confirm', 0, PARAM_BOOL)) {
+        require_sesskey();
+        $report->delete_previews($users);
+        redirect($url, get_string('previewsdeleted', 'mod_vocab'));
+    }
+    $confirm = $OUTPUT->confirm(
+        get_string('deletepreviewsconfirm', 'mod_vocab') . $report->describe_previews($users),
+        new moodle_url($url, ['action' => 'deletepreviews', 'confirm' => 1]),
+        $url
+    );
 } else if (($action === 'complete' || $action === 'undo') && $name === 'student') {
     require_sesskey();
     $report->set_word_completed($userid, $wordinstanceid, $action === 'complete');
@@ -151,6 +166,9 @@ switch ($form ? 'form' : $name) {
         break;
     case 'words':
         $data = $report->export_words();
+        break;
+    case 'previews':
+        $data = $report->export_previews();
         break;
     default:
         $data = $report->export_students();

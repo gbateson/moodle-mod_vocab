@@ -25,6 +25,7 @@ use moodle_url;
  *
  * - students: one row for each student;
  * - words: one row for each word, for the whole class;
+ * - previews: one row for each teacher who has previewed the games;
  * - word: how each student is doing with one word;
  * - student: one student's progress with each word, and their attempts at the games;
  * - attempt: the score of each word in one attempt, and what else the game can show.
@@ -111,6 +112,9 @@ class report {
         if ($userid == $USER->id && !isguestuser() && $this->activity->can_reviewmyattempts()) {
             return true;
         }
+        if ($this->is_own_preview($userid)) {
+            return true;
+        }
         if (!$this->can_view_class() || !groups_user_groups_visible($this->activity->course, $userid, $this->activity->cm)) {
             return false;
         }
@@ -126,6 +130,17 @@ class report {
     }
 
     /**
+     * Is this the current user, as a teacher who previews the games?
+     *
+     * @param int $userid
+     * @return bool
+     */
+    protected function is_own_preview(int $userid): bool {
+        global $USER;
+        return $userid == $USER->id && $this->can_view_class() && $this->progress->is_previewer($userid);
+    }
+
+    /**
      * Can the current user change a student's scores, and mark words as completed for them?
      *
      * @param int $userid
@@ -136,30 +151,16 @@ class report {
     }
 
     /**
-     * Can the current user delete a student's attempts?
+     * Can the current user delete a student's attempts? Teachers can always delete their own previews.
      *
      * @param int $userid
      * @return bool
      */
     public function can_delete_attempts(int $userid): bool {
-        return $this->can_view_class() && $this->activity->can_deleteattempts() && $this->can_view_student($userid);
-    }
-
-    /**
-     * Get a query for the students in the chosen group, or in all groups.
-     *
-     * @return array|null [SQL, parameters], or null if the teacher cannot see any students.
-     */
-    protected function get_students_sql(): ?array {
-        $cm = $this->activity->cm;
-        $groupid = (int) groups_get_activity_group($cm, true);
-        if (
-            !$groupid && groups_get_activity_groupmode($cm) == SEPARATEGROUPS
-            && !has_capability('moodle/site:accessallgroups', $this->activity->context)
-        ) {
-            return null; // The teacher is in no group.
+        if ($this->is_own_preview($userid)) {
+            return true;
         }
-        return get_enrolled_sql($this->activity->context, 'mod/vocab:attempt', $groupid, true);
+        return $this->can_view_class() && $this->activity->can_deleteattempts() && $this->can_view_student($userid);
     }
 
     /**
@@ -177,6 +178,37 @@ class report {
         return $DB->get_records_sql($sql, $params + $orderparams);
     }
 
+    /**
+     * Get a query for some users.
+     *
+     * @param int[] $userids
+     * @return array [SQL, parameters]
+     */
+    protected function get_users_sql(array $userids): array {
+        global $DB;
+        [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'previewer');
+        return ["SELECT id FROM {user} WHERE id $insql", $params];
+    }
+
+    /**
+     * Get the teachers who have previewed the games, and whom the current user can see, in order of their names.
+     *
+     * @return \stdClass[] user id => user
+     */
+    protected function get_previewers(): array {
+        $userids = array_filter($this->progress->get_previewers(), [$this, 'can_view_student']);
+        return $userids ? $this->get_students(...$this->get_users_sql($userids)) : [];
+    }
+
+    /**
+     * Get the teachers whose previews the current user can delete.
+     *
+     * @return \stdClass[] user id => user
+     */
+    public function get_deletable_previewers(): array {
+        return array_filter($this->get_previewers(), fn($user) => $this->can_delete_attempts((int) $user->id));
+    }
+
     /*////////////////////////////////////////
     // The reports.
     ////////////////////////////////////////*/
@@ -188,7 +220,7 @@ class report {
      */
     public function export_students(): array {
         $rows = [];
-        if ($students = $this->get_students_sql()) {
+        if ($students = $this->activity->get_students_sql()) {
             $summaries = $this->progress->get_student_summaries(...$students);
             $attempts = $this->get_attempt_counts(...$students);
             $active = $this->get_last_activity(...$students);
@@ -227,12 +259,60 @@ class report {
     }
 
     /**
+     * Get the report about the teachers who have previewed the games.
+     *
+     * @return array for templates/report.mustache.
+     */
+    public function export_previews(): array {
+        global $OUTPUT;
+        $rows = [];
+        $deletable = [];
+        if ($users = $this->get_previewers()) {
+            $usersql = $this->get_users_sql(array_keys($users));
+            $summaries = $this->progress->get_student_summaries(...$usersql);
+            $attempts = $this->get_attempt_counts(...$usersql);
+            $active = $this->get_last_activity(...$usersql);
+            foreach ($users as $id => $user) {
+                $rows[] = [
+                    'student' => $user,
+                    'completed' => $summaries[$id]->completed ?? 0,
+                    'attempts' => (int) ($attempts[$id] ?? 0),
+                    'last' => ($active[$id] ?? 0) ?: null,
+                ];
+            }
+            $deletable = $this->get_deletable_previewers();
+        }
+        $url = $this->get_url(['tab' => 'previews']);
+        $columns = [
+            'student' => $this->str('reportpreviewer'),
+            'completed' => $this->str('completed'),
+            'attempts' => $this->str('reportattempts'),
+            'last' => $this->str('reportlastactivity'),
+        ];
+        $section = $this->export_table($columns, $rows, $url, function ($row) {
+            $row['student'] = $this->student_cell($row['student']);
+            $row['last'] = $this->time($row['last']);
+            return $row;
+        }, $this->str('reportnopreviews'));
+        $section['note'] = $this->str('reportpreviewsnote');
+        if ($deletable) {
+            $section['html'] = $OUTPUT->single_button(
+                new moodle_url($url, ['action' => 'deletepreviews']),
+                $this->str(count($deletable) == count($users) ? 'deleteallpreviews' : 'deletemypreviews'),
+                'get'
+            );
+        }
+        // Teachers are not shown by group.
+        return ['groupmenu' => '', 'sections' => [$section]] + $this->export_class_report('previews', $url);
+    }
+
+    /**
      * Get the report about all the words.
      *
      * @return array for templates/report.mustache.
      */
     public function export_words(): array {
-        $students = $this->get_students_sql();
+        $students = $this->activity->get_students_sql();
         $summaries = $students ? $this->progress->get_word_summaries(...$students) : [];
         $scores = $students ? $this->progress->get_score_statistics('wordinstanceid', ...$students) : [];
         $studentcount = $students ? count($this->get_students(...$students)) : 0;
@@ -281,7 +361,7 @@ class report {
         }
         $stages = $this->progress->get_stages();
         $rows = [];
-        if ($students = $this->get_students_sql()) {
+        if ($students = $this->activity->get_students_sql()) {
             [$usersql, $params] = $students;
             $scores = $this->progress->get_score_statistics('userid', $usersql, $params, $wordinstanceid);
             $records = [];
@@ -403,7 +483,7 @@ class report {
             'title' => fullname($user),
             'picture' => $OUTPUT->user_picture($user, ['courseid' => $this->activity->course->id, 'link' => false]),
             'breadcrumbs' => $isteacher
-                ? $this->breadcrumbs([$this->str('reportstudents') => $this->get_url()], fullname($user)) : [],
+                ? $this->breadcrumbs($this->get_class_link($userid), fullname($user)) : [],
             'summary' => [
                 ['label' => $this->str('completed'), 'value' => "$completed / $total"],
                 ['label' => $this->str('inprogress'), 'value' => "$inprogress / $total"],
@@ -491,7 +571,7 @@ class report {
 
         $time = $this->time((int) $attempt->timestarted);
         $title = $this->str('reportattempt', (object) ['game' => $this->get_game_label($attempt), 'time' => $time]);
-        $parents = $this->can_view_class() ? [$this->str('reportstudents') => $this->get_url()] : [];
+        $parents = $this->can_view_class() ? $this->get_class_link((int) $user->id) : [];
         $name = $this->can_view_class() ? fullname($user) : $this->str('reportmine');
         $parents[$name] = $this->get_url(['userid' => $user->id]);
         $finishedtext = $finished ? $this->time((int) $attempt->timecompleted) : $this->str('reportnotfinished');
@@ -554,8 +634,7 @@ class report {
         $title = $this->str('reportattempt', (object) ['game' => $this->get_game_label($attempt), 'time' => $time]);
         return [
             'title' => $this->str('changescores'),
-            'breadcrumbs' => $this->breadcrumbs([
-                $this->str('reportstudents') => $this->get_url(),
+            'breadcrumbs' => $this->breadcrumbs($this->get_class_link((int) $user->id) + [
                 fullname($user) => $this->get_url(['userid' => $user->id]),
                 $title => $this->get_url(['attemptid' => $attempt->id]),
             ], $this->str('changescores')),
@@ -593,6 +672,15 @@ class report {
     public function delete_attempt(\stdClass $attempt): void {
         $this->require_change($this->can_delete_attempts((int) $attempt->userid), 'deleteattempts');
         $this->progress->delete_attempt($attempt);
+        $this->trigger_attempt_deleted($attempt);
+    }
+
+    /**
+     * Log that an attempt was deleted.
+     *
+     * @param \stdClass $attempt
+     */
+    protected function trigger_attempt_deleted(\stdClass $attempt): void {
         event\attempt_deleted::create([
             'context' => $this->activity->context,
             'objectid' => $attempt->id,
@@ -637,6 +725,46 @@ class report {
         $transaction = $DB->start_delegated_transaction();
         foreach ($attempts as $attempt) {
             $this->delete_attempt($attempt);
+        }
+        $transaction->allow_commit();
+    }
+
+    /**
+     * Describe the previews that will be deleted, for the teacher to confirm.
+     *
+     * @param \stdClass[] $users from get_deletable_previewers().
+     * @return string HTML
+     */
+    public function describe_previews(array $users): string {
+        $counts = $this->get_attempt_counts(...$this->get_users_sql(array_keys($users)));
+        return html_writer::alist(array_map(
+            fn($user) => s(fullname($user) . ': ' . (int) ($counts[$user->id] ?? 0)),
+            array_values($users)
+        ));
+    }
+
+    /**
+     * Delete all the attempts of teachers, and their progress with the words, if the current user may do that. What they
+     * changed in the results of students stays.
+     *
+     * @param \stdClass[] $users from get_deletable_previewers().
+     */
+    public function delete_previews(array $users): void {
+        global $DB;
+        $attempts = [];
+        foreach ($users as $user) {
+            $userid = (int) $user->id;
+            $allowed = $this->progress->is_previewer($userid) && $this->can_delete_attempts($userid);
+            $this->require_change($allowed, 'deleteattempts');
+            $attempts += $this->get_attempts($userid);
+        }
+        $transaction = $DB->start_delegated_transaction();
+        progress::delete_results((int) $this->activity->id, array_keys($users));
+        foreach (array_keys($users) as $userid) {
+            $this->progress->update_grade($userid);
+        }
+        foreach ($attempts as $attempt) {
+            $this->trigger_attempt_deleted($attempt);
         }
         $transaction->allow_commit();
     }
@@ -1175,13 +1303,13 @@ class report {
     /**
      * Get what the reports about the class share: the tabs and the menu of groups.
      *
-     * @param string $current "students" or "words".
+     * @param string $current "students", "words" or "previews".
      * @param moodle_url $url
      * @return array
      */
     protected function export_class_report(string $current, moodle_url $url): array {
         $tabs = [];
-        foreach (['students' => [], 'words' => ['tab' => 'words']] as $name => $params) {
+        foreach (['students' => [], 'words' => ['tab' => 'words'], 'previews' => ['tab' => 'previews']] as $name => $params) {
             $tabs[] = [
                 'name' => $this->str('report' . $name),
                 'url' => $this->get_url($params)->out(false),
@@ -1203,6 +1331,18 @@ class report {
      */
     public function get_url(array $params = []): moodle_url {
         return new moodle_url('/mod/vocab/report.php', ['id' => $this->activity->cm->id] + $params);
+    }
+
+    /**
+     * Get the link to the report that has a user: about the students, or the teachers' previews.
+     *
+     * @param int $userid
+     * @return moodle_url[] name => URL.
+     */
+    protected function get_class_link(int $userid): array {
+        return $this->progress->is_previewer($userid)
+            ? [$this->str('reportpreviews') => $this->get_url(['tab' => 'previews'])]
+            : [$this->str('reportstudents') => $this->get_url()];
     }
 
     /**
