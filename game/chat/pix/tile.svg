@@ -1,12 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
     <!-- Tile of the "Chat" game (vocabgame_chat): a friendly robot, and messages. See docs/games.md. -->
-    <defs>
-        <linearGradient id="room" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#eef0ff"/>
-            <stop offset="1" stop-color="#cdd4ff"/>
-        </linearGradient>
-    </defs>
-    <rect width="300" height="180" fill="url(#room)"/>
     <g>
         <path d="M78 62 V44" stroke="#5a6bb0" stroke-width="5" stroke-linecap="round"/>
         <circle cx="78" cy="38" r="8" fill="#ffcb2e"/>

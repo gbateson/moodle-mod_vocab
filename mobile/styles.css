@@ -16,14 +16,14 @@
     font-weight: bold;
 }
 .mod_vocab-stage-learn {
-    border-inline-start-color: #146c43;
+    border-inline-start-color: #1a7453;
 }
 .mod_vocab-stage-recognize {
-    border-inline-start-color: #0a58ca;
+    border-inline-start-color: #0436a9;
 }
 .mod_vocab-stage-recall {
-    border-inline-start-color: #6f42c1;
+    border-inline-start-color: #c9148a;
 }
 .mod_vocab-stage-produce {
-    border-inline-start-color: #a34700;
+    border-inline-start-color: #522a6f;
 }

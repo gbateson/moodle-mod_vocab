@@ -1,12 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
     <!-- Tile of the "Word Builder" game (vocabgame_builder): a wall of bricks, and one more that is coming. See docs/games.md. -->
-    <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#fff8e6"/>
-            <stop offset="1" stop-color="#ffe3a3"/>
-        </linearGradient>
-    </defs>
-    <rect width="300" height="180" fill="url(#sky)"/>
     <rect y="160" width="300" height="20" fill="#8a6a2b"/>
     <g stroke="#8a3d12" stroke-width="3">
         <rect x="44" y="118" width="66" height="42" rx="6" fill="#e2703a"/>

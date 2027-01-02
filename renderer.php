@@ -283,8 +283,7 @@ class mod_vocab_renderer extends plugin_renderer_base {
 
         $output = '';
         $class = null;
-        if ($user === null && !$this->vocab->is_demo() && $this->vocab->can_viewreports()) {
-            $students = $this->vocab->get_students_sql() ?? ['SELECT id FROM {user} WHERE 1 = 0', []];
+        if ($user === null && $students = $this->get_class_sql()) {
             $class = $this->get_progress()->get_class_counts(...$students);
             $title = ($class->students == 1)
                 ? $this->vocab->get_string('resultsforstudent')
@@ -617,7 +616,19 @@ class mod_vocab_renderer extends plugin_renderer_base {
     }
 
     /**
-     * display a list of words
+     * Get a query for the students whose results are shown together, to teachers.
+     *
+     * @return array|null [SQL, parameters], or null if users see only their own results.
+     */
+    protected function get_class_sql(): ?array {
+        if ($this->vocab->is_demo() || !$this->vocab->can_viewreports()) {
+            return null;
+        }
+        return $this->vocab->get_students_sql() ?? ['SELECT id FROM {user} WHERE 1 = 0', []];
+    }
+
+    /**
+     * display a list of words, with the student's progress with each word or, for teachers, the progress of the class.
      *
      * @param array $words array of words to be displayed.
      * @return string an HTML string.
@@ -626,13 +637,26 @@ class mod_vocab_renderer extends plugin_renderer_base {
         $output = '';
 
         // For each word, a mark for each stage: empty (not started), half (passed) or full (completed).
+        // For teachers, each mark is a small pie chart of the students.
         $marks = [];
+        $key = '';
         if (!$this->vocab->is_demo()) {
             $progress = $this->get_progress();
             $stages = array_keys($progress->get_stages());
-            $records = $progress->get_progress($this->get_userid());
-            foreach ($progress->get_words() as $id => $word) {
-                $marks[$word->wordid] = $this->stage_marks($stages, $records[$id] ?? []);
+            if ($class = $this->get_class_sql()) {
+                $students = $progress->count_students(...$class);
+                $summaries = $students ? $progress->get_stage_summaries(...$class) : [];
+                foreach ($students ? $progress->get_words() : [] as $id => $word) {
+                    $marks[$word->wordid] = $this->stage_class_marks($stages, $summaries[$id] ?? [], $students);
+                }
+            } else {
+                $records = $progress->get_progress($this->get_userid());
+                foreach ($progress->get_words() as $id => $word) {
+                    $marks[$word->wordid] = $this->stage_marks($stages, $records[$id] ?? []);
+                }
+            }
+            if ($marks && $stages) {
+                $key = $this->stage_marks_key($stages, (bool) $class);
             }
         }
 
@@ -644,6 +668,8 @@ class mod_vocab_renderer extends plugin_renderer_base {
 
         $title = $this->vocab->get_string('wordlistcontainingnwords', count($wordlist));
         $output .= html_writer::tag('h4', $title);
+
+        $output .= $key;
 
         if ($wordlist = implode('', $wordlist)) {
             $params = ['class' => 'bg-white border rounded py-1 px-2 my-0 list-unstyled vocab-wordlist-words'];
@@ -689,7 +715,52 @@ class mod_vocab_renderer extends plugin_renderer_base {
         foreach ($stages as $stage) {
             $marks .= $this->stage_mark($stage, $records[$stage] ?? null);
         }
+        return $this->wrap_stage_marks($marks);
+    }
+
+    /**
+     * Format the marks that show the progress of a class with one word, at each stage.
+     *
+     * @param string[] $stages the activity's stages.
+     * @param \stdClass[] $summaries stage => summary from progress::get_stage_summaries().
+     * @param int $students how many students there are.
+     * @return string HTML
+     */
+    protected function stage_class_marks(array $stages, array $summaries, int $students): string {
+        $marks = '';
+        foreach ($stages as $stage) {
+            $marks .= $this->stage_class_mark($stage, $summaries[$stage] ?? null, $students);
+        }
+        return $this->wrap_stage_marks($marks);
+    }
+
+    /**
+     * Put the marks of a word at the end of its line.
+     *
+     * @param string $marks HTML
+     * @return string HTML
+     */
+    protected function wrap_stage_marks(string $marks): string {
         return $marks ? html_writer::span($marks, 'ml-auto ms-auto text-nowrap pl-2 ps-2 vocab-stage-marks') : '';
+    }
+
+    /**
+     * Format the key to the marks in the word list: the color and name of each stage, and what the marks mean.
+     *
+     * @param string[] $stages the activity's stages.
+     * @param bool $class are the marks about a class?
+     * @return string HTML
+     */
+    protected function stage_marks_key(array $stages, bool $class): string {
+        $items = '';
+        foreach ($stages as $stage) {
+            $mark = html_writer::span('', "vocab-stage-mark vocab-mark-$stage stagecompleted", ['aria-hidden' => 'true']);
+            $name = \mod_vocab\progress::get_stage_name($stage);
+            $items .= html_writer::tag('li', $mark . ' ' . $name, ['class' => 'text-nowrap mr-3 me-3']);
+        }
+        $output = html_writer::tag('ul', $items, ['class' => 'list-unstyled d-flex flex-wrap m-0']);
+        $output .= html_writer::div($this->vocab->get_string($class ? 'stagekeyclass' : 'stagekey'));
+        return html_writer::div($output, 'small mb-2 vocab-stage-key');
     }
 
     /**
@@ -712,10 +783,39 @@ class mod_vocab_renderer extends plugin_renderer_base {
             'state' => $this->vocab->get_string($state),
         ]);
         // An empty ring (not started), half filled (passed) or filled (completed): see styles.css.
-        return html_writer::span('', "vocab-stage-mark $state", [
+        return html_writer::span('', "vocab-stage-mark vocab-mark-$stage $state", [
             'title' => $title,
             'aria-label' => $title,
             'role' => 'img',
+        ]);
+    }
+
+    /**
+     * Format the mark that shows the progress of a class with one word at one stage: a small pie chart,
+     * with a dark part (completed), a paler part (passed) and a white part (the other students).
+     *
+     * @param string $stage
+     * @param \stdClass|null $summary from progress::get_stage_summaries(), if any student has started the word.
+     * @param int $students how many students there are: at least one.
+     * @return string HTML
+     */
+    public function stage_class_mark(string $stage, ?\stdClass $summary, int $students): string {
+        $completed = $summary->completed ?? 0;
+        $passed = $summary->passed ?? 0;
+        $title = $this->vocab->get_string('stageprogressclass', (object) [
+            'stage' => \mod_vocab\progress::get_stage_name($stage),
+            'completed' => $completed,
+            'passed' => $passed,
+            'students' => $students,
+        ]);
+        // Where each part ends. See styles.css.
+        $style = '--vocab-completed: ' . round(100 * $completed / $students, 1) . '%; ' .
+            '--vocab-passed: ' . round(100 * ($completed + $passed) / $students, 1) . '%;';
+        return html_writer::span('', "vocab-stage-mark vocab-mark-$stage stageclass", [
+            'title' => $title,
+            'aria-label' => $title,
+            'role' => 'img',
+            'style' => $style,
         ]);
     }
 
@@ -754,18 +854,15 @@ class mod_vocab_renderer extends plugin_renderer_base {
         }
 
         $games = $this->get_games();
-        $colors = $this->get_colors('#bbddff', '#1144ff', count($games));
         $tiles = []; // The tiles at each stage.
-        foreach (array_values($games) as $i => $game) {
-            // As before, the text is white on the darker half of the colors.
-            $textcolor = ($i < (count($games) / 2) ? 'black' : 'white');
+        foreach ($games as $game) {
             $tiles[$game->stage][] = [
                 'title' => $game->label,
                 'url' => ($game->url instanceof moodle_url ? $game->url->out(false) : $game->url),
                 'disabled' => !empty($game->disabled),
                 'reason' => $game->reason ?? '',
                 'hasimage' => !empty($game->tileurl),
-                'style' => $this->tile_style($colors[$i], $textcolor, $game->tileurl ?? null),
+                'style' => $this->tile_style($game->tileurl ?? null),
             ];
         }
         // Students do not see a stage that has no games.
@@ -816,19 +913,14 @@ class mod_vocab_renderer extends plugin_renderer_base {
     }
 
     /**
-     * Get the style of a game tile: its colors, and its picture if it has one.
+     * Get the style of a game tile: its picture, if it has one. The picture's background is transparent,
+     * to show the light color of the stage (see styles.css and docs/games.md).
      *
-     * @param string $bgcolor the background color, e.g. "#bbddff".
-     * @param string $textcolor the text color, "black" or "white".
      * @param moodle_url|null $image the game's picture (see gamebase::get_tile_url()).
      * @return string CSS
      */
-    public function tile_style(string $bgcolor, string $textcolor, ?moodle_url $image): string {
-        if ($image) {
-            // Pictures are light, so the text is dark (see docs/games.md).
-            return "background-color: $bgcolor; color: #1d2125; background-image: url('" . $image->out(false) . "');";
-        }
-        return "background-color: $bgcolor; color: $textcolor;";
+    public function tile_style(?moodle_url $image): string {
+        return $image ? "background-image: url('" . $image->out(false) . "');" : '';
     }
 
     /**
@@ -863,14 +955,11 @@ class mod_vocab_renderer extends plugin_renderer_base {
         }
 
         $tiles = []; // The tiles in each section: a stage, or "" for games at stages that are not used.
-        $colors = $this->get_colors('#bbddff', '#1144ff', count($instances));
-        foreach (array_values($instances) as $i => $instance) {
+        foreach ($instances as $instance) {
             if (!$game = \mod_vocab\gamebase::create($vocab, $cm, $instance)) {
                 continue;
             }
             $title = $game->get_label();
-            // As for students' buttons, the text is white on the darker half of the colors.
-            $textcolor = ($i < count($instances) / 2 ? 'black' : 'white');
             $used = isset($stages[$instance->stage]);
             $status = (empty($instance->enabled) ? get_string('hiddenfromstudents') : '');
             $problems = array_map('strip_tags', $game->get_problems());
@@ -888,7 +977,7 @@ class mod_vocab_renderer extends plugin_renderer_base {
                 'warningicon' => $problems ? $this->pix_icon('i/warning', implode(' ', $problems)) : '',
                 'editurl' => (new moodle_url('/mod/vocab/game/edit.php', ['id' => $instance->id]))->out(false),
                 'hasimage' => !empty($game::get_tile_url()),
-                'style' => $this->tile_style($colors[$i], $textcolor, $game::get_tile_url()),
+                'style' => $this->tile_style($game::get_tile_url()),
                 'draghandle' => $this->render_from_template('core/drag_handle', [
                     'movetitle' => get_string('movecontent', 'moodle', $title),
                 ]),
@@ -968,7 +1057,7 @@ class mod_vocab_renderer extends plugin_renderer_base {
                 'stages' => $class::get_supported_stages(),
                 'url' => (new moodle_url('/mod/vocab/game/edit.php', $params))->out(false),
                 'hasimage' => !empty($class::get_tile_url()),
-                'style' => $this->tile_style('#bbddff', 'black', $class::get_tile_url()),
+                'style' => $this->tile_style($class::get_tile_url()),
             ];
         }
         return $choices;
@@ -1077,51 +1166,6 @@ class mod_vocab_renderer extends plugin_renderer_base {
             }
         }
         return $games;
-    }
-
-    /**
-     * Accepts two RGB colors and an integer "n"
-     * and returns an array containing "n" number of colors
-     * that are equidistant between the two input colors.
-     *
-     * @param string $startcolor an RGB color, e.g. '#ff6633'.
-     * @param string $endcolor an RGB color, e.g. '#aabbcc'.
-     * @param integer $n number of colors to return.
-     * @return array containing "n" number of RGB colors.
-     */
-    public function get_colors($startcolor, $endcolor, $n) {
-
-        if ($n == 0) {
-            return [];
-        }
-        if ($n == 1) {
-            return [$startcolor];
-        }
-        if ($n == 2) {
-            return [$startcolor, $endcolor];
-        }
-
-        $r1 = hexdec(substr($startcolor, 1, 2));
-        $g1 = hexdec(substr($startcolor, 3, 2));
-        $b1 = hexdec(substr($startcolor, 5, 2));
-
-        $r2 = hexdec(substr($endcolor, 1, 2));
-        $g2 = hexdec(substr($endcolor, 3, 2));
-        $b2 = hexdec(substr($endcolor, 5, 2));
-
-        $rstep = ($r2 - $r1) / ($n - 1);
-        $gstep = ($g2 - $g1) / ($n - 1);
-        $bstep = ($b2 - $b1) / ($n - 1);
-
-        $colors = [];
-        for ($i = 0; $i < $n; $i++) {
-            // Calculate new RGB values and convert to hex.
-            $r = round($r1 + $i * $rstep);
-            $g = round($g1 + $i * $gstep);
-            $b = round($b1 + $i * $bstep);
-            $colors[] = sprintf("#%02x%02x%02x", $r, $g, $b);
-        }
-        return $colors;
     }
 
     /**

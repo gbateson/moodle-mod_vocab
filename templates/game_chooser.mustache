@@ -22,19 +22,21 @@
     the settings form for a new game of that type.
 
     Context variables required for this template:
+    * stage - the stage at which the game is added, for the color behind the pictures, or ""
     * games - name, title, description (HTML), url, hasimage, style
 
     Example context (json):
     {
+        "stage": "recognize",
         "games": [
             {
                 "name": "quiz", "title": "Quiz", "description": "<p>A quiz of questions about the words.</p>",
-                "url": "#", "hasimage": false, "style": "background-color: #bbddff; color: black;"
+                "url": "#", "hasimage": false, "style": ""
             }
         ]
     }
 }}
-<div class="vocab-games vocab-game-chooser">
+<div class="vocab-games vocab-game-chooser{{#stage}} vocab-stage-{{stage}}{{/stage}}">
     <ul class="list-unstyled d-flex flex-wrap align-items-stretch m-0 vocab-game-tiles">
         {{#games}}
         <li class="m-1">

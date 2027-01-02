@@ -1,16 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
     <!-- Tile of the "How do you say that?" game (vocabgame_say): a question and its answer, in speech bubbles. See docs/games.md. -->
-    <defs>
-        <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#fff3df"/>
-            <stop offset="1" stop-color="#ffd9a8"/>
-        </linearGradient>
-    </defs>
-    <rect width="300" height="180" fill="url(#wall)"/>
     <path d="M44 22 H146 A16 16 0 0 1 162 38 V74 A16 16 0 0 1 146 90 H82 L60 110 V90 H44 A16 16 0 0 1 28 74 V38 A16 16 0 0 1 44 22 Z" fill="#1144ff"/>
     <path d="M81 48 A14 12 0 1 1 99 59 Q95 62 95 68" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
     <circle cx="95" cy="80" r="4.5" fill="#ffffff"/>
-    <path d="M166 74 H252 A16 16 0 0 1 268 90 V126 A16 16 0 0 1 252 142 H238 V162 L216 142 H166 A16 16 0 0 1 150 126 V90 A16 16 0 0 1 166 74 Z" fill="#3a9a00" stroke="#ffe6c4" stroke-width="5"/>
+    <path d="M166 74 H252 A16 16 0 0 1 268 90 V126 A16 16 0 0 1 252 142 H238 V162 L216 142 H166 A16 16 0 0 1 150 126 V90 A16 16 0 0 1 166 74 Z" fill="#3a9a00" stroke="#ffffff" stroke-width="5"/>
     <g fill="#ffffff">
         <rect x="199" y="86" width="20" height="28" rx="10"/>
         <path d="M206 120 h6 v8 h-6 z M198 126 h22 v5 h-22 z"/>

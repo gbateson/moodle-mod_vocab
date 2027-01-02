@@ -1,26 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180">
     <!--
-        Tile background for the quiz game (vocabgame_quiz), on the activity page.
+        Tile of the quiz game (vocabgame_quiz), on the activity page. See docs/games.md.
+        The background is transparent, to show the color of the game's stage.
         Size 300 x 180 (5:3), drawn at twice the tile's size of 150 x 90.
-        Safe areas: the top 30 units hold the drag handle and menu, and the
-        bottom 50 units hold the game's title, so they have no detail.
-        Colors: the activity's blues (#bbddff to #1144ff) and its icon's
+        Safe area: the top 30 units hold the drag handle and menu, so they have no detail.
+        Colors: the activity's blue (#1144ff) and its icon's
         green (#96ff2d), orange (#ffcb2e) and red (#ff2e2e).
     -->
     <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#eaf4ff"/>
-            <stop offset="1" stop-color="#bbddff"/>
-        </linearGradient>
         <filter id="shadow" x="-10%" y="-10%" width="130%" height="140%">
             <feDropShadow dx="2" dy="3" stdDeviation="3" flood-color="#1144ff" flood-opacity="0.25"/>
         </filter>
     </defs>
-
-    <!-- background -->
-    <rect width="300" height="180" fill="url(#sky)"/>
-    <circle cx="282" cy="22" r="46" fill="#ffffff" opacity="0.45"/>
-    <circle cx="14" cy="168" r="38" fill="#ffffff" opacity="0.35"/>
 
     <!-- question card -->
     <g filter="url(#shadow)">

@@ -51,7 +51,7 @@ echo $OUTPUT->heading(get_string('choosegame', $plugin));
 if (empty($games)) {
     echo $OUTPUT->notification(get_string('nogamesinstalled', $plugin), 'info');
 } else {
-    echo $OUTPUT->render_from_template('mod_vocab/game_chooser', ['games' => $games]);
+    echo $OUTPUT->render_from_template('mod_vocab/game_chooser', ['stage' => $stage, 'games' => $games]);
 }
 echo $OUTPUT->single_button($viewurl, get_string('cancel'), 'get');
 echo $OUTPUT->footer();

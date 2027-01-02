@@ -434,6 +434,8 @@ $string['speedtimeunit'] = 'Time unit';
 $string['speedtimeunit_help'] = 'The type of time units used to measure a single time period.';
 $string['stagecompletecount'] = 'Completed after';
 $string['stagecompleted'] = 'completed';
+$string['stagekey'] = 'Full: completed. Half: passed. Empty: not yet.';
+$string['stagekeyclass'] = 'Each circle is the whole class. Dark: completed. Pale: passed. White: not yet.';
 $string['stagelearn'] = 'Learn';
 $string['stagelearn_desc'] = 'Meet the words';
 $string['stagelearn_help'] = 'Students meet each word: its meaning, sound, picture and use, e.g. with flashcards.
@@ -450,6 +452,7 @@ $string['stageproduce_help'] = 'Students use each word to communicate, e.g. in w
 
 At each stage, the status of each word is set by the number of successful interactions with it at that stage. After the number of successes in "Passed after", the word is passed, and is then offered at the next stage. After the number in "Completed after", it is completed, and is then no longer offered at this stage.';
 $string['stageprogress'] = '{$a->stage}: {$a->state}';
+$string['stageprogressclass'] = '{$a->stage}: {$a->completed} of {$a->students} students completed, {$a->passed} more passed';
 $string['stagerecall'] = 'Recall';
 $string['stagerecall_desc'] = 'Bring the word to mind';
 $string['stagerecall_help'] = 'Students bring each word to mind without choices, e.g. by spelling it or filling a gap.

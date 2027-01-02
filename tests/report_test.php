@@ -727,6 +727,53 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
+     * In the word list, teachers see how many students have completed or passed each word at each stage, and students
+     * see their own progress.
+     */
+    public function test_wordlist_marks(): void {
+        global $PAGE;
+        $this->make_activity();
+        $this->preview('editor', '100, 100');
+
+        $progress = progress::create((int) $this->vocab->id);
+        $userids = [$this->users['ann']->id, $this->users['bob']->id, $this->users['cat']->id];
+        $summaries = $progress->get_stage_summaries('SELECT id FROM {user} WHERE id IN (' . implode(',', $userids) . ')', []);
+        $apple = $summaries[$this->ids['apple']];
+        $this->assertEquals((object) ['completed' => 2, 'passed' => 0], $apple[progress::STAGE_LEARN]);
+        $this->assertEquals((object) ['completed' => 1, 'passed' => 0], $apple[progress::STAGE_RECALL]);
+        $this->assertArrayNotHasKey($this->ids['cherry'], $summaries);
+
+        $view = function (string $name) use (&$PAGE, $progress): string {
+            $this->get_report($name); // This sets up the page.
+            $cm = get_fast_modinfo($this->course->id)->get_cm($this->vocab->cmid);
+            $renderer = $PAGE->get_renderer('mod_vocab');
+            $renderer->attach_activity(activity::create($this->course, $cm, $this->vocab));
+            return $renderer->view_wordlist(array_column($progress->get_words(), 'word', 'wordid'));
+        };
+        $html = $view('teacher');
+        $this->assertSame(6, substr_count($html, 'stageclass'));
+        $this->assertStringContainsString('Learn: 2 of 3 students completed, 0 more passed', $html);
+        $this->assertStringContainsString('--vocab-completed: 66.7%; --vocab-passed: 66.7%;', $html);
+        $this->assertStringContainsString('Recall: 1 of 3 students completed, 0 more passed', $html);
+        $this->assertStringContainsString('Recall: 0 of 3 students completed, 0 more passed', $html);
+        $this->assertStringContainsString(get_string('stagekeyclass', 'mod_vocab'), $html);
+
+        $html = $view('ann');
+        $this->assertStringNotContainsString('stageclass', $html);
+        $this->assertStringContainsString('"Recall: completed"', $html);
+        $this->assertStringContainsString('"Recall: not started"', $html);
+        $this->assertStringContainsString(get_string('stagekey', 'mod_vocab'), $html);
+
+        // A word that is passed, but not completed, has a part of its own.
+        $mark = $PAGE->get_renderer('mod_vocab');
+        $cm = get_fast_modinfo($this->course->id)->get_cm($this->vocab->cmid);
+        $mark->attach_activity(activity::create($this->course, $cm, $this->vocab));
+        $html = $mark->stage_class_mark(progress::STAGE_RECALL, (object) ['completed' => 10, 'passed' => 4], 20);
+        $this->assertStringContainsString('Recall: 10 of 20 students completed, 4 more passed', $html);
+        $this->assertStringContainsString('--vocab-completed: 50%; --vocab-passed: 70%;', $html);
+    }
+
+    /**
      * The chart is about the chosen group, and says so if there are no students.
      */
     public function test_results_chart_groups(): void {

@@ -149,21 +149,35 @@
     border-top-right-radius: 0.25rem;
 }
 
-/** The marks in the word list that show a word's progress at each stage. */
+/** The marks in the word list that show a word's progress at each stage, in the stage's colour. */
 .path-mod-vocab .vocab-stage-mark {
     display: inline-block;
     width: 0.9em;
     height: 0.9em;
     margin-left: 0.2em;
-    border: 2px solid #14f;
+    border: 2px solid var(--vocab-stage-color, #495057);
     border-radius: 50%;
     vertical-align: middle;
 }
 .path-mod-vocab .vocab-stage-mark.stagepassed {
-    background: linear-gradient(to right, #14f 50%, transparent 50%);
+    background: linear-gradient(to right, var(--vocab-stage-color, #495057) 50%, transparent 50%);
 }
 .path-mod-vocab .vocab-stage-mark.stagecompleted {
-    background: #14f;
+    background: var(--vocab-stage-color, #495057);
+}
+/** for teachers, each mark is a small pie chart of the class: see stage_class_mark() in renderer.php */
+.path-mod-vocab .vocab-stage-mark.stageclass {
+    width: 1.2em;
+    height: 1.2em;
+    background:
+        conic-gradient(
+            var(--vocab-stage-color) 0 var(--vocab-completed),
+            var(--vocab-stage-mid) 0 var(--vocab-passed),
+            #fff 0
+        );
+}
+.path-mod-vocab .vocab-stage-key .vocab-stage-mark {
+    margin-left: 0;
 }
 
 /** tables in the reports (templates/report_table.mustache) */
@@ -186,30 +200,41 @@
 }
 
 /** game tiles on the activity page (templates/game_tiles.mustache and game_manager.mustache):
-    the game's picture (or a colour) at the top, and its title below */
-/** the games at each stage of learning are in a section with a heading, and a strip in the stage's colour */
+    the game's picture at the top, on the stage's light colour, and its title below */
+/** the games at each stage of learning are in a section with a heading, and a strip in the stage's colour.
+    Each stage has its own colour, green, blue, magenta and purple: dark, for the strip, the number and the marks in the word
+    list; and light, for the heading and behind the pictures of its games. Mid is for the marks in the word list. */
 .path-mod-vocab .vocab-stage {
     --vocab-stage-color: #495057;
     --vocab-stage-background: #f1f3f5;
+    --vocab-stage-mid: #adb5bd;
     margin-bottom: 1rem;
     border-left: 6px solid var(--vocab-stage-color);
     border-radius: 0.25rem;
 }
+.path-mod-vocab .vocab-mark-learn,
 .path-mod-vocab .vocab-stage-learn {
-    --vocab-stage-color: #146c43;
-    --vocab-stage-background: #e6f4ec;
+    --vocab-stage-color: #1a7453;
+    --vocab-stage-background: #d9efe4;
+    --vocab-stage-mid: #86c2a6;
 }
+.path-mod-vocab .vocab-mark-recognize,
 .path-mod-vocab .vocab-stage-recognize {
-    --vocab-stage-color: #0a58ca;
-    --vocab-stage-background: #e7f0fd;
+    --vocab-stage-color: #0436a9;
+    --vocab-stage-background: #d8e5fb;
+    --vocab-stage-mid: #8fb0ee;
 }
+.path-mod-vocab .vocab-mark-recall,
 .path-mod-vocab .vocab-stage-recall {
-    --vocab-stage-color: #6f42c1;
-    --vocab-stage-background: #f1ebfa;
+    --vocab-stage-color: #c9148a;
+    --vocab-stage-background: #fde8f2;
+    --vocab-stage-mid: #ec8fc4;
 }
+.path-mod-vocab .vocab-mark-produce,
 .path-mod-vocab .vocab-stage-produce {
-    --vocab-stage-color: #a34700;
-    --vocab-stage-background: #fdf0e4;
+    --vocab-stage-color: #522a6f;
+    --vocab-stage-background: #e8dcf5;
+    --vocab-stage-mid: #b796d6;
 }
 .path-mod-vocab .vocab-stage-heading {
     gap: 0.6rem;
@@ -251,6 +276,7 @@
 .path-mod-vocab .vocab-game-tile .vocab-game-picture {
     height: 90px;
     flex-shrink: 0;
+    background-color: var(--vocab-stage-background, #f1f3f5);
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;

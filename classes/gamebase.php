@@ -273,7 +273,7 @@ abstract class gamebase {
 
     /**
      * Can students still open the game when they have completed all its words, e.g. to
-     * browse a glossary? If so, it is open whenever any of the words are ready.
+     * browse a glossary? If so, it is open whenever any of the words that they have reached are ready.
      *
      * @return bool
      */

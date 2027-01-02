@@ -158,7 +158,7 @@ word written with kanji is "not ready" for this game, so it is not chosen.
   attempt's `data`. The flashcards and memory game must work as before.
 - `vocabgame_grow` extends `roundgame`, and has its own web service function for
   the guesses.
-- `pix/tile.svg` (see "Tile background" in [games.md](docs/games.md)).
+- `pix/tile.svg` (see "Tile pictures" in [games.md](docs/games.md)).
 - PHPUnit tests: scores from guesses, words that cannot be used, hidden words in
   definitions, gaps in sentences. Behat: find a word, and run out of water.
 

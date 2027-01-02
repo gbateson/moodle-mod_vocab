@@ -81,7 +81,10 @@ const openChooser = async(cmid, games, button) => {
     const stage = button.dataset.stage;
     const modal = await Modal.create({
         title: button.title,
-        body: Templates.render('mod_vocab/game_chooser', {games: games.filter((game) => game.stages.includes(stage))}),
+        body: Templates.render('mod_vocab/game_chooser', {
+            stage: stage,
+            games: games.filter((game) => game.stages.includes(stage)),
+        }),
         large: true,
         removeOnClose: true,
         returnElement: button,

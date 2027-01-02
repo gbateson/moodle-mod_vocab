@@ -23,7 +23,7 @@ Learning a word goes through four stages, in this order:
 | Learn | Meets it: its meaning, sound, picture and use | Flashcards (image, audio, definition, example sentence) |
 | Recognize | Picks it out from choices | Quiz (multiple choice), "Word Invaders", matching |
 | Recall | Brings it to mind without choices | "Grow a Word", Wordle, Word Builder (letters), cloze, crossword |
-| Produce | Uses it to communicate | Word Builder (sentences), writing, speaking (SpeakUp), "How do you say that?", chat with an AI |
+| Produce | Uses it to communicate | Word Builder (sentences), writing, speaking (SpeakUp), "How do you say that?", chat or talk with an AI |
 
 Teachers choose which stages an activity uses. Every stage is optional, but
 at least one must be chosen. Stages that are not chosen are skipped.
@@ -123,11 +123,15 @@ Games can be made in different ways, and the activity does not mind which:
 - With AI, through the AI bridge (tool_aibridge): e.g. a monologue or a chat
   with an AI. The AI is asked to return a score for each target word.
 
-### Tile background
+### Tile pictures
 
 Each game can have a picture that is shown at the top of its tiles on the
 activity's page, so that teachers and students can recognize the game at a
 glance. The title of the game is shown below the picture.
+
+The background of the picture is transparent, and shows the light colour of the
+stage at which the game is used. So the same picture is on blue for a quiz at the
+"Recognize" stage, and on pink for a quiz at the "Recall" stage.
 
 | | |
 |---|---|
@@ -136,9 +140,22 @@ glance. The title of the game is shown below the picture.
 | File size | Under 10 KB for the SVG, and under 30 KB for the PNG. |
 | Safe area | Keep the top 30 pixels plain: on teachers' tiles, they hold the drag handle (top left) and the ⋮ menu (top right). |
 | Content | A simple picture of what the student does in the game, e.g. answering a multiple-choice question for the quiz. **No words or letters**: the activity is used in many languages, and the title is shown anyway. Symbols such as "?" are fine. |
-| Colours | A light background, so that the dark drag handle and menu can be seen on it. Use the activity's blues (`#bbddff` to `#1144ff`) and the green, orange and red of its icon (`#96ff2d`, `#ffcb2e`, `#ff2e2e`). Don't rely on colour alone: hidden games are shown in greyscale. |
+| Background | Transparent: don't draw one. The light colours of the stages are in the table below. A game that is used at only one stage can have its own background in the stage's range of colours, e.g. the dark blue sky of "Word Invaders" (Recognize). |
+| Colours | Dark or strong colours that can be seen on the light colour of every stage, e.g. the activity's blue (`#1144ff`) and green (`#3a9a00`). Give white and yellow shapes an outline, or put them on a darker shape. Don't rely on colour alone: hidden games are shown in greyscale. |
 | Style | Flat shapes with rounded corners, as in the activity's icon. No photos. |
-| Without a picture | Games without `pix/tile.svg` or `pix/tile.png` keep the coloured tiles that are used now. |
+| Without a picture | Games without `pix/tile.svg` or `pix/tile.png` show only the colour of the stage. |
+
+The stages have these colours (`.vocab-stage-*` in `styles.css`, and
+`mobile/styles.css` for the app). The dark colours were chosen so
+that they can be told apart by people who are colour-blind, and so that they are not
+mistaken for the blue, orange and grey of the chart of results.
+
+| Stage | Dark: strip, number, marks in the word list | Light: heading, behind the pictures | Mid: "passed" in the marks of a class |
+|---|---|---|---|
+| Learn (green) | `#1a7453` | `#d9efe4` | `#86c2a6` |
+| Recognize (blue) | `#0436a9` | `#d8e5fb` | `#8fb0ee` |
+| Recall (magenta) | `#c9148a` | `#fde8f2` | `#ec8fc4` |
+| Produce (purple) | `#522a6f` | `#e8dcf5` | `#b796d6` |
 
 ### Games in an activity
 
@@ -388,7 +405,8 @@ Doing a crossword:
   0 after more. Words that are not finished score 0.
 - **Words that the student has not reached**, because they have not passed the earlier
   stages, are only for practice. They are not scored. A crossword is closed if
-  the student has reached none of its words.
+  the student has reached none of its words, and the game is closed if that is so for
+  all the crosswords.
 - **Repeating.** A crossword is closed for a day after it is finished
   (`game::REPEAT_DELAY`). Students can do another one at any time.
 - **The answers are not in the page.** The web service function
@@ -508,6 +526,36 @@ with an AI, which plays a role, e.g. a waiter in a cafe. See also
   teachers can read them. Conversations are in the privacy exports.
 - In Behat, there is no AI: the step `the AI will reply` gives the replies.
 
+### Talk
+
+"Talk" (`vocabgame_talk`) is a game for the produce stage. Students talk with an AI, live, as on the phone, and use
+some words. See also [plan-produce-games.md](plan-produce-games.md).
+
+- **Two AIs.** A provider of live conversations in the AI bridge talks with the student. A provider for text plans the
+  conversation (one request) and assesses it (one request). Both must be shared with students.
+- **Settings.** The length of a conversation (1 to 10 minutes, usually 3), the number of words, the two providers,
+  whether the text is hidden at first, and the situations, level and language of the comments, as in "Chat". The AI
+  bridge's settings limit how long each student, and the whole site, can talk in a day.
+- **The connection.** The server opens the conversation with the secret key, and the sound goes directly between the
+  browser and the AI. What is special to a service is in one class in `amd/src` (see `services.js`), and one in the bridge.
+  To add a service, add both, and its name to `\vocabgame_talk\game::SERVICES`.
+- **The time.** A bar shows how much is left. When 25 seconds are left, the AI is told to say goodbye, and the student
+  can finish a sentence for up to 8 seconds after the end.
+- **Scores.** Vocabulary is worked out from the verdict on each word. The AI gives the scores for grammar and
+  conversation. Flow is measured (`\vocabgame_talk\flow`): half of it is the words in each minute, a quarter the words
+  in each answer, and a quarter the usual wait, of which 4 seconds are free. What is needed for the full score depends on the level.
+- **Only the verdicts on the words count** for the student's progress and grade: right (100%), nearly (50%) or not right
+  yet (0%). Words that were not used get no score, and come back later.
+- **Trying again** starts a new attempt with the same situation and words, and shows the feedback. Only words that go
+  better than before get a new score, so the best result counts, and the same success does not count twice.
+- **What was said** is sent by the browser when the conversation ends, or when the page is closed, and is saved before it
+  is assessed. So a student could change it: the server cannot check it, but teachers can read it in the report.
+- **Privacy.** Recordings are not stored. The voice goes to the live provider, and the text to the other one.
+- In Behat, the step `the live conversation will be` replaces the microphone and the AI, and `the AI will reply` gives
+  the plan and the assessment.
+
+`\mod_vocab\aigame` and `\mod_vocab\aipartner` have what "Chat" and "Talk" share.
+
 ### Games in the Moodle app
 
 The app lists the games of an activity, and shows each game in a frame, from
@@ -576,6 +624,11 @@ whole class down to one attempt:
   (`progress::get_class_counts()`): each student's state of each word counts as
   one result. It is about the chosen group, and includes students who have not
   started, but not those who are suspended. Students see their own results.
+- The word list beside the chart has a mark for each word at each stage, in the colour
+  of the stage. For teachers, each mark is a small pie chart of the same students
+  (`progress::get_stage_summaries()`): how many have completed the word at that stage
+  (dark) and how many have only passed it (paler). For students, it is empty, half full
+  (passed) or full (completed).
 - A game can add its own details to the report about a finished attempt with
   `gamebase::render_attempt()`, e.g. the quiz shows its questions and answers.
 
@@ -652,5 +705,5 @@ New and changed tables:
 6. **Reports**, in which teachers can also change scores, mark words as
    completed and delete attempts (done, see "Reports").
 7. Then more games, one at a time (see [plan-knowledge-forest.md](plan-knowledge-forest.md)).
-   For the produce stage, "How do you say that?" (made) and "Chat" with an AI (made)
+   For the produce stage, "How do you say that?", "Chat" and "Talk" with an AI (all made)
    (see [plan-produce-games.md](plan-produce-games.md)).

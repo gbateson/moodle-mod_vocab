@@ -371,11 +371,16 @@ final class game_test extends \advanced_testcase {
         $game = $this->load_game((int) $game->get_instance()->id);
         $this->assertTrue($game->get_choices($userid)[0]['locked']);
         $this->assertNull($game->start_crossword($crosswordid, $userid));
+        // The game is closed on the activity's page too, like the other games at this stage, but not for teachers.
+        $this->assertSame([false, 'locked'], $game->get_progress()->get_game_state($game, $userid));
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $this->assertSame([true, ''], $game->get_progress()->get_game_state($game, (int) $teacher->id));
 
         $DB->insert_record('vocab_word_stages', (object) [
             'userid' => $userid, 'wordinstanceid' => $this->ids['rice'], 'stage' => progress::STAGE_RECOGNIZE,
             'timepassed' => time(), 'timecompleted' => time(), 'timemodified' => time(),
         ]);
+        $this->assertSame([true, ''], $game->get_progress()->get_game_state($game, $userid));
         $attempt = $game->start_crossword($crosswordid, $userid);
         $words = array_merge([], ...array_column($game->export_play($attempt)['directions'], 'words'));
         $this->assertCount(4, $words);

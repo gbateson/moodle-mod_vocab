@@ -436,6 +436,8 @@ $string['speedtimeunit'] = '時間単位';
 $string['speedtimeunit_help'] = '時間期間を測定するために使用される時間単位の種類です。';
 $string['stagecompletecount'] = '完了まで';
 $string['stagecompleted'] = '完了';
+$string['stagekey'] = '全部: 完了、半分: 合格、空: まだ';
+$string['stagekeyclass'] = '円はクラス全体を表します。濃い色: 完了、薄い色: 合格、白: まだ';
 $string['stagelearn'] = '学ぶ';
 $string['stagelearn_desc'] = '単語に出会う';
 $string['stagelearn_help'] = '学生は各単語の意味、音、絵、使い方に出会います（例：フラッシュカード）。
@@ -452,6 +454,7 @@ $string['stageproduce_help'] = '学生は各単語を使ってコミュニケー
 
 各段階で、単語の状態はその段階での成功回数によって決まります。「合格まで」の回数に達すると合格となり、次の段階で提供されます。「完了まで」の回数に達すると完了となり、この段階では提供されなくなります。';
 $string['stageprogress'] = '{$a->stage}: {$a->state}';
+$string['stageprogressclass'] = '{$a->stage}: 学生{$a->students}人中、完了{$a->completed}人、合格{$a->passed}人';
 $string['stagerecall'] = '思い出す';
 $string['stagerecall_desc'] = '単語を思い浮かべる';
 $string['stagerecall_help'] = '学生は選択肢なしで各単語を思い出します（例：つづりを書く、空所を埋める）。

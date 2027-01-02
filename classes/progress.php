@@ -645,10 +645,9 @@ class progress {
      *      of results: total, completed, inprogress and notstarted.
      */
     public function get_class_counts(string $usersql, array $params): \stdClass {
-        global $DB;
         $summaries = $this->get_student_summaries($usersql, $params);
         $counts = (object) [
-            'students' => $DB->count_records_select('user', "id IN ($usersql)", $params),
+            'students' => $this->count_students($usersql, $params),
             'started' => count($summaries),
             'completed' => array_sum(array_column($summaries, 'completed')),
             'inprogress' => array_sum(array_column($summaries, 'inprogress')),
@@ -656,6 +655,47 @@ class progress {
         $counts->total = $counts->students * count($this->get_words());
         $counts->notstarted = $counts->total - $counts->completed - $counts->inprogress;
         return $counts;
+    }
+
+    /**
+     * Count the students in a query.
+     *
+     * @param string $usersql a query for the ids of the students.
+     * @param array $params its parameters.
+     * @return int
+     */
+    public function count_students(string $usersql, array $params): int {
+        global $DB;
+        return $DB->count_records_select('user', "id IN ($usersql)", $params);
+    }
+
+    /**
+     * Count the students who have completed, or only passed, each word at each stage.
+     *
+     * @param string $usersql a query for the ids of the students.
+     * @param array $params its parameters.
+     * @return \stdClass[][] word instance id => stage => object with completed and passed (but not completed), only
+     *      for words that were started at that stage.
+     */
+    public function get_stage_summaries(string $usersql, array $params): array {
+        global $DB;
+        $sql = "SELECT vws.wordinstanceid, vws.stage,
+                       SUM(CASE WHEN vws.timecompleted > 0 THEN 1 ELSE 0 END) AS completed,
+                       SUM(CASE WHEN vws.timepassed > 0 AND vws.timecompleted = 0 THEN 1 ELSE 0 END) AS passed
+                  FROM {vocab_word_stages} vws
+                  JOIN {vocab_word_instances} vwi ON vwi.id = vws.wordinstanceid
+                 WHERE vwi.vocabid = :summaryvocabid AND vwi.enabled = 1 AND vws.userid IN ($usersql)
+              GROUP BY vws.wordinstanceid, vws.stage";
+        $summaries = [];
+        $records = $DB->get_recordset_sql($sql, $params + ['summaryvocabid' => $this->vocab->id]);
+        foreach ($records as $record) {
+            $summaries[$record->wordinstanceid][$record->stage] = (object) [
+                'completed' => (int) $record->completed,
+                'passed' => (int) $record->passed,
+            ];
+        }
+        $records->close();
+        return $summaries;
     }
 
     /**
@@ -1816,7 +1856,11 @@ class progress {
         }
         if ($game::is_always_open()) {
             $ready = $game->get_ready_words(array_keys($this->get_words()));
-            return $ready ? [true, ''] : [false, 'notready'];
+            if (!$ready) {
+                return [false, 'notready'];
+            }
+            // The game stays open when its words are completed, but not before any of them has passed the earlier stages.
+            return array_intersect($ready, $this->get_reached_words($userid, $stage)) ? [true, ''] : [false, 'locked'];
         }
         $words = $this->get_available_words($userid, $stage);
         if (empty($words)) {
