@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+A page for administrators to try a live conversation with an AI, for the game "Talk" (see docs/plan-produce-games.md). Log in to
+the site as an administrator first. It uses the API key of one of the providers of the AI bridge, and costs money: about $0.05
+a minute for GPT-Live. The microphone only works on https or localhost. The server's part is talk.php.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talk test</title>
+<style>
+    body { max-width: 640px; margin: 0 auto; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; color: #1d2125; background: #fff; }
+    h1 { font-size: 1.4rem; margin: 0 0 0.5rem; }
+    h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+    button, select, input { font: inherit; padding: 0.5rem 0.9rem; border: 1px solid #6a737b; border-radius: 8px; background: #fff; color: inherit; }
+    input { box-sizing: border-box; width: 100%; }
+    button.main { background: #0f6cbf; border-color: #0f6cbf; color: #fff; }
+    button:disabled, fieldset:disabled { opacity: 0.5; }
+    fieldset { border: 0; margin: 0; padding: 0; }
+    label { display: block; margin: 0.4rem 0; }
+    .row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.5rem 0; }
+    .word { padding: 0.1rem 0.7rem; border: 1px solid #8f959e; border-radius: 1rem; }
+    .word.used { border-color: #146c43; background: #d1e7dd; font-weight: 600; }
+    .line { max-width: 85%; width: fit-content; margin: 0.4rem 0; padding: 0.4rem 0.8rem; border-radius: 12px; background: #e9ecef; }
+    .line.you { margin-left: auto; background: #cfe2ff; }
+    .error { color: #b02a37; }
+    textarea { box-sizing: border-box; width: 100%; height: 14rem; font: 0.8rem/1.4 monospace; }
+</style>
+</head>
+<body>
+<h1>Talk test: a live conversation with an AI</h1>
+<fieldset id="settings">
+    <label>Situation <input id="situation" value="two friends chatting about their weekend and their families"></label>
+    <label>Target words, with commas <input id="words" value="birthday, river, doctor"></label>
+    <div class="row">
+        <label>Level <select id="level"><option>A1</option><option selected>A2</option><option>B1</option><option>B2</option></select></label>
+        <label>Voice <select id="voice">
+            <option value="marin">Marin (the usual one)</option>
+            <option value="gleam">Gleam (North America)</option>
+            <option value="meridian">Meridian (North America)</option>
+            <option value="halo">Halo (Britain)</option>
+            <option value="vesper">Vesper (Britain)</option>
+        </select></label>
+        <label>The AI answers <select id="eagerness">
+            <option value="low">patiently</option>
+            <option value="medium">normally</option>
+            <option value="high">quickly</option>
+        </select></label>
+        <label>Time limit <select id="limit">
+            <option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option>
+        </select></label>
+        <label>Key of <select id="provider"></select></label>
+    </div>
+</fieldset>
+<p>This uses the account of that key: about $0.05 a minute. Headphones are best.</p>
+<div class="row">
+    <button type="button" id="start" class="main" disabled>Start talking</button>
+    <button type="button" id="stop" disabled>Stop</button>
+    <button type="button" id="hangup" disabled>Stop from Moodle</button>
+    <strong id="time" role="timer"></strong>
+</div>
+<p id="status" role="status"></p>
+<div class="row" id="wordlist"></div>
+<div id="lines" aria-live="off"></div>
+<audio id="audio" autoplay></audio>
+
+<h2>Report</h2>
+<textarea id="report" readonly aria-label="Report"></textarea>
+<div class="row"><button type="button" id="copy">Copy the report</button><span id="copied"></span></div>
+
+<script>
+const PRICE = 0.05; // US dollars for each minute.
+const LOUD = 0.02; // The volume, from 0 to 1, that is speech and not noise.
+const get = (id) => document.getElementById(id);
+const report = [];
+let sesskey = '';
+let talk = null; // The conversation, while there is one.
+
+const log = (text) => {
+    const time = talk ? `${((performance.now() - talk.start) / 1000).toFixed(1)}s ` : '';
+    report.push(time + text);
+    get('report').value = report.join('\n');
+};
+
+const setStatus = (text, iserror = false) => {
+    get('status').textContent = text;
+    get('status').className = iserror ? 'error' : '';
+};
+
+// Ask this page to do something on the server.
+const send = async(action, params = {}) => {
+    const response = await fetch('talk.php', {
+        method: 'POST',
+        body: new URLSearchParams({action, sesskey, ...params}),
+    });
+    const text = await response.text();
+    let result;
+    try {
+        result = JSON.parse(text);
+    } catch (error) {
+        throw new Error(`Moodle did not understand (${response.status}). Are you logged in?`);
+    }
+    if (result.error) {
+        throw new Error(result.error);
+    }
+    return result;
+};
+
+/**
+ * A live conversation with OpenAI's GPT-Live. Other services can have a class with the same methods, and the same callbacks:
+ * onStarted(), onText(who, text), onSound(stream), onClosed(reason, seconds), onLost(reason) and onLog(text).
+ */
+class OpenAITalk {
+    constructor(callbacks) {
+        this.callbacks = callbacks;
+        this.peer = new RTCPeerConnection();
+    }
+
+    // Connect the microphone. The server opens the conversation: getAnswer() gets the offer, and returns the answer.
+    async open(microphone, getAnswer) {
+        const peer = this.peer;
+        peer.addEventListener('track', ({track}) => this.callbacks.onSound(new MediaStream([track])));
+        peer.addEventListener('connectionstatechange', () => {
+            this.callbacks.onLog(`Connection: ${peer.connectionState}`);
+            if (peer.connectionState === 'failed') {
+                this.callbacks.onLost('The connection failed. The network may block it.');
+            }
+        });
+        microphone.getAudioTracks().forEach((track) => peer.addTrack(track, microphone));
+        this.events = peer.createDataChannel('oai-events');
+        this.events.addEventListener('message', ({data}) => this.receive(JSON.parse(data)));
+        this.events.addEventListener('close', () => this.callbacks.onLost('The connection was closed'));
+        await peer.setLocalDescription(await peer.createOffer());
+        if (peer.iceGatheringState !== 'complete') {
+            await new Promise((resolve) => {
+                setTimeout(resolve, 3000); // Go on with the addresses that were found.
+                peer.addEventListener('icegatheringstatechange', () => peer.iceGatheringState === 'complete' && resolve());
+            });
+        }
+        const {sdp} = await getAnswer(peer.localDescription.sdp);
+        await peer.setRemoteDescription({type: 'answer', sdp});
+    }
+
+    receive(event) {
+        switch (event.type) {
+            case 'session.started':
+                this.callbacks.onStarted();
+                break;
+            case 'session.input_transcript.delta':
+                this.callbacks.onText('you', event.delta);
+                break;
+            case 'session.output_transcript.delta':
+                this.callbacks.onText('ai', event.delta);
+                break;
+            case 'session.usage.updated':
+                break;
+            case 'session.closed':
+                this.callbacks.onClosed(event.reason, event.usage.seconds);
+                break;
+            default:
+                this.callbacks.onLog(`Event: ${event.type} ${event.error ? JSON.stringify(event.error) : ''}`);
+        }
+    }
+
+    // Ask the AI to end the conversation. It answers with its last events.
+    close() {
+        if (this.events && this.events.readyState === 'open') {
+            this.events.send(JSON.stringify({type: 'session.close'}));
+        }
+    }
+
+    // Cut the connection.
+    disconnect() {
+        this.peer.close();
+    }
+}
+
+// Show what someone says. The text comes in pieces, and the two can speak at the same time.
+const addText = (who, text) => {
+    // "Mm-hm" does not cut what the other one is saying. A pause does, if the other one has spoken since.
+    const now = performance.now();
+    const old = talk.lines[who];
+    if (!old || (now - old.time > 1500 && old.line !== get('lines').lastElementChild)) {
+        const line = document.createElement('div');
+        line.className = `line ${who}`;
+        get('lines').append(line);
+        talk.lines[who] = {line};
+    }
+    talk.lines[who].line.textContent += text;
+    talk.lines[who].time = now;
+    talk.text[who] += text;
+    if (who === 'you') {
+        document.querySelectorAll('.word').forEach((element) => {
+            const word = element.textContent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            element.classList.toggle('used', new RegExp(`(^|[^\\p{L}])${word}`, 'iu').test(talk.text.you));
+        });
+    }
+};
+
+// Measure how long the student waits: from the end of their speech to the start of the AI's.
+const watchVolume = (streams) => {
+    const context = new AudioContext();
+    const meters = {};
+    for (const [who, stream] of Object.entries(streams)) {
+        meters[who] = context.createAnalyser();
+        context.createMediaStreamSource(stream).connect(meters[who]);
+    }
+    const isLoud = (who) => {
+        const samples = new Float32Array(meters[who].fftSize);
+        meters[who].getFloatTimeDomainData(samples);
+        return Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length) > LOUD;
+    };
+    let lastyou = 0;
+    let lastai = 0;
+    let started = false; // Whether the AI has spoken.
+    const timer = setInterval(() => {
+        const now = performance.now();
+        if (isLoud('ai')) {
+            if (lastyou > lastai && now - lastai > 500 && now - lastyou < 10000) {
+                if (now - lastyou < 150) {
+                    log('The AI spoke at the same time as you');
+                } else {
+                    talk.delays.push(now - lastyou);
+                    log(`The AI answered after ${((now - lastyou) / 1000).toFixed(2)}s`);
+                }
+            }
+            if (!started) {
+                started = true;
+                log(`${lastyou ? 'You' : 'The AI'} spoke first`);
+            }
+            lastai = now;
+        } else if (isLoud('you')) {
+            lastyou = now;
+        }
+    }, 30);
+    return () => {
+        clearInterval(timer);
+        context.close();
+    };
+};
+
+// Clean up after the conversation.
+const finish = (message, iserror = false) => {
+    if (!talk) {
+        return;
+    }
+    const delays = talk.delays.sort((a, b) => a - b);
+    if (delays.length) {
+        log(`Answers: ${delays.length}, usual wait ${(delays[Math.floor(delays.length / 2)] / 1000).toFixed(2)}s, ` +
+            `longest ${(delays[delays.length - 1] / 1000).toFixed(2)}s`);
+    }
+    log(`You: ${talk.text.you.trim()}`);
+    log(`AI: ${talk.text.ai.trim()}`);
+    log(message);
+    setStatus(message, iserror);
+    const old = talk;
+    talk = null;
+    clearInterval(old.timer);
+    clearTimeout(old.closing);
+    old.stopwatching?.();
+    old.microphone?.getTracks().forEach((track) => track.stop());
+    old.service?.disconnect();
+    get('audio').srcObject = null;
+    get('time').textContent = '';
+    get('settings').disabled = false;
+    get('start').disabled = false;
+    get('stop').disabled = true;
+    get('hangup').disabled = true;
+};
+
+const stop = (why) => {
+    if (!talk || talk.closing) {
+        return;
+    }
+    log(`${why}: the browser asks the AI to end the conversation`);
+    get('stop').disabled = true;
+    setStatus('Ending…');
+    talk.closing = setTimeout(() => finish('Ended, but the AI did not confirm it', true), 10000);
+    talk.service.close();
+};
+
+const hangup = async(params = {}) => {
+    get('hangup').disabled = true;
+    log('Moodle is asked to end the conversation');
+    try {
+        log(`Moodle: ${JSON.stringify(await send('hangup', params))}`);
+    } catch (error) {
+        log(`Moodle: ERROR ${error.message}`);
+    }
+};
+
+const showTime = () => {
+    const left = Math.ceil((talk.until - performance.now()) / 1000);
+    get('time').textContent = `${Math.floor(Math.max(0, left) / 60)}:${String(Math.max(0, left) % 60).padStart(2, '0')}`;
+    if (left <= 0) {
+        stop('Time limit');
+    }
+};
+
+const start = async() => {
+    get('start').disabled = true;
+    get('settings').disabled = true;
+    get('lines').replaceChildren();
+    get('wordlist').replaceChildren(...get('words').value.split(',').map((word) => word.trim()).filter(Boolean).map((word) => {
+        const span = document.createElement('span');
+        span.className = 'word';
+        span.textContent = word;
+        return span;
+    }));
+    const settings = {};
+    ['situation', 'words', 'level', 'voice', 'eagerness'].forEach((name) => {
+        settings[name] = get(name).value;
+    });
+    talk = {start: performance.now(), text: {you: '', ai: ''}, delays: [], lines: {}, closing: null};
+    const current = talk;
+    log(`--- ${JSON.stringify(settings)}, ${get('limit').value}s`);
+    setStatus('Connecting…');
+    try {
+        current.microphone = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+        log('The microphone works');
+        current.start = performance.now(); // The student may have taken a while to allow the microphone.
+        // What comes late, from a conversation that is over, does not count.
+        const ifcurrent = (callback) => (...args) => talk === current && callback(...args);
+        current.service = new OpenAITalk({
+            onStarted: ifcurrent(() => {
+                log('Connected');
+                setStatus('Connected. If the AI does not start, say hello.');
+                current.until = performance.now() + Number(get('limit').value) * 1000;
+                current.timer = setInterval(showTime, 250);
+                get('stop').disabled = false;
+                get('hangup').disabled = false;
+            }),
+            onText: ifcurrent(addText),
+            onSound: ifcurrent((stream) => {
+                get('audio').srcObject = stream;
+                get('audio').play().catch((error) => log(`The sound does not play: ${error.message}`));
+                current.stopwatching = watchVolume({you: current.microphone, ai: stream});
+            }),
+            onClosed: ifcurrent((reason, seconds) => {
+                log(`Used: ${seconds} seconds, about $${(seconds * PRICE / 60).toFixed(3)}`);
+                finish(`The conversation has ended (${reason})`);
+            }),
+            onLost: ifcurrent((reason) => finish(reason, true)),
+            onLog: ifcurrent(log),
+        });
+        await current.service.open(current.microphone, async(offer) => {
+            const result = await send('open', {...settings, providerid: get('provider').value, offer});
+            log(`Moodle opened the conversation in ${result.seconds}s`);
+            return result.answer;
+        });
+    } catch (error) {
+        finish(`${error.name}: ${error.message}`, true);
+    }
+};
+
+const copy = async() => {
+    get('report').select();
+    try {
+        await navigator.clipboard.writeText(get('report').value);
+        get('copied').textContent = 'Copied';
+    } catch (error) {
+        get('copied').textContent = document.execCommand('copy') ? 'Copied' : 'Please copy the text yourself';
+    }
+};
+
+const setup = async() => {
+    try {
+        const result = await send('setup');
+        sesskey = result.sesskey;
+        get('provider').replaceChildren(...Object.entries(result.providers).map(([id, name]) => new Option(name, id)));
+        get('start').disabled = !get('provider').length;
+        if (get('start').disabled) {
+            setStatus('The AI bridge has no provider with a key for OpenAI that you can use.', true);
+        }
+    } catch (error) {
+        setStatus(`${error.message} Log in to this site as an administrator, and reload this page.`, true);
+    }
+};
+
+log(navigator.userAgent);
+log(`Secure page: ${window.isSecureContext ? 'yes' : 'NO: the microphone needs https'}`);
+get('start').addEventListener('click', start);
+get('stop').addEventListener('click', () => stop('Stop'));
+get('hangup').addEventListener('click', () => hangup());
+get('copy').addEventListener('click', copy);
+setup();
+</script>
+</body>
+</html>

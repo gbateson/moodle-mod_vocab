@@ -112,6 +112,10 @@ points marked "?" are to be decided or checked.
 | OpenAI Realtime (`gpt-realtime-2.1`, `-mini`) | WebRTC | By tokens: about $0.10 a minute or more, by our estimate. The mini model costs about a third |
 | Gemini Live (`gemini-live-1`) | WebRTC or WebSocket, with a temporary token | $0.005 a minute heard, $0.018 a minute spoken. Has a free tier, but Google may use its data |
 
+The first version uses GPT-Live. Gemini, ElevenLabs, or a server of our own can follow, so what is special to a
+service is in one class on the server (open and close a conversation) and one in the browser (connect, and report the
+sound, the text and the end). The rest of the game does not know which service it uses.
+
 ### How it is played
 
 1. As in the chat: a situation, a role for the AI, and 1 to 5 target words, which light up when they are said.
@@ -123,12 +127,13 @@ points marked "?" are to be decided or checked.
 
 - **Cost.** Conversations are limited by time, e.g. 3 minutes, with a limit of minutes for each student and day,
   and for the site. The browser ends the conversation, and the server must be able to end it too, in case the
-  browser does not. OpenAI Realtime has a request for this (`/v1/realtime/calls/{id}/hangup`). Whether it works for
-  GPT-Live is to be tested: without it, a conversation can last 2 hours, which cannot be changed.
-- **Trust.** The text of the conversation comes from the browser, so a student could change it (?).
+  browser does not. Otherwise it can last 2 hours. This works for GPT-Live (tested in January 2027), with
+  the request `/v1/live/sessions/{id}/hangup`, or else through a short second connection. Cron can do it.
+- **Trust.** The text of the conversation comes from the browser, so a student could change it (?). The browser can
+  only end the conversation: it cannot change the AI's instructions (`allowed_client_events`).
 - **Privacy.** The student's voice goes to the provider. This needs the bridge's policy. OpenAI does not use it for
   training, but keeps logs for up to 30 days, in the US or Europe. Its rules about age are to be checked (?). The
-  terms of Gemini do not allow apps that people under 18 are likely to use.
+  terms of Gemini do not allow apps that people under 18 are likely to use. Our students are all 18 or over.
 - **Our own server** keeps everything private: speech to text, a small language model and text to speech
   (e.g. Pipecat, with Whisper, Qwen and Kokoro), which answer in about a second. It needs a computer with a GPU of
   about 24 GB, and how many students can talk at once is to be tested (?).
@@ -136,9 +141,25 @@ points marked "?" are to be decided or checked.
   be tested (?). School networks may block WebRTC (?).
 - **Without a microphone**, students play the chat instead.
 
+### First results (January 2027)
+
+With recorded speech as the microphone, GPT-Live connected in about 2 seconds, spoke first, and answered 1.5 to 1.8
+seconds after the student, with its most patient setting. It said "Mm-hm" while it listened. It did not
+correct "I go to the river yesterday" openly, as it was told.
+
+In the first conversation with a person, the AI led them to all three target words in less than a minute, without saying
+the words. It also showed what the game needs:
+
+- **A gentle end.** The time limit cut the student off in the middle of a sentence. The AI should be told to finish a
+  little before the end, by the server, and the student should be able to complete the sentence.
+- **Words are lit up when they are heard, but meaning decides.** "I say doctor, I mean vet" lit up "doctor". The assessment
+  at the end must say whether the word was used correctly, and ignore "um" and false starts.
+
 ### Steps
 
-1. A test page that opens one live conversation, to hear how fast and natural it is, and where it works.
+1. A test page that opens one live conversation, to hear how fast and natural it is, and where it works:
+   `tests/fixtures/talk.html`, for administrators (made, for GPT-Live; to be tried by people, on phones and in the
+   Moodle app).
 2. Live providers, and limits of minutes, in the AI bridge.
 3. The game.
 
