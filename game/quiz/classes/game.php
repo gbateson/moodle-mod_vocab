@@ -889,13 +889,16 @@ class game extends \mod_vocab\gamebase {
 
     /**
      * Get the words whose answers in this quiz are waiting to be marked. They are not chosen again for a day, so that
-     * students do not answer the same question again before they know how they did.
+     * students do not answer the same question again before they know how they did. Teachers who preview the quiz can.
      *
      * @param int $userid
      * @return int[] word instance ids.
      */
     public function get_waiting_words(int $userid): array {
         global $DB;
+        if ($this->get_progress()->can_preview($userid)) {
+            return [];
+        }
         $sql = "SELECT DISTINCT vwu.wordinstanceid
                   FROM {vocab_word_attempts} vwa
                   JOIN {vocab_word_usages} vwu ON vwu.id = vwa.wordusageid

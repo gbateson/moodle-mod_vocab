@@ -131,6 +131,12 @@ Feature: Say whole sentences with the words of a Vocabulary activity
     And I press "Check"
     Then I should see "Well done"
     And I should see "医者"
+    # The word is completed now, but a teacher can preview the game again.
+    When I am on the "vocab2" "Activity" page
+    Then I should not see "All words completed"
+    When I click on "Actions" "button" in the "[data-title='My sentences']" "css_element"
+    And I click on "Preview" "link" in the "[data-title='My sentences']" "css_element"
+    Then I should see "Sentences left: 1"
     # Students must pass the word first.
     When I log out
     And I am on the "vocab2" "Activity" page logged in as "student1"

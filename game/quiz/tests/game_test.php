@@ -452,6 +452,15 @@ final class game_test extends \advanced_testcase {
         $attempt = $this->finish_late_quiz($game, (int) $other->id, $ids['banana'], $response);
         $this->assertSame([], progress::get_waiting_words((int) $attempt->id));
         $this->assertEquals(50, $attempt->score);
+
+        // Teachers who preview the quiz do not have to wait.
+        $this->setUser($teacher);
+        $response['answer'] = 'I eat one.';
+        $attempt = $this->finish_late_quiz($game, (int) $teacher->id, $ids['banana'], $response);
+        $this->assertCount(1, progress::get_waiting_words((int) $attempt->id));
+        $this->assertSame([], $game->get_waiting_words((int) $teacher->id));
+        $this->assertSame([true, ''], $progress->get_game_state($game, (int) $teacher->id));
+        $this->assertNotNull($game->start_attempt((int) $teacher->id));
     }
 
     /**

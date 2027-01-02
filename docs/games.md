@@ -177,9 +177,12 @@ Students see a tile for each game instance:
 Students choose which game to play. An attempt that is not finished can be
 resumed.
 
-Teachers can play the games of every stage, without passing words at the earlier
-ones (`mod/vocab:preview`). To see what students see, they can switch their role to
-student, or log in as a student.
+Nothing stops teachers from previewing the games (`mod/vocab:preview`, see
+`\mod_vocab\progress::can_preview()`): they do not need to pass words at the
+earlier stages, words that they have completed are still offered (after the
+others), quiz answers that wait to be marked do not hold their words back, and
+crosswords can be repeated at once. To see what students see, they can switch
+their role to student, or log in as a student.
 
 #### When the games are open
 

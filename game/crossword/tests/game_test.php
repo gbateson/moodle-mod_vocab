@@ -347,6 +347,21 @@ final class game_test extends \advanced_testcase {
     }
 
     /**
+     * Teachers who preview a crossword can do it again at once.
+     */
+    public function test_teacher_repeats(): void {
+        [$game, $crosswordid] = $this->make_player();
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $this->setUser($teacher);
+        $attempt = $game->start_crossword($crosswordid, (int) $teacher->id);
+        $this->assertTrue($this->play((int) $attempt->id, $this->get_letters($attempt))['finished']);
+        $this->assertSame(0, $game->get_choices((int) $teacher->id)[0]['timeopen']);
+        $again = $game->start_crossword($crosswordid, (int) $teacher->id);
+        $this->assertNotNull($again);
+        $this->assertNotEquals($attempt->id, $again->id);
+    }
+
+    /**
      * Words that a student has not reached are in the crossword, but are not scored. At least one must be reached.
      */
     public function test_words_not_reached(): void {

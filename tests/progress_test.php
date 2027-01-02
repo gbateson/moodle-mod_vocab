@@ -90,6 +90,40 @@ final class progress_test extends \advanced_testcase {
     }
 
     /**
+     * Teachers can play again when they have completed words, unless they switch their role to student. Students cannot.
+     */
+    public function test_teachers_replay_completed_words(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $stage = progress::STAGE_RECOGNIZE;
+        [$progress, [$apple, $banana, $cherry], $studentid] = $this->make_activity([$stage => [1, 1]]);
+        $vocab = $progress->get_vocab();
+        $teacher = $this->getDataGenerator()->create_and_enrol(get_course($vocab->course), 'editingteacher');
+        $teacherid = (int) $teacher->id;
+        progress::add_game_instance($vocab->id, 'quiz', $stage);
+        $cm = get_coursemodule_from_instance('vocab', $vocab->id);
+        $instances = $progress->get_game_instances();
+        $game = gamebase::create($vocab, $cm, reset($instances));
+
+        // Completed words come after the others, least recently played first.
+        $this->play($progress, $teacherid, $stage, [$banana => 1], 1000);
+        $this->play($progress, $teacherid, $stage, [$apple => 1], 2000);
+        $this->assertSame([$cherry, $banana, $apple], $progress->choose_words($teacherid, $stage, 5));
+        $this->play($progress, $teacherid, $stage, [$cherry => 1], 3000);
+        $this->play($progress, $studentid, $stage, [$apple => 1, $banana => 1, $cherry => 1], 3000);
+        $this->assertSame([$banana, $apple, $cherry], $progress->choose_words($teacherid, $stage, 5));
+        $this->assertSame([], $progress->choose_words($studentid, $stage, 5));
+        $this->assertSame([false, 'notready'], $progress->get_game_state($game, $teacherid)); // It has no questions.
+        $this->assertSame([false, 'completed'], $progress->get_game_state($game, $studentid));
+
+        $this->setUser($teacher);
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'student']);
+        role_switch($roleid, \context_course::instance($vocab->course));
+        $this->assertSame([], $progress->choose_words($teacherid, $stage, 5));
+        $this->assertSame([false, 'completed'], $progress->get_game_state($game, $teacherid));
+    }
+
+    /**
      * Words pass and complete stages, and later stages offer only words passed at the earlier ones.
      */
     public function test_stages(): void {

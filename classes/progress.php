@@ -244,20 +244,22 @@ class progress {
     }
 
     /**
-     * Can a user play the games of later stages with words that they have not passed at the earlier ones? Teachers can, so
-     * that they can try every game. When they switch their role to student, the order of the stages counts for them too.
+     * Is a user previewing the games, as teachers do? Then nothing stops them from playing: not the order of the stages,
+     * words that are completed or wait to be marked, or the time before a game can be repeated. When teachers switch their
+     * role to student, they are attempting the games, and everything counts for them too.
      *
      * @param int $userid
      * @return bool
      */
-    protected function can_skip_stages(int $userid): bool {
+    public function can_preview(int $userid): bool {
         $cm = get_coursemodule_from_instance('vocab', $this->vocab->id);
-        return $cm && has_capability('mod/vocab:preview', \context_module::instance($cm->id), $userid);
+        $capabilities = ['mod/vocab:manage', 'mod/vocab:preview'];
+        return $cm && has_any_capability($capabilities, \context_module::instance($cm->id), $userid);
     }
 
     /**
      * Get the words that a user has reached at a stage: those passed at every earlier stage, or all words for teachers
-     * (see can_skip_stages()). They may be completed.
+     * (see can_preview()). They may be completed.
      *
      * @param int $userid
      * @param string $stage
@@ -268,7 +270,7 @@ class progress {
         if (!in_array($stage, $stages, true)) {
             return [];
         }
-        if ($this->can_skip_stages($userid)) {
+        if ($this->can_preview($userid)) {
             return array_keys($this->get_words());
         }
         $earlier = array_slice($stages, 0, array_search($stage, $stages));
@@ -283,7 +285,8 @@ class progress {
      * Get the words that are available to a student at a stage: those passed at
      * every earlier stage, and not completed at this stage, most urgent first:
      * words that are due, words in progress (least recently played first), then
-     * words not started (in word list order).
+     * words not started (in word list order). Teachers who preview the games
+     * get the completed words too, last.
      *
      * @param int $userid
      * @param string $stage
@@ -298,15 +301,19 @@ class progress {
         $time = $time ?? time();
         $reached = array_flip($this->get_reached_words($userid, $stage));
         $progress = $this->get_progress($userid);
-        $groups = ['due' => [], 'inprogress' => [], 'new' => [], 'notdue' => []];
+        $preview = $this->can_preview($userid);
+        $groups = ['due' => [], 'inprogress' => [], 'new' => [], 'notdue' => [], 'completed' => []];
         foreach ($this->get_words() as $id => $word) {
-            if (!isset($reached[$id]) || self::is_completed($progress, $id, $stage)) {
+            $completed = self::is_completed($progress, $id, $stage);
+            if (!isset($reached[$id]) || ($completed && !$preview)) {
                 continue;
             }
             $record = $progress[$id][$stage] ?? null;
             $word->due = (!$record || $record->timedue <= $time);
             $word->timelastplayed = $record ? (int) $record->timelastplayed : 0;
-            if (!$record || !$record->interactions) {
+            if ($completed) {
+                $groups['completed'][$id] = $word;
+            } else if (!$record || !$record->interactions) {
                 $groups['new'][$id] = $word;
             } else if (!$word->due) {
                 $groups['notdue'][$id] = $word;
@@ -316,12 +323,12 @@ class progress {
                 $groups['inprogress'][$id] = $word;
             }
         }
-        foreach (['due', 'inprogress', 'notdue'] as $group) {
+        foreach (['due', 'inprogress', 'notdue', 'completed'] as $group) {
             uasort($groups[$group], function ($a, $b) {
                 return $a->timelastplayed - $b->timelastplayed;
             });
         }
-        return $groups['due'] + $groups['inprogress'] + $groups['new'] + $groups['notdue'];
+        return $groups['due'] + $groups['inprogress'] + $groups['new'] + $groups['notdue'] + $groups['completed'];
     }
 
     /**

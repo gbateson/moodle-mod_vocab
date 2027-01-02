@@ -327,13 +327,14 @@ class game extends \mod_vocab\dictionarygame {
      * @param int $userid
      * @return array[] each with crosswordid (0 if a teacher has deleted it), attemptid (the unfinished attempt, or 0),
      *     resultid (the last finished attempt, or 0), wordcount, best (score, or null), and:
-     *     timeopen: when it can be done again, or 0 if it can be done now;
+     *     timeopen: when it can be done again, or 0 if it can be done now, as teachers who preview it always can;
      *     locked: whether the student has not reached any of its words yet.
      */
     public function get_choices(int $userid): array {
         $attempts = $this->get_attempts($userid);
         $reached = $this->get_progress()->get_reached_words($userid, $this->instance->stage);
         $clues = $this->get_word_clues($this->get_progress()->get_words(true));
+        $preview = $this->get_progress()->can_preview($userid);
         $choices = [];
         foreach ($this->get_crosswords() as $id => $words) {
             $ids = array_column($words, 'wordinstanceid');
@@ -351,7 +352,7 @@ class game extends \mod_vocab\dictionarygame {
                 'resultid' => (int) array_key_first($finished),
                 'wordcount' => count($words),
                 'best' => $finished ? (float) max(array_column($finished, 'score')) : null,
-                'timeopen' => ($last && $timeopen > time()) ? $timeopen : 0,
+                'timeopen' => ($last && !$preview && $timeopen > time()) ? $timeopen : 0,
                 'locked' => !array_intersect($ids, $reached),
             ];
         }
