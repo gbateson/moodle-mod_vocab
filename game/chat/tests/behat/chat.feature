@@ -57,7 +57,8 @@ Feature: Use the words of a Vocabulary activity in a conversation with an AI
     Then I should see "Your teachers can read them too"
     And I should see "医者"
     And I should not see "Messages left"
-    When I press "Accept the policy and start"
+    And I should see "you accept this policy"
+    When I press "Start typing"
     Then I should see "You are ill."
     And I should see "How can I help you?"
     And I should see "Messages left: 6"
@@ -91,7 +92,50 @@ Feature: Use the words of a Vocabulary activity in a conversation with an AI
     Then I should see "Your teachers can read them too"
     And I should not see "doctor"
     And I should see "river"
-    And "Start" "button" should exist
+    And I should not see "you accept this policy"
+
+  @javascript
+  Scenario: A student has a spoken conversation
+    Given I am on the "vocab1" "vocabtool_dictionary > Dictionary" page logged in as "manager1"
+    And I press "Approve all drafts"
+    And I click on "Yes" "button" in the "Confirmation" "dialogue"
+    And I log out
+    And the AI will reply:
+      """
+      {"situation": "You are ill.", "character": "Nurse", "voice": "female", "message": "Hello! How can I help you?"}
+      {"message": "Who do you want to see?", "used": []}
+      {"message": "Goodbye!", "words": [{"word": "doctor", "form": "doctor", "verdict": "right", "comment": "A good question!"}]}
+      """
+    When I am on the "vocab1" "Activity" page logged in as "student1"
+    And I click on "Chat" "link"
+    And the browser will hear "can I see the doctor"
+    And I press "Start speaking"
+    Then I should see "You are ill."
+    And I should see "Press the button and speak"
+    # Students hear the AI, and can show the text.
+    And I should not see "How can I help you?"
+    And "Listen" "button" should be visible
+    When I press "Show the text"
+    Then I should see "How can I help you?"
+    When I click on ".vocabgame-chat-microphone" "css_element"
+    Then I should see "your browser may send the recording"
+    When I press "OK, I understand"
+    # The browser suggests several texts. The one with a word is the most likely. Students can correct it.
+    Then I should see "Is this what you said?"
+    And the field "Your message" matches value "can I see the doctor"
+    When the browser will hear "error: not-allowed"
+    And I click on ".vocabgame-chat-microphone" "css_element"
+    Then I should see "Speaking does not work here"
+    And ".vocabgame-chat-microphone" "css_element" should not be visible
+    And the field "Your message" matches value "can I see the doctor"
+    When I press "Send"
+    Then I should see "Messages left: 5"
+    And I should see "doctor" in the ".vocabgame-chat-used" "css_element"
+    And I should not see "Who do you want to see?"
+    When I press "Finish and see the results"
+    Then I should see "A good question!"
+    And I should see "Who do you want to see?"
+    And I should see "Goodbye!"
 
   @javascript
   Scenario: A student has a conversation in the Moodle app, which gives the game no session
@@ -106,7 +150,7 @@ Feature: Use the words of a Vocabulary activity in a conversation with an AI
       {"message": "Goodbye!", "words": [{"word": "river", "form": "river", "verdict": "nearly", "comment": "Say: into the river."}]}
       """
     When I open the "chat" game of "vocab1" in the Moodle app as "student1"
-    And I press "Accept the policy and start"
+    And I press "Start typing"
     Then I should see "How can I help you?"
     And the whole game should be shown in the Moodle app
     When I set the field "Your message" to "I fell river."
@@ -137,6 +181,7 @@ Feature: Use the words of a Vocabulary activity in a conversation with an AI
     And I set the field "Chat: words in a conversation" in the "Adding a Chat game" "dialogue" to "1"
     And I set the field "Chat: messages from the student" in the "Adding a Chat game" "dialogue" to "3"
     And I set the field "Chat: situations" in the "Adding a Chat game" "dialogue" to "The student is at a clinic."
+    And I set the field "Chat: speaking or typing" in the "Adding a Chat game" "dialogue" to "Typing"
     And I click on "Save changes" "button" in the "Adding a Chat game" "dialogue"
     Then I should see "At the clinic"
     When I click on "Actions" "button" in the "[data-title='At the clinic']" "css_element"

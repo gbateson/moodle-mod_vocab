@@ -24,25 +24,9 @@
 
 import Notification from 'core/notification';
 import {getString} from 'core/str';
-import {canListen, isFatal, isPrivate, listen, stopListening} from 'mod_vocab/listener';
+import {canListen, hasAgreed, isFatal, isPrivate, listen, setAgreed, stopListening} from 'mod_vocab/listener';
 import {call, goTo} from 'mod_vocab/server';
 import {init as initSpeaker, canSpeak, speak, stop} from 'mod_vocab/speaker';
-
-/** Where the browser remembers that the student knows where the recordings go. */
-const STORAGE_KEY = 'vocabgame_say_privacy';
-
-/**
- * Has the student said OK to the note about the recordings?
- *
- * @returns {Boolean}
- */
-const hasAgreed = () => {
-    try {
-        return localStorage.getItem(STORAGE_KEY) === '1';
-    } catch (error) {
-        return false; // Some browsers store nothing in frames.
-    }
-};
 
 /**
  * A round of the game.
@@ -349,11 +333,7 @@ class Round {
     agree() {
         this.agreed = true;
         this.get('privacy').dataset.asking = '';
-        try {
-            localStorage.setItem(STORAGE_KEY, '1');
-        } catch (error) {
-            // They are told again on the next page.
-        }
+        setAgreed();
         this.talk();
     }
 

@@ -67,6 +67,31 @@
     align-items: flex-end;
 }
 
+/* Speaking. */
+.vocabgame-chat-microphone {
+    min-width: 11rem;
+    border-radius: 2rem;
+}
+.vocabgame-chat-microphone svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: currentcolor;
+    vertical-align: middle;
+}
+.vocabgame-chat-listening .vocabgame-chat-microphone {
+    animation: vocabgame-chat-listening 1.2s ease-out infinite;
+}
+
+@keyframes vocabgame-chat-listening {
+    from {
+        box-shadow: 0 0 0 0 rgba(15, 108, 191, 0.6);
+    }
+
+    to {
+        box-shadow: 0 0 0 18px rgba(15, 108, 191, 0);
+    }
+}
+
 /* The AI is thinking. */
 .vocabgame-chat-typing {
     margin-bottom: 0.75rem;
@@ -102,5 +127,9 @@
 @media (prefers-reduced-motion: reduce) {
     .vocabgame-chat-typing i {
         animation: none;
+    }
+    .vocabgame-chat-listening .vocabgame-chat-microphone {
+        animation: none;
+        outline: 4px solid #f0ad00;
     }
 }

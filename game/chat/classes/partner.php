@@ -39,6 +39,12 @@ class partner {
     /** The most characters in a text of the AI. */
     const MAX_LENGTH = 600;
 
+    /** The rules for a spoken conversation. */
+    const SPOKEN_RULES = "- This is a spoken conversation. The student hears your messages, so write only what you would say, with "
+        . "no emoji, symbols or abbreviations.\n"
+        . "- The computer turns the student's speech into text, and may mishear. Ignore capitals, punctuation and "
+        . "spelling. If a word makes no sense, but sounds like one that does, the student probably said that one.\n";
+
     /** How many times a request is sent, if the reply cannot be used. */
     const TRIES = 2;
 
@@ -51,7 +57,7 @@ class partner {
     /** @var int the provider, or 0 for any. */
     protected $providerid;
 
-    /** @var string[] wordlang and feedbacklang (language codes), and level. */
+    /** @var array wordlang and feedbacklang (language codes), level, and spoken (bool, whether the student speaks). */
     protected $settings;
 
     /** @var string[] the words: word => its meaning. */
@@ -66,7 +72,7 @@ class partner {
      * @param \context_module $context
      * @param int $userid
      * @param int $providerid
-     * @param string[] $settings wordlang, feedbacklang and level.
+     * @param array $settings wordlang, feedbacklang, level and spoken.
      * @param string[] $words word => its meaning.
      */
     public function __construct(\context_module $context, int $userid, int $providerid, array $settings, array $words) {
@@ -90,7 +96,7 @@ class partner {
      * Start a conversation.
      *
      * @param string $situation the situation that the teacher wants, or "" if the AI chooses one.
-     * @return array|null situation, character and message, or null if there was an error.
+     * @return array|null situation, character, voice (see conversation::get_voice()) and message, or null if there was an error.
      */
     public function open(string $situation): ?array {
         $wordlang = self::get_language_name($this->settings['wordlang']);
@@ -101,17 +107,20 @@ class partner {
         $prompt = "$task\n\n"
             . "Choose who you are in it, and start the conversation with your first message.\n\n"
             . "Reply only with JSON:\n"
-            . '{"situation": "one or two short sentences in ' . $feedbacklang . ', which tell the student where they are, who you '
-            . 'are, who they are, and what they want to do", '
+            . '{"situation": "one or two short sentences in ' . $feedbacklang . ', which tell the student where they are, whom '
+            . 'they are talking to (your role, in the third person, never as I), who they are, and what they want to do", '
             . '"character": "who you are, in ' . $wordlang . ', in one to three words", '
+            . '"voice": "female or male, whichever suits your role", '
             . '"message": "your first message, in ' . $wordlang . '"}';
         return $this->ask('open', $prompt, function (array $json): ?array {
+            $voice = core_text::strtolower(self::get_text($json, 'voice'));
             $result = [
                 'situation' => self::get_text($json, 'situation'),
                 'character' => self::get_text($json, 'character'),
+                'voice' => in_array($voice, ['female', 'male'], true) ? $voice : '',
                 'message' => self::get_text($json, 'message'),
             ];
-            return $result['message'] === '' ? null : $result;
+            return in_array('', [$result['situation'], $result['character'], $result['message']], true) ? null : $result;
         });
     }
 
@@ -229,6 +238,7 @@ class partner {
             . "- Lead the conversation so that the student needs the target words that they have not used yet. Do not use those "
             . "words yourself, and do not ask the student to use them.\n"
             . "- Do not correct mistakes. If you do not understand, ask, as a friendly person would.\n"
+            . (empty($this->settings['spoken']) ? '' : self::SPOKEN_RULES)
             . "- The student may be a child. Everything must be suitable for a classroom. Do not ask for personal information, "
             . "e.g. full names, addresses, schools or accounts.\n"
             . "- If the student leaves the situation, or writes something that is not suitable, lead them back to it politely.\n"

@@ -63,7 +63,7 @@ class conversation {
         $this->data = (array) json_decode((string) $attempt->data, true);
         $this->chat = (array) ($this->data['chat'] ?? []) + [
             'step' => 0, 'phase' => self::PHASE_NEW, 'wanted' => '', 'situation' => '', 'character' => '',
-            'messages' => [], 'used' => [], 'results' => [], 'tips' => [],
+            'spoken' => false, 'voice' => '', 'messages' => [], 'used' => [], 'results' => [], 'tips' => [],
         ];
     }
 
@@ -128,6 +128,33 @@ class conversation {
      */
     public function get_character(): string {
         return $this->chat['character'];
+    }
+
+    /**
+     * Does the student speak, and hear the AI? If not, they only type and read.
+     *
+     * @return bool
+     */
+    public function is_spoken(): bool {
+        return (bool) $this->chat['spoken'];
+    }
+
+    /**
+     * Say whether the student speaks, and hears the AI.
+     *
+     * @param bool $spoken
+     */
+    public function set_spoken(bool $spoken): void {
+        $this->chat['spoken'] = $spoken;
+    }
+
+    /**
+     * Get which kind of voice suits the AI's role.
+     *
+     * @return string "female", "male", or "" for any.
+     */
+    public function get_voice(): string {
+        return $this->chat['voice'];
     }
 
     /**
@@ -204,6 +231,7 @@ class conversation {
     public function open(array $opening): void {
         $this->chat['situation'] = $opening['situation'];
         $this->chat['character'] = $opening['character'];
+        $this->chat['voice'] = $opening['voice'] ?? '';
         $this->chat['phase'] = self::PHASE_OPEN;
         $this->add_reply($opening['message']);
     }

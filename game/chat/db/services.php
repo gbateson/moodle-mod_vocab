@@ -35,4 +35,12 @@ if (class_exists('\\core_external\\external_api')) {
         'capabilities' => 'mod/vocab:attempt',
         'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE],
     ];
+    $functions['vocabgame_chat_voice'] = [
+        'classname' => \vocabgame_chat\external\voice::class,
+        'description' => "Get the audio of one of the AI's messages in a conversation of the current user.",
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/vocab:attempt',
+        'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE],
+    ];
 }

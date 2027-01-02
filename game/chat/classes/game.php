@@ -61,6 +61,15 @@ class game extends \mod_vocab\roundgame {
     /** The comments are in the language that the students are learning. */
     const FEEDBACK_WORDLANG = 'wordlang';
 
+    /** Students type and read. */
+    const MODE_TYPED = 'typed';
+
+    /** Students speak and listen. */
+    const MODE_SPOKEN = 'spoken';
+
+    /** Students choose how to have each conversation. */
+    const MODE_CHOICE = 'choice';
+
     /** The default number of words in a conversation. */
     const DEFAULT_WORD_COUNT = 3;
 
@@ -117,6 +126,36 @@ class game extends \mod_vocab\roundgame {
     public static function add_settings(\MoodleQuickForm $mform, string $prefix, \context $context): void {
         $plugin = static::get_component();
 
+        $modename = $prefix . 'mode';
+        $modes = [self::MODE_CHOICE, self::MODE_SPOKEN, self::MODE_TYPED];
+        $modes = array_combine($modes, array_map(fn($mode) => get_string('mode' . $mode, $plugin), $modes));
+        $mform->addElement('select', $modename, get_string('mode', $plugin), $modes);
+        $mform->addHelpButton($modename, 'mode', $plugin);
+        $mform->setType($modename, PARAM_ALPHA);
+        $mform->setDefault($modename, self::MODE_CHOICE);
+
+        $name = $prefix . 'voice';
+        $voices = [];
+        foreach (voice::get_providers($context) as $id => $provider) {
+            $voices[$id] = $provider->get_name();
+        }
+        if ($voices) {
+            $voices = [aibridge::AUTOMATIC => get_string('aibridgeautomatic', 'mod_vocab')] + $voices;
+        }
+        $voices[self::AUDIO_BROWSER] = get_string('voicebrowser', $plugin);
+        $mform->addElement('select', $name, get_string('voice', $plugin), $voices);
+        $mform->addHelpButton($name, 'voice', $plugin);
+        $mform->setType($name, PARAM_INT);
+        $mform->setDefault($name, array_key_first($voices));
+        $mform->hideIf($name, $modename, 'eq', self::MODE_TYPED);
+
+        $name = $prefix . 'hidetext';
+        $mform->addElement('selectyesno', $name, get_string('hidetext', $plugin));
+        $mform->addHelpButton($name, 'hidetext', $plugin);
+        $mform->setType($name, PARAM_INT);
+        $mform->setDefault($name, 1);
+        $mform->hideIf($name, $modename, 'eq', self::MODE_TYPED);
+
         $name = $prefix . 'wordcount';
         $counts = array_combine(self::WORD_COUNTS, self::WORD_COUNTS);
         $mform->addElement('select', $name, get_string('wordcount', $plugin), $counts);
@@ -169,7 +208,11 @@ class game extends \mod_vocab\roundgame {
      */
     public static function get_settings(\stdClass $data, string $prefix): array {
         $feedbacklang = (string) ($data->{$prefix . 'feedbacklang'} ?? '');
+        $mode = (string) ($data->{$prefix . 'mode'} ?? '');
         $settings = [
+            'mode' => in_array($mode, [self::MODE_TYPED, self::MODE_SPOKEN], true) ? $mode : self::MODE_CHOICE,
+            'voice' => (int) ($data->{$prefix . 'voice'} ?? aibridge::AUTOMATIC),
+            'hidetext' => (int) ($data->{$prefix . 'hidetext'} ?? 1),
             'wordcount' => max(1, (int) ($data->{$prefix . 'wordcount'} ?? self::DEFAULT_WORD_COUNT)),
             'turns' => min(max(self::TURNS), max(1, (int) ($data->{$prefix . 'turns'} ?? self::DEFAULT_TURNS))),
             'situations' => trim((string) ($data->{$prefix . 'situations'} ?? '')),
@@ -193,6 +236,7 @@ class game extends \mod_vocab\roundgame {
 
     /**
      * Get the providers that students can use: those that are shared with them. Teachers' own ones are not.
+     * Some were made to assess files, e.g. recordings, and do not work without one, so they are not included.
      *
      * @param \context $context
      * @return provider[] provider id => provider.
@@ -201,7 +245,11 @@ class game extends \mod_vocab\roundgame {
         if (!manager::is_external_allowed()) {
             return [];
         }
-        return provider::get_shared($context, [provider::CAPABILITY_TEXT, provider::CAPABILITY_MULTIMODAL]);
+        $providers = provider::get_shared($context, [provider::CAPABILITY_TEXT, provider::CAPABILITY_MULTIMODAL]);
+        return array_filter($providers, fn($provider) => !preg_match(
+            '/\{\{FILE_(BASE64|URI)\}\}/',
+            (string) $provider->get_record()->requesttemplate
+        ));
     }
 
     /*////////////////////////////////////////
@@ -241,12 +289,53 @@ class game extends \mod_vocab\roundgame {
                 $problems[] = get_string('problemnoproviders', $plugin);
             }
         }
+        $voiceid = (int) $this->get_config('voice', aibridge::AUTOMATIC);
+        if ($voiceid > 0 && $this->get_mode() !== self::MODE_TYPED && !isset(voice::get_providers($this->context)[$voiceid])) {
+            $problems[] = get_string('problemvoice', $plugin);
+        }
         return $problems;
     }
 
     /*////////////////////////////////////////
     // Playing.
     ////////////////////////////////////////*/
+
+    /**
+     * Do students speak or type?
+     *
+     * @return string MODE_xxx
+     */
+    protected function get_mode(): string {
+        return (string) $this->get_config('mode', self::MODE_CHOICE);
+    }
+
+    /**
+     * Get the voice of the AI. If it is not available, the browser speaks.
+     *
+     * @param int $userid
+     * @return voice
+     */
+    protected function get_voice(int $userid): voice {
+        return new voice($this->context, $userid, (int) $this->get_config('voice', aibridge::AUTOMATIC));
+    }
+
+    /**
+     * Get the audio of one of the AI's messages.
+     *
+     * @param \stdClass $attempt
+     * @param int $number the number of the message in the conversation, from 0.
+     * @return array see voice::speak().
+     */
+    public function speak_message(\stdClass $attempt, int $number): array {
+        $conversation = new conversation($attempt);
+        $message = $conversation->get_messages()[$number] ?? null;
+        if (!$conversation->is_spoken() || !$message || $message['from'] !== conversation::FROM_AI) {
+            return ['mimetype' => '', 'audio' => ''];
+        }
+        [$wordlang] = glossary::get_languages($this->vocab);
+        $voice = $this->get_voice((int) $attempt->userid);
+        return $voice->speak($message['text'], $voice->choose($conversation->get_voice(), (int) $attempt->id), $wordlang);
+    }
 
     /**
      * Get the words of a conversation.
@@ -275,15 +364,17 @@ class game extends \mod_vocab\roundgame {
      *
      * @param \stdClass $attempt
      * @param array $words see get_chat_words().
+     * @param bool $spoken
      * @return partner
      */
-    protected function get_partner(\stdClass $attempt, array $words): partner {
+    protected function get_partner(\stdClass $attempt, array $words, bool $spoken): partner {
         [$wordlang, $glosslang] = glossary::get_languages($this->vocab);
         $feedbacklang = $this->get_config('feedbacklang', self::FEEDBACK_GLOSSLANG);
         $settings = [
             'wordlang' => $wordlang,
             'feedbacklang' => $feedbacklang === self::FEEDBACK_WORDLANG ? $wordlang : $glosslang,
             'level' => (string) $this->get_config('level', self::DEFAULT_LEVEL),
+            'spoken' => $spoken,
         ];
         return new partner(
             $this->context,
@@ -335,9 +426,10 @@ class game extends \mod_vocab\roundgame {
      * @param int $step the step that the student's page shows. If it is not the last one, nothing is done.
      * @param string $action one of ACTIONS.
      * @param string $text for ACTION_SAY.
+     * @param bool $spoken for ACTION_START and ACTION_ACCEPT: whether the student wants to speak, if they can choose.
      * @return array [\stdClass the attempt as it is now, string the code of the error, or ""].
      */
-    public function do_action(\stdClass $attempt, int $step, string $action, string $text = ''): array {
+    public function do_action(\stdClass $attempt, int $step, string $action, string $text = '', bool $spoken = false): array {
         $conversation = new conversation($attempt);
         if ($conversation->get_step() !== $step) {
             return [$attempt, ''];
@@ -347,6 +439,12 @@ class game extends \mod_vocab\roundgame {
         }
         if (!policy::has_accepted((int) $attempt->userid)) {
             return [$attempt, 'policynotaccepted'];
+        }
+        $isstart = in_array($action, [self::ACTION_START, self::ACTION_ACCEPT], true);
+        if ($isstart && $conversation->get_phase() === conversation::PHASE_NEW) {
+            $mode = $this->get_mode();
+            $conversation->set_spoken($mode === self::MODE_SPOKEN || ($mode === self::MODE_CHOICE && $spoken));
+            $this->save_conversation($attempt, $conversation);
         }
         $words = $this->get_chat_words($attempt);
         $isopen = ($conversation->get_phase() === conversation::PHASE_OPEN);
@@ -377,7 +475,7 @@ class game extends \mod_vocab\roundgame {
      */
     protected function ask_partner(\stdClass $attempt, conversation $conversation, array $words): array {
         global $DB;
-        $partner = $this->get_partner($attempt, $words);
+        $partner = $this->get_partner($attempt, $words, $conversation->is_spoken());
         $isnew = ($conversation->get_phase() === conversation::PHASE_NEW);
         if ($isnew) {
             if ($conversation->get_wanted_situation() === '') {
@@ -462,6 +560,9 @@ class game extends \mod_vocab\roundgame {
             'phase' => $conversation->get_phase(),
             'situation' => $conversation->get_situation(),
             'character' => $conversation->get_character(),
+            'spoken' => $conversation->is_spoken(),
+            'hastext' => !$conversation->is_spoken() || $done || !$this->get_config('hidetext', 1),
+            'hasvoice' => $conversation->is_spoken() && $this->get_voice((int) $attempt->userid)->is_available(),
             'messages' => $conversation->get_messages(),
             'used' => $conversation->get_used_words(),
             'turnsleft' => max(0, $this->get_turns() - $conversation->count_turns()),
@@ -522,6 +623,9 @@ class game extends \mod_vocab\roundgame {
             'playurl' => $this->get_url()->out(false),
             'words' => $words,
             'maxlength' => conversation::MAX_LENGTH,
+            'canchoose' => $this->get_mode() === self::MODE_CHOICE,
+            'isspoken' => $this->get_mode() === self::MODE_SPOKEN,
+            'startaction' => $needspolicy ? self::ACTION_ACCEPT : self::ACTION_START,
             'state' => json_encode($this->export_state($attempt)),
             'policy' => $needspolicy ? [
                 'text' => policy::get_text(),
@@ -549,6 +653,7 @@ class game extends \mod_vocab\roundgame {
         return $OUTPUT->render_from_template('vocabgame_chat/report', [
             'situation' => $conversation->get_situation(),
             'character' => $conversation->get_character(),
+            'spoken' => $conversation->is_spoken(),
             'messages' => $messages,
         ] + $this->export_results($conversation));
     }

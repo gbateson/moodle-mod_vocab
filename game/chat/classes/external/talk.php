@@ -16,7 +16,6 @@
 
 namespace vocabgame_chat\external;
 
-use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
@@ -32,7 +31,7 @@ use vocabgame_chat\game;
  * @copyright  2027 Gordon Bateson
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class talk extends external_api {
+class talk extends chat_api {
     /**
      * Describe the parameters.
      *
@@ -44,6 +43,12 @@ class talk extends external_api {
             'step' => new external_value(PARAM_INT, 'The step that the page shows'),
             'action' => new external_value(PARAM_ALPHA, 'One of: ' . implode(', ', game::ACTIONS)),
             'text' => new external_value(PARAM_RAW, 'The message, as plain text', VALUE_DEFAULT, ''),
+            'spoken' => new external_value(
+                PARAM_BOOL,
+                'When a conversation starts: whether the student wants to speak',
+                VALUE_DEFAULT,
+                false
+            ),
         ]);
     }
 
@@ -54,33 +59,36 @@ class talk extends external_api {
      * @param int $step
      * @param string $action
      * @param string $text
+     * @param bool $spoken
      * @return array
      */
-    public static function execute(int $attemptid, int $step, string $action, string $text = ''): array {
-        global $DB, $USER;
+    public static function execute(
+        int $attemptid,
+        int $step,
+        string $action,
+        string $text = '',
+        bool $spoken = false
+    ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
-            'attemptid' => $attemptid, 'step' => $step, 'action' => $action, 'text' => $text,
+            'attemptid' => $attemptid, 'step' => $step, 'action' => $action, 'text' => $text, 'spoken' => $spoken,
         ]);
         if (!in_array($params['action'], game::ACTIONS, true)) {
             throw new \invalid_parameter_exception('Unknown action: ' . $params['action']);
         }
-        $attempt = $DB->get_record('vocab_game_attempts', ['id' => $params['attemptid'], 'userid' => $USER->id], '*', MUST_EXIST);
-        $instance = $DB->get_record('vocab_game_instances', ['id' => $attempt->gameinstanceid], '*', MUST_EXIST);
-        $vocab = $DB->get_record('vocab', ['id' => $instance->vocabid], '*', MUST_EXIST);
-        $cm = get_coursemodule_from_instance('vocab', $vocab->id, $vocab->course, false, MUST_EXIST);
-        self::validate_context(\context_module::instance($cm->id));
-        $game = \mod_vocab\gamebase::create($vocab, $cm, $instance);
-        if (!$game instanceof game) {
-            throw new \invalid_parameter_exception('This is another game');
-        }
-        $game->require_access(\mod_vocab\opening::SAVE);
+        [$game, $attempt] = self::get_game($params['attemptid']);
         $errorcode = '';
         if ($attempt->status == progress::ATTEMPT_INPROGRESS) {
             // The AI may need some time. Let the student use other pages until then.
             \core\session\manager::write_close();
             // Control characters are removed. The text is never shown as HTML.
             $text = preg_replace('/[^\P{C}\n]+/u', ' ', fix_utf8($params['text']));
-            [$attempt, $errorcode] = $game->do_action($attempt, $params['step'], $params['action'], $text);
+            [$attempt, $errorcode] = $game->do_action(
+                $attempt,
+                $params['step'],
+                $params['action'],
+                $text,
+                $params['spoken']
+            );
         }
         return $game->export_state($attempt, $errorcode);
     }
@@ -96,6 +104,9 @@ class talk extends external_api {
             'phase' => new external_value(PARAM_ALPHA, 'new, open, finishing or done'),
             'situation' => new external_value(PARAM_RAW, 'The situation'),
             'character' => new external_value(PARAM_RAW, 'Who the AI is'),
+            'spoken' => new external_value(PARAM_BOOL, 'Whether the student speaks, and hears the AI'),
+            'hastext' => new external_value(PARAM_BOOL, 'Whether the text of the AI is shown at once'),
+            'hasvoice' => new external_value(PARAM_BOOL, 'Whether vocabgame_chat_voice can give the audio of the AI'),
             'messages' => new external_multiple_structure(new external_single_structure([
                 'from' => new external_value(PARAM_ALPHA, conversation::FROM_AI . ' or ' . conversation::FROM_STUDENT),
                 'text' => new external_value(PARAM_RAW, 'The message, as plain text'),

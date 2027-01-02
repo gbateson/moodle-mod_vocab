@@ -36,6 +36,9 @@ const PATIENCE = 4000;
 /** The errors after which there is no point in trying again. The others are e.g. "no-speech". */
 const FATAL = ['not-allowed', 'service-not-allowed', 'language-not-supported', 'audio-capture', 'network', 'failed'];
 
+/** Where the browser remembers that the student knows where the recording goes. */
+const STORAGE_KEY = 'mod_vocab_speech_privacy';
+
 /** What is listening now, or null. */
 let current = null;
 
@@ -68,6 +71,30 @@ export const isPrivate = async(lang) => {
         return await Recognition.available({langs: [lang], processLocally: true}) === 'available';
     } catch (error) {
         return false;
+    }
+};
+
+/**
+ * Has the student been told where the recording goes?
+ *
+ * @returns {Boolean}
+ */
+export const hasAgreed = () => {
+    try {
+        return localStorage.getItem(STORAGE_KEY) === '1';
+    } catch (error) {
+        return false;
+    }
+};
+
+/**
+ * Remember that the student has been told where the recording goes.
+ */
+export const setAgreed = () => {
+    try {
+        localStorage.setItem(STORAGE_KEY, '1');
+    } catch (error) {
+        // They are told again on the next page.
     }
 };
 

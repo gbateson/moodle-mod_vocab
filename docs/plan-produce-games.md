@@ -2,7 +2,8 @@
 
 Status: 2027-01-03. "How do you say that?" (step 2) and "Chat" (step 3) can be played. How they work
 now is in [games.md](games.md). The speech test page (step 1) is made, but its results are still to
-come: they may change the part of the sentence that must match. Step 4 is still to do.
+come: they may change the part of the sentence that must match. The chat can also be spoken. Word Builder's
+tiles (step 4) are still to do.
 
 ## Goal
 
@@ -70,8 +71,9 @@ dictionary has these already, and can have missing ones made by AI, for a teache
    when it is used. This is checked without AI, and the AI adds forms that the dictionary does not have.
 4. At the end, the AI says for each word whether it was used correctly, and gives one or two tips.
 
-Students type at first, which works everywhere. Speaking can be added later, with what was made for
-"How do you say that?".
+Students type, which works everywhere, or speak, with what was made for "How do you say that?". The AI
+then has a natural voice. A live voice AI, which can be interrupted, would need another kind of
+connection than the AI bridge has.
 
 ### Scoring
 
@@ -95,7 +97,7 @@ used has no score, so it comes back later. Teachers can change scores, as in the
    to be tried in browsers, on phones and in the Moodle app.)
 2. "How do you say that?", with typing for those who cannot speak.
 3. Chat, with typing.
-4. Word Builder's tiles as another way to answer, and speaking in the chat.
+4. Speaking in the chat (made), and Word Builder's tiles as another way to answer.
 
 ## Results of the speech test
 

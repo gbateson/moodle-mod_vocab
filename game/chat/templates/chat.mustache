@@ -27,12 +27,14 @@
     * state - see classes/external/talk.php, as JSON
     * maxlength - the most characters in a message
     * policy - the AI policy, if the student must still accept it: text (HTML), notices (where the data goes); or null
+    * canchoose - whether the student chooses to speak or to type; if not, isspoken - whether they speak
+    * startaction - "accept" if there is a policy, or "start"
     * wordlang, glosslang
 
     Example context (json):
     {
         "regionid": "vocabgame-chat-1", "attemptid": 1, "playurl": "#", "state": "{}", "maxlength": 300,
-        "wordlang": "en", "glosslang": "ja", "policy": null,
+        "wordlang": "en", "glosslang": "ja", "policy": null, "canchoose": true, "startaction": "start",
         "words": [{"word": "doctor", "gloss": "医者", "definition": "A person who helps sick people."}]
     }
 }}
@@ -52,8 +54,15 @@
             <h4>{{#str}} policy, tool_aibridge {{/str}}</h4>
             <div>{{{text}}}</div>
             {{#notices}}<p class="small mb-1">{{.}}</p>{{/notices}}
+            <p class="mt-2"><strong>{{#str}} policystart, vocabgame_chat {{/str}}</strong></p>
             {{/policy}}
-            <button type="button" class="btn btn-primary btn-lg mt-2" data-action="{{#policy}}accept{{/policy}}{{^policy}}start{{/policy}}">{{#policy}}{{#str}} acceptstart, vocabgame_chat {{/str}}{{/policy}}{{^policy}}{{#str}} start, vocabgame_chat {{/str}}{{/policy}}</button>
+            {{#canchoose}}
+            <button type="button" class="btn btn-primary btn-lg mt-2 mr-2 me-2" data-action="{{startaction}}" data-spoken="1">{{#str}} startspeaking, vocabgame_chat {{/str}}</button>
+            <button type="button" class="btn btn-outline-primary btn-lg mt-2" data-action="{{startaction}}">{{#str}} starttyping, vocabgame_chat {{/str}}</button>
+            {{/canchoose}}
+            {{^canchoose}}
+            <button type="button" class="btn btn-primary btn-lg mt-2" data-action="{{startaction}}"{{#isspoken}} data-spoken="1"{{/isspoken}}>{{#str}} start, vocabgame_chat {{/str}}</button>
+            {{/canchoose}}
         </div>
     </div>
 
@@ -69,6 +78,17 @@
         <button type="button" class="btn btn-primary btn-sm" data-action="retry">{{#str}} tryagain, vocabgame_chat {{/str}}</button>
     </div>
     <form data-region="form" hidden>
+        <div class="alert alert-info" data-region="privacy" hidden>
+            <p>{{#str}} speechnote, vocabgame_chat {{/str}}</p>
+            <button type="button" class="btn btn-primary" data-action="agree">{{#str}} speakok, vocabgame_chat {{/str}}</button>
+        </div>
+        <div class="text-center mb-2" data-region="microphone" hidden>
+            <button type="button" class="btn btn-primary btn-lg vocabgame-chat-microphone" data-action="microphone">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm7-4a7 7 0 0 1-6 6.9V21h3v2H8v-2h3v-3.1A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z"/></svg>
+                <span data-region="microphonelabel">{{#str}} speak, vocabgame_chat {{/str}}</span>
+            </button>
+        </div>
+        <p class="small mb-2" data-region="hint" role="status" hidden></p>
         <div class="vocabgame-chat-input">
             <textarea class="form-control" rows="2" maxlength="{{maxlength}}" lang="{{wordlang}}" data-region="input" aria-label="{{#str}} yourmessage, vocabgame_chat {{/str}}" placeholder="{{#str}} yourmessage, vocabgame_chat {{/str}}"></textarea>
             <button type="submit" class="btn btn-primary">{{#str}} send, vocabgame_chat {{/str}}</button>
@@ -85,4 +105,9 @@
         </div>
     </div>
     <span data-region="speaker" hidden>{{> mod_vocab/speak_button }}</span>
+    <div data-region="messagebuttons" hidden>
+        <button type="button" class="btn btn-outline-primary btn-sm" data-action="play"><span aria-hidden="true">▶</span> {{#str}} listen, mod_vocab {{/str}}</button>
+        <button type="button" class="btn btn-link btn-sm" data-action="showtext">{{#str}} showtext, vocabgame_chat {{/str}}</button>
+        <span class="vocabgame-chat-typing" data-region="loading" hidden><span aria-hidden="true"><i></i><i></i><i></i></span><span class="sr-only visually-hidden">{{#str}} waiting, vocabgame_chat {{/str}}</span></span>
+    </div>
 </div>

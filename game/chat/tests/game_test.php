@@ -102,13 +102,35 @@ final class game_test extends \advanced_testcase {
      * @param int $step
      * @param string $action
      * @param string $text
+     * @param bool $spoken
      * @return array the state.
      */
-    protected function talk(\stdClass $attempt, int $step, string $action, string $text = ''): array {
+    protected function talk(
+        \stdClass $attempt,
+        int $step,
+        string $action,
+        string $text = '',
+        bool $spoken = false
+    ): array {
         $this->setUser($this->userid);
         return \core_external\external_api::clean_returnvalue(
             external\talk::execute_returns(),
-            external\talk::execute((int) $attempt->id, $step, $action, $text)
+            external\talk::execute((int) $attempt->id, $step, $action, $text, $spoken)
+        );
+    }
+
+    /**
+     * Get the audio of a message, as the student.
+     *
+     * @param \stdClass $attempt
+     * @param int $number
+     * @return array
+     */
+    protected function speak(\stdClass $attempt, int $number): array {
+        $this->setUser($this->userid);
+        return \core_external\external_api::clean_returnvalue(
+            external\voice::execute_returns(),
+            external\voice::execute((int) $attempt->id, $number)
         );
     }
 
@@ -213,6 +235,67 @@ final class game_test extends \advanced_testcase {
     }
 
     /**
+     * In a spoken conversation, a speech provider speaks the AI's messages, always with the same voice.
+     */
+    public function test_spoken(): void {
+        global $DB;
+        $game = $this->make_game();
+        $speech = $this->getDataGenerator()->get_plugin_generator('tool_aibridge')
+            ->create_provider(['capability' => \tool_aibridge\provider::CAPABILITY_SPEECH]);
+        $attempt = $game->get_round($this->userid);
+        $this->mock_replies(self::OPENING + ['voice' => 'male']);
+        $state = $this->talk($attempt, 0, 'start', '', true);
+        $this->assertSame([true, false, true], [$state['spoken'], $state['hastext'], $state['hasvoice']]);
+
+        $sound = 'ID3' . str_repeat("\0", 50);
+        \curl::mock_response($sound);
+        $result = $this->speak($attempt, 0);
+        $this->assertSame(['audio/mpeg', $sound], [$result['mimetype'], base64_decode($result['audio'])]);
+        // It is kept, so this needs no other request.
+        $count = $DB->count_records('tool_aibridge_log');
+        $this->assertSame($result, $this->speak($attempt, 0));
+        $this->assertSame($count, $DB->count_records('tool_aibridge_log'));
+
+        // Only the AI's messages are spoken.
+        $this->mock_replies(['message' => 'Where?']);
+        $this->talk($attempt, 1, 'say', 'I went out.');
+        foreach ([1, 99, -1] as $number) {
+            $this->assertSame('', $this->speak($attempt, $number)['audio']);
+        }
+        // If the provider does not answer, the browser speaks.
+        \curl::mock_response('{"error": {"message": "Busy"}}');
+        $this->assertSame(['mimetype' => '', 'audio' => ''], $this->speak($attempt, 2));
+
+        $voice = new voice(\context_module::instance($game->get_url()->param('id')), $this->userid, $speech->get_id());
+        $voices = $speech->get_voices();
+        $this->assertSame('male', $voices[$voice->choose('male', 5)]['gender']);
+        $this->assertSame($voice->choose('male', 5), $voice->choose('male', 5));
+        $this->assertNotSame($voice->choose('female', 5), $voice->choose('female', 6));
+    }
+
+    /**
+     * The teacher decides whether students can speak. Typed conversations have no audio.
+     */
+    public function test_modes(): void {
+        $game = $this->make_game(['mode' => game::MODE_TYPED]);
+        $attempt = $game->get_round($this->userid);
+        $this->assertFalse($game->export_round($attempt)['canchoose']);
+        $this->mock_replies(self::OPENING);
+        $state = $this->talk($attempt, 0, 'start', '', true);
+        $this->assertSame([false, true, false], [$state['spoken'], $state['hastext'], $state['hasvoice']]);
+        $this->assertSame('', $this->speak($attempt, 0)['audio']);
+
+        // There is no speech provider, so the browser speaks.
+        $game = $this->make_game(['mode' => game::MODE_SPOKEN, 'hidetext' => 0, 'voice' => 99999]);
+        $this->assertContains(get_string('problemvoice', 'vocabgame_chat'), $game->get_problems());
+        $attempt = $game->get_round($this->userid);
+        $this->mock_replies(self::OPENING);
+        $state = $this->talk($attempt, 0, 'start');
+        $this->assertSame([true, true, false], [$state['spoken'], $state['hastext'], $state['hasvoice']]);
+        $this->assertSame('', $this->speak($attempt, 0)['audio']);
+    }
+
+    /**
      * Nothing is sent before the student accepts the policy.
      */
     public function test_policy(): void {
@@ -252,6 +335,16 @@ final class game_test extends \advanced_testcase {
             get_string('problemprovider', 'vocabgame_chat'),
             $this->make_game(['provider' => 99999])->get_problems()
         );
+
+        // A provider that always sends a file cannot be used.
+        $provider = $this->getDataGenerator()->get_plugin_generator('tool_aibridge')->create_provider([
+            'capability' => \tool_aibridge\provider::CAPABILITY_MULTIMODAL,
+            'requesttemplate' => '{"text": "{{PROMPT}}", "data": "{{FILE_BASE64}}"}',
+        ]);
+        $this->assertContains(
+            get_string('problemprovider', 'vocabgame_chat'),
+            $this->make_game(['provider' => $provider->get_id()])->get_problems()
+        );
     }
 
     /**
@@ -260,7 +353,9 @@ final class game_test extends \advanced_testcase {
     public function test_settings(): void {
         $settings = game::get_settings((object) [
             'wordcount' => '0', 'turns' => '99', 'situations' => " A cafe \n", 'feedbacklang' => 'other', 'provider' => '3',
+            'mode' => 'other', 'voice' => '4', 'hidetext' => '0',
         ], '');
+        $this->assertSame(['choice', 4, 0], [$settings['mode'], $settings['voice'], $settings['hidetext']]);
         $this->assertSame(
             ['wordcount' => 1, 'turns' => 10, 'situations' => 'A cafe', 'feedbacklang' => 'glosslang', 'provider' => 3],
             array_intersect_key($settings, array_flip(['wordcount', 'turns', 'situations', 'feedbacklang', 'provider']))

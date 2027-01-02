@@ -461,8 +461,16 @@ with an AI, which plays a role, e.g. a waiter in a cafe. See also
 - **Settings.** The number of words (1 to 5) and of messages (3 to 10), the situations (one on each line, or
   the AI chooses one), the level of the AI's language, the language of the comments, and the provider.
 - **The AI** is asked through the AI bridge, as the student, so the bridge's limits for users apply. Only
-  providers that are shared with students can be used. A conversation needs one request to start, one for
+  providers that are shared with students, and that do not need a file, can be used. A conversation needs one request to start, one for
   each message, and one of these is the assessment. A reply that cannot be read is asked for once more.
+- **Speaking.** Conversations are typed or spoken, or students choose, as the teacher decides. In a spoken one,
+  students hear the AI's messages, and can show their text (or always see it, if the teacher prefers).
+  `mod_vocab/listener` turns the student's speech into text, which goes into the form, so that the student can
+  correct it, or type instead. The AI only gets the text, so pronunciation is not assessed, and it is told that
+  words may have been misheard. Recordings are not stored.
+- **The voice** (`\vocabgame_chat\voice`) is made by a speech provider of the AI bridge, one request for each
+  message of the AI. It stays the same during a conversation, and suits the AI's role. The audio is cached
+  for an hour. If there is no provider, or it does not answer, the browser speaks.
 - **The AI policy.** If the site requires it, students accept it on the game's first page.
 - **Words light up** when the student uses them, in a form that the dictionary knows, or that the AI
   recognized. The server checks that the student really wrote that form.

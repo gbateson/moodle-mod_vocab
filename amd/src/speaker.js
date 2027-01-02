@@ -24,6 +24,10 @@
 
 import {getFileUrl} from 'mod_vocab/server';
 
+/** A very short, silent sound. */
+const SILENCE = 'data:audio/wav;base64,UklGRkQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YSAAAAAAAAAAAAAA'
+    + 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
+
 /** The audio that is playing, so that only one plays at a time. */
 const player = new Audio();
 
@@ -34,6 +38,21 @@ export const stop = () => {
     player.pause();
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
+    }
+};
+
+/**
+ * Call this when the student clicks something, if audio will play later, e.g. when it has been made. Some browsers,
+ * especially on phones, only play audio after the student has started some.
+ */
+export const unlock = () => {
+    stop();
+    player.src = SILENCE;
+    player.play().catch(() => {
+        // The audio will need a click.
+    });
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
     }
 };
 

@@ -32,13 +32,14 @@ final class partner_test extends \advanced_testcase {
      * Get a partner whose replies are given, and which keeps what it was sent.
      *
      * @param array $replies each a string, null (an error), or an array, which is sent as JSON.
+     * @param bool $spoken
      * @return partner with the public property $sent: [[prompt, rules], ...].
      */
-    protected function make_partner(array $replies): partner {
+    protected function make_partner(array $replies, bool $spoken = false): partner {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $vocab = $this->getDataGenerator()->create_module('vocab', ['course' => $course->id]);
-        $settings = ['wordlang' => 'en', 'feedbacklang' => 'ja', 'level' => 'A2'];
+        $settings = ['wordlang' => 'en', 'feedbacklang' => 'ja', 'level' => 'A2', 'spoken' => $spoken];
         $words = ['go' => 'To move.', 'doctor' => 'A person who helps sick people.', 'river' => ''];
         $partner = new class (\context_module::instance($vocab->cmid), 2, 0, $settings, $words) extends partner {
             /** @var array the replies. */
@@ -108,8 +109,8 @@ final class partner_test extends \advanced_testcase {
      * The AI starts the conversation. Replies may be wrapped in Markdown, and bad ones are asked for once more.
      */
     public function test_open(): void {
-        $reply = ['situation' => "病院で\nす。", 'character' => 'Nurse', 'message' => '<b>Hello</b>'];
-        $partner = $this->make_partner(['Sorry.', "```json\n" . json_encode($reply) . "\n```"]);
+        $reply = ['situation' => "病院で\nす。", 'character' => 'Nurse', 'voice' => 'female', 'message' => '<b>Hello</b>'];
+        $partner = $this->make_partner(['Sorry.', 'Here it is: ' . json_encode($reply)]);
         $this->assertSame(['situation' => '病院で す。'] + $reply, $partner->open('At a clinic'));
         $this->assertCount(2, $partner->sent);
         [$prompt, $rules] = $partner->sent[0];
@@ -117,6 +118,12 @@ final class partner_test extends \advanced_testcase {
         $this->assertStringContainsString('Japanese', $prompt);
         $this->assertStringContainsString('"doctor" ("A person who helps sick people.")', $rules);
         $this->assertStringContainsString('CEFR level A2', $rules);
+
+        $this->assertStringNotContainsString('spoken', $rules);
+
+        $partner = $this->make_partner([['voice' => 'robot'] + $reply], true);
+        $this->assertSame('', $partner->open('')['voice']);
+        $this->assertStringContainsString('spoken conversation', $partner->sent[0][1]);
 
         $partner = $this->make_partner(['Sorry.', ['message' => ['a list']], $reply]);
         $this->assertNull($partner->open(''));

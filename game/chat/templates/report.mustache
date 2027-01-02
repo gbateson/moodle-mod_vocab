@@ -21,17 +21,19 @@
 
     Context variables required for this template:
     * situation, character
+    * spoken - whether the student spoke
     * messages - isstudent, text
     * wordlang, and the others of vocabgame_chat/results
 
     Example context (json):
     {
-        "situation": "You are in a cafe.", "character": "Waiter", "wordlang": "en", "hastips": false, "tips": [], "results": [],
+        "situation": "You are in a cafe.", "character": "Waiter", "spoken": true, "wordlang": "en", "hastips": false, "tips": [], "results": [],
         "messages": [{"isstudent": false, "text": "Hello!"}, {"isstudent": true, "text": "Tea, please."}]
     }
 }}
 <div class="vocabgame-chat">
     <p class="vocabgame-chat-situation">{{situation}}</p>
+    {{#spoken}}<p class="small">{{#str}} reportspoken, vocabgame_chat {{/str}}</p>{{/spoken}}
     <div class="vocabgame-chat-log vocabgame-chat-report" lang="{{wordlang}}">
         {{#messages}}
         <div class="vocabgame-chat-message {{#isstudent}}vocabgame-chat-student{{/isstudent}}"><span class="vocabgame-chat-name">{{#isstudent}}{{#str}} defaultcoursestudent, core {{/str}}{{/isstudent}}{{^isstudent}}{{character}} ({{#str}} ai, vocabgame_chat {{/str}}){{/isstudent}}</span> {{text}}</div>
